@@ -18,8 +18,11 @@ const checks = {
   say: (e) => isStr(e.id) && isStr(e.text),
   owner_audio: (e) => isStr(e.id) && isStr(e.audio),
   vn_line: (e) => isStr(e.id) && isStr(e.text),
-  vn_choices: (e) => isStr(e.id) && Array.isArray(e.options) && e.options.every((o) => isObj(o) && isNum(o.n) && isStr(o.text)),
+  vn_choices: (e) => isStr(e.id) && Array.isArray(e.options) && e.options.every((o) => isObj(o) && isNum(o.n) && isStr(o.text))
+    && (e.hint === undefined || isStr(e.hint)),
   vn_votes: (e) => isStr(e.id) && isObj(e.counts),
+  vn_result: (e) => isStr(e.id) && isNum(e.pick) && (e.by === 'viewers' || e.by === 'glitch')
+    && isNum(e.votes) && typeof e.tie === 'boolean',
   chat: (e) => isStr(e.id) && isStr(e.author) && isStr(e.text),
   layout: (e) => LAYOUTS.includes(e.mode),
   stop: () => true,
@@ -57,10 +60,13 @@ export function applyEvent(state, ev) {
     case 'vn_choices':
       // options 是空陣列表示投票結束、清掉選項框
       if (!ev.options.length) return { ...state, choices: null };
-      return { ...state, choices: { id: ev.id, options: ev.options, endsAt: ev.endsAt, counts: {} } };
+      return { ...state, choices: { id: ev.id, options: ev.options, endsAt: ev.endsAt, hint: ev.hint ?? '', counts: {}, result: null } };
     case 'vn_votes':
       if (!state.choices || state.choices.id !== ev.id) return state;
       return { ...state, choices: { ...state.choices, counts: { ...ev.counts } } };
+    case 'vn_result':
+      if (!state.choices || state.choices.id !== ev.id) return state;
+      return { ...state, choices: { ...state.choices, result: { pick: ev.pick, by: ev.by, votes: ev.votes, tie: ev.tie } } };
     case 'screen':
       return { ...state, screen: ev.on ? { w: ev.w, h: ev.h } : null };
     case 'vn_frame':

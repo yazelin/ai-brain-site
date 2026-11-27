@@ -37,10 +37,17 @@ export function viewModel(state, now) {
   let choices = null;
   if (c) {
     const counts = c.counts || {};
-    const options = c.options.map((o) => ({ n: o.n, text: o.text, votes: Number(counts[o.n]) || 0 }));
+    const r = c.result || null;
+    const options = c.options.map((o) => ({
+      n: o.n, text: o.text, votes: Number(counts[o.n]) || 0,
+      state: r ? (o.n === r.pick ? 'win' : 'lose') : null,
+    }));
     const total = options.reduce((sum, o) => sum + o.votes, 0);
     const secondsLeft = Number.isFinite(c.endsAt) ? Math.max(0, Math.ceil((c.endsAt - now) / 1000)) : null;
-    choices = { id: c.id, options, total, secondsLeft };
+    const label = !r ? null
+      : r.by === 'viewers' ? `觀眾選的，${r.votes} 票`
+      : r.tie ? '同票，格莉奇選的' : '沒人投，格莉奇選的';
+    choices = { id: c.id, options, total, secondsLeft, hint: c.hint || '', label, decided: !!r };
   }
   return {
     waiting: !state.live,
@@ -264,11 +271,15 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     box.hidden = !v.choices;
     clearInterval(countdown);
     if (v.choices) {
+      $('choice-hint').textContent = v.choices.hint;
+      $('choice-hint').hidden = !v.choices.hint;
+      box.classList.toggle('decided', v.choices.decided);
       const list = $('choice-list');
       list.replaceChildren(...v.choices.options.map((o) => {
         const li = doc.createElement('li');
         const share = v.choices.total ? o.votes / v.choices.total : 0;
         li.style.setProperty('--share', String(share));
+        if (o.state) li.dataset.state = o.state;
         const n = doc.createElement('b'); n.className = 'n'; n.textContent = String(o.n);
         const t = doc.createElement('span'); t.className = 't'; t.textContent = o.text;
         const c = doc.createElement('span'); c.className = 'c'; c.textContent = `${o.votes} 票`;
@@ -276,8 +287,9 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         return li;
       }));
       const tick = () => {
-        const left = viewModel(state, Date.now()).choices?.secondsLeft;
-        $('choice-timer').textContent = left == null ? '' : left > 0 ? `剩 ${left} 秒` : '投票結束';
+        const cv = viewModel(state, Date.now()).choices;
+        const left = cv?.secondsLeft;
+        $('choice-timer').textContent = cv?.label ? cv.label : left == null ? '' : left > 0 ? `剩 ${left} 秒` : '投票結束';
       };
       tick();
       countdown = setInterval(tick, 500);

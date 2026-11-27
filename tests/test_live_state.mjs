@@ -121,6 +121,62 @@ test("viewModel 算出選項剩餘秒數與票數", () => {
   assert.equal(viewModel(s, 30_000).choices.secondsLeft, 0);
 });
 
+test("vn_choices 帶 hint；vn_result 套用到同 id 的 choices", () => {
+  const ch = { type: "vn_choices", id: "c1", options: [{ n: 1, text: "a" }, { n: 2, text: "b" }], endsAt: 9, hint: "留言打 1、2 投票" };
+  assert.equal(validateEvent(ch).ok, true);
+  assert.equal(validateEvent({ ...ch, hint: 5 }).ok, false);
+  let s = applyEvent(emptyState(), ch);
+  assert.equal(s.choices.hint, "留言打 1、2 投票");
+  assert.equal(s.choices.result, null);
+  s = applyEvent(s, { type: "vn_result", id: "c1", pick: 2, by: "viewers", votes: 3, tie: false });
+  assert.deepEqual(s.choices.result, { pick: 2, by: "viewers", votes: 3, tie: false });
+  assert.equal(s.choices.counts && Object.keys(s.choices.counts).length, 0, "結果不動票數");
+});
+
+test("vn_result 的 id 不符時忽略（舊投票的結果）", () => {
+  let s = applyEvent(emptyState(), { type: "vn_choices", id: "c2", options: [{ n: 1, text: "a" }], endsAt: 9 });
+  const after = applyEvent(s, { type: "vn_result", id: "c1", pick: 1, by: "glitch", votes: 0, tie: false });
+  assert.equal(after, s);
+  assert.equal(after.choices.result, null);
+  assert.equal(applyEvent(emptyState(), { type: "vn_result", id: "c1", pick: 1, by: "glitch", votes: 0, tie: false }).choices, null);
+});
+
+test("vn_result 驗證欄位型別", () => {
+  const ok = { type: "vn_result", id: "c1", pick: 1, by: "glitch", votes: 0, tie: false };
+  assert.equal(validateEvent(ok).ok, true);
+  assert.equal(validateEvent({ ...ok, by: "x" }).ok, false);
+  assert.equal(validateEvent({ ...ok, pick: "1" }).ok, false);
+  assert.equal(validateEvent({ ...ok, votes: "3" }).ok, false);
+  assert.equal(validateEvent({ ...ok, tie: "no" }).ok, false);
+  assert.equal(validateEvent({ ...ok, id: 1 }).ok, false);
+});
+
+test("vn_choices 清空時結果跟著消失，晚到的結果不會把它帶回來", () => {
+  let s = applyEvent(emptyState(), { type: "vn_choices", id: "c1", options: [{ n: 1, text: "a" }], endsAt: 9 });
+  s = applyEvent(s, { type: "vn_result", id: "c1", pick: 1, by: "glitch", votes: 0, tie: false });
+  s = applyEvent(s, { type: "vn_choices", id: "c1", options: [], endsAt: 10 });
+  assert.equal(s.choices, null);
+  s = applyEvent(s, { type: "vn_result", id: "c1", pick: 1, by: "glitch", votes: 0, tie: false });
+  assert.equal(s.choices, null);
+});
+
+test("viewModel：提示、勝出項、三種結果文字", () => {
+  const base = applyEvent(emptyState(), { type: "vn_choices", id: "c1", options: [{ n: 1, text: "留下" }, { n: 2, text: "離開" }], endsAt: 20_000, hint: "留言打 1、2 投票" });
+  let v = viewModel(base, 1000).choices;
+  assert.equal(v.hint, "留言打 1、2 投票");
+  assert.equal(v.label, null);
+  assert.deepEqual(v.options.map((o) => o.state), [null, null]);
+  const res = (r) => viewModel(applyEvent(base, { type: "vn_result", id: "c1", ...r }), 1000).choices;
+  v = res({ pick: 2, by: "viewers", votes: 5, tie: false });
+  assert.equal(v.label, "觀眾選的，5 票");
+  assert.deepEqual(v.options.map((o) => o.state), ["lose", "win"]);
+  assert.equal(res({ pick: 1, by: "glitch", votes: 0, tie: false }).label, "沒人投，格莉奇選的");
+  v = res({ pick: 1, by: "glitch", votes: 2, tie: true });
+  assert.equal(v.label, "同票，格莉奇選的");
+  assert.deepEqual(v.options.map((o) => o.state), ["win", "lose"]);
+  assert.equal(viewModel(applyEvent(emptyState(), { type: "vn_choices", id: "c", options: [{ n: 1, text: "a" }], endsAt: 1 }), 0).choices.hint, "");
+});
+
 test("state.js 與 glitch-vtuber 的 src/events.mjs 程式本體相同", (t) => {
   const here = fileURLToPath(new URL("../live/state.js", import.meta.url));
   const source = fileURLToPath(new URL("../../glitch-vtuber/src/events.mjs", import.meta.url));
