@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { applyEvent, emptyState, validateEvent } from "../live/state.js";
-import { viewModel, WAITING_TEXT, LAST_SHOW, safeMediaUrl, createDucker, DUCK_LEVEL, keepAfterGlitchStop } from "../live/stage.js";
+import { viewModel, WAITING_TEXT, LAST_SHOW, safeMediaUrl, createDucker, DUCK_LEVEL, keepAfterGlitchStop, createOwnerHold, OWNER_HOLD_MS } from "../live/stage.js";
 import { createFace } from "../glitch2d/pet.js";
 
 // ── 與 glitch-vtuber test/events.test.mjs 同一組案例 ──
@@ -388,4 +388,42 @@ test("音量閘：句子之間 50 毫秒的空檔不會讓音樂跳起來", () =
 test("stop what:glitch 只丟掉排隊中她的句子，作品台詞與亞澤的錄音留著", () => {
   const q = [{ type: "say", audio: "a" }, { type: "vn_line", audio: "b" }, { type: "owner_audio", audio: "c" }, { type: "say", audio: "d" }];
   assert.deepEqual(keepAfterGlitchStop(q).map((j) => j.audio), ["b", "c"]);
+});
+
+test("按住講話的音量閘：stop what:glitch 之後一直算在講，亞澤的錄音播完才放開", () => {
+  const h = createOwnerHold();
+  assert.equal(h.active(0), false);
+  h.start(1000);
+  assert.equal(h.active(1000), true);
+  assert.equal(h.active(20000), true, "還在按、錄音還沒來");
+  h.ownerDone(500); // 按下之前就在播的錄音播完：不算
+  assert.equal(h.active(20000), true);
+  h.ownerDone(21000); // 按下之後才開始播的錄音播完
+  assert.equal(h.active(21000), false);
+});
+
+test("按住講話的音量閘：錄音一直沒來，30 秒後自己放開；clear（全停）立刻放開", () => {
+  assert.equal(OWNER_HOLD_MS, 30000);
+  const h = createOwnerHold();
+  h.start(0);
+  assert.equal(h.active(29999), true);
+  assert.equal(h.active(30000), false);
+  h.start(40000);
+  h.clear();
+  assert.equal(h.active(40001), false);
+});
+
+test("按住講話時背景音樂降到 0.3，錄音播完 0.5 秒內回到 1（音量閘＋按住閘一起）", () => {
+  const d = createDucker();
+  const h = createOwnerHold();
+  let t = 0;
+  for (; t < 1000; t += 50) d.update(h.active(t), t);
+  assert.equal(d.gain, 1);
+  h.start(t);
+  for (; t <= 5000; t += 50) d.update(h.active(t), t);
+  assert.equal(d.gain, DUCK_LEVEL, "按住中（還沒有錄音）背景音樂已經降低");
+  h.ownerDone(4000);
+  const done = t;
+  for (; t <= done + 500; t += 50) d.update(h.active(t), t);
+  assert.equal(d.gain, 1);
 });

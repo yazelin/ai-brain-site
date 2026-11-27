@@ -69,6 +69,24 @@ export function createDucker({ level = DUCK_LEVEL, attackMs = 150, holdMs = 50, 
   };
 }
 
+/* 亞澤按住講話（stop what:'glitch'）到他的錄音播完：這段時間背景音樂也降低。
+   錄音沒來（誤按取消、逾時）就 timeoutMs 後自己放開，跟大腦按住講話的 30 秒逾時一樣。
+   ownerDone(startedAt) 只認按下之後才開始播的錄音，按下前就在播的那段播完不算。 */
+export const OWNER_HOLD_MS = 30000;
+export function createOwnerHold({ timeoutMs = OWNER_HOLD_MS } = {}) {
+  let since = null;
+  return {
+    start(now) { since = now; },
+    ownerDone(startedAt) { if (since != null && startedAt >= since) since = null; },
+    clear() { since = null; },
+    active(now) {
+      if (since == null) return false;
+      if (now - since >= timeoutMs) { since = null; return false; }
+      return true;
+    },
+  };
+}
+
 /* stop what:'glitch'（亞澤按住講話、他的錄音插隊）：排隊中她的句子丟掉，作品台詞與亞澤的錄音留著。 */
 export function keepAfterGlitchStop(queue) {
   return queue.filter((job) => job.type !== 'say');
@@ -199,6 +217,8 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
   let currentDetach = null;        // 把正在播的作品台詞放開：不停、降低音量播完，排隊接著走
   let playing = null;              // 正在播的那則的種類（say、vn_line、owner_audio）
   let talking = false;             // 她或亞澤的聲音正在播：背景音樂要降低
+  const ownerHold = createOwnerHold(); // 亞澤按住講話到錄音播完：背景音樂也降低
+  const ducked = () => talking || ownerHold.active(Date.now());
   const lingering = new Set();     // 被放開、降低音量播完的作品台詞
   const sfxPlaying = new Set();
   let subtitleTimer = 0;
@@ -280,7 +300,9 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         await playSay(job.audio, job.duration, gen);
         if (gen === generation) fadeSubtitle(audioOn && job.audio ? 1500 : Math.max(1500, (job.duration || 3) * 1000));
       } else {
+        const startedAt = Date.now();
         await playPlain(job.audio, job.duration, gen);
+        if (job.type === 'owner_audio') ownerHold.ownerDone(startedAt);
       }
       playing = null;
       talking = false;
@@ -299,6 +321,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     queue.length = 0;
     if (current) { current.pause(); current = null; }
     currentDetach = null;
+    ownerHold.clear();
     stopLingering();
     if (pet) pet.stopSpeaking();
     showSubtitle('');
@@ -306,6 +329,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
 
   // 只停她的聲音：作品正在播的台詞降到 0.3 播完，亞澤的錄音照播
   function stopGlitch() {
+    ownerHold.start(Date.now());
     const keep = keepAfterGlitchStop(queue);
     queue.length = 0;
     queue.push(...keep);
@@ -355,13 +379,13 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
       const a = new Audio(want.src);
       a.dataset.src = want.src;
       bgmEl = a;
-      a.volume = bgmBase * ducker.update(talking, Date.now());
+      a.volume = bgmBase * ducker.update(ducked(), Date.now());
       a.play().catch((e) => console.warn('直播頁：背景音樂播不出來', e));
     }
     bgmEl.loop = want.loop;
     if (!duckTimer) {
       duckTimer = setInterval(() => {
-        if (bgmEl) bgmEl.volume = Math.min(1, bgmBase * ducker.update(talking, Date.now()));
+        if (bgmEl) bgmEl.volume = Math.min(1, bgmBase * ducker.update(ducked(), Date.now()));
       }, 50);
     }
   }
@@ -549,6 +573,6 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
   return {
     get state() { return state; }, handle, stopAll,
     // 給測試與主控台看聲音的狀態
-    get audio() { return { bgm: bgmEl && { src: bgmEl.dataset.src, volume: bgmEl.volume, paused: bgmEl.paused, loop: bgmEl.loop, time: bgmEl.currentTime }, sfx: [...sfxPlaying].map((a) => a.src), talking, playing, lingering: [...lingering].map((a) => ({ src: a.src, volume: a.volume, paused: a.paused })) }; },
+    get audio() { return { bgm: bgmEl && { src: bgmEl.dataset.src, volume: bgmEl.volume, paused: bgmEl.paused, loop: bgmEl.loop, time: bgmEl.currentTime }, sfx: [...sfxPlaying].map((a) => a.src), talking, ownerHold: ownerHold.active(Date.now()), playing, lingering: [...lingering].map((a) => ({ src: a.src, volume: a.volume, paused: a.paused })) }; },
   };
 }
