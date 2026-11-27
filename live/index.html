@@ -109,6 +109,9 @@
       display:flex;align-items:center;gap:8px;background:rgba(4,8,12,.78);border-radius:10px}
     html.real-screen #choices h2,html.real-screen[data-layout="choice"] #choices h2{
       flex:none;display:flex;flex-direction:column;gap:0;font-size:.75rem;line-height:1.25;margin:0 2px;white-space:nowrap}
+    /* 結果出來：標籤取代「投票選下一步」的位置，字級跟選項一樣大、用勝出色 */
+    html.real-screen #choices.decided h2>span:first-child{display:none}
+    html.real-screen #choices.decided #choice-timer{font-size:.95rem;color:var(--mint);font-weight:700}
     html.real-screen #choices #choice-hint,html.real-screen[data-layout="choice"] #choices #choice-hint{
       flex:none;margin:0 2px;font-size:.78rem;line-height:1.25;white-space:nowrap}
     html.real-screen #choice-list,html.real-screen[data-layout="choice"] #choice-list{

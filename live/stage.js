@@ -275,17 +275,27 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
       $('choice-hint').hidden = !v.choices.hint;
       box.classList.toggle('decided', v.choices.decided);
       const list = $('choice-list');
-      list.replaceChildren(...v.choices.options.map((o) => {
-        const li = doc.createElement('li');
-        const share = v.choices.total ? o.votes / v.choices.total : 0;
-        li.style.setProperty('--share', String(share));
-        if (o.state) li.dataset.state = o.state;
-        const n = doc.createElement('b'); n.className = 'n'; n.textContent = String(o.n);
-        const t = doc.createElement('span'); t.className = 't'; t.textContent = o.text;
-        const c = doc.createElement('span'); c.className = 'c'; c.textContent = `${o.votes} 票`;
-        li.append(n, t, c);
-        return li;
-      }));
+      // 同一輪投票（id 與選項都沒變）沿用既有的 li，只更新寬度與樣式，CSS transition 才播得出來；換一輪才重建。
+      const key = `${v.choices.id}|${v.choices.options.map((o) => `${o.n}:${o.text}`).join('|')}`;
+      if (list.dataset.key !== key) {
+        list.dataset.key = key;
+        list.replaceChildren(...v.choices.options.map((o) => {
+          const li = doc.createElement('li');
+          li.dataset.n = String(o.n);
+          const n = doc.createElement('b'); n.className = 'n'; n.textContent = String(o.n);
+          const t = doc.createElement('span'); t.className = 't'; t.textContent = o.text;
+          const c = doc.createElement('span'); c.className = 'c';
+          li.append(n, t, c);
+          li.style.setProperty('--share', '0');
+          return li;
+        }));
+      }
+      v.choices.options.forEach((o, i) => {
+        const li = list.children[i];
+        li.style.setProperty('--share', String(v.choices.total ? o.votes / v.choices.total : 0));
+        if (o.state) li.dataset.state = o.state; else delete li.dataset.state;
+        li.querySelector('.c').textContent = `${o.votes} 票`;
+      });
       const tick = () => {
         const cv = viewModel(state, Date.now()).choices;
         const left = cv?.secondsLeft;
