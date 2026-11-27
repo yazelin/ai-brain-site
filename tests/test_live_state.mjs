@@ -100,16 +100,39 @@ test("snapshot 事件直接取代整個 state", () => {
   assert.notEqual(r, snap, "要是新物件，不能直接拿事件裡那份");
 });
 
-test("沒開播時 state.live 為 false，頁面顯示等待畫面", () => {
+test("等待畫面只看有沒有連上中繼：連上了就算沒開播也不顯示（大腦一開就有聊天版面）", () => {
   const s = emptyState();
   assert.equal(s.live, false);
-  const v = viewModel(s, 0);
-  assert.equal(v.waiting, true);
+  assert.equal(viewModel(s, 0).waiting, true, "沒說有連上就當沒連上");
+  assert.equal(viewModel(s, 0, { connected: false }).waiting, true);
+  assert.equal(viewModel(s, 0, { connected: true }).waiting, false, "連上了、沒開播：不顯示等待畫面");
+  const live = applyEvent(s, { type: "status", live: true });
+  assert.equal(viewModel(live, 0, { connected: true }).waiting, false);
+  assert.equal(viewModel(live, 0, { connected: false }).waiting, true, "斷線就顯示等待畫面");
   assert.equal(WAITING_TEXT, "格莉奇還沒開播");
   assert.match(LAST_SHOW.url, /^https:\/\//);
   assert.ok(LAST_SHOW.label.length > 0);
-  const live = viewModel(applyEvent(s, { type: "status", live: true }), 0);
-  assert.equal(live.waiting, false);
+});
+
+test("ON AIR 跟 state.live 走，跟版面無關", () => {
+  let s = applyEvent(emptyState(), { type: "layout", mode: "talk" });
+  assert.equal(viewModel(s, 0, { connected: true }).onAir, false);
+  s = applyEvent(s, { type: "status", live: true });
+  assert.equal(viewModel(s, 0, { connected: true }).onAir, true);
+  assert.equal(viewModel(applyEvent(s, { type: "layout", mode: "vn" }), 0, { connected: true }).onAir, true);
+  assert.equal(viewModel(applyEvent(s, { type: "status", live: false }), 0, { connected: true }).onAir, false);
+});
+
+test("index.html：ON AIR 標示綁 on-air（state.live），不再綁等待畫面；talk 版面收起作品區、留言欄與她都在", () => {
+  const html = readFileSync(fileURLToPath(new URL("../live/index.html", import.meta.url)), "utf8");
+  assert.doesNotMatch(html, /html:not\(\.waiting\) #onair/);
+  assert.match(html, /html\.on-air[^{]*#onair\{display:inline-flex\}/);
+  assert.match(html, /html\[data-layout="talk"\] #vn\{display:none\}/);
+  assert.match(html, /html\[data-layout="talk"\] #side>#chat\{[^}]*grid-area:chat/);
+  assert.match(html, /html\[data-layout="talk"\] #side>#pet\{[^}]*grid-area:pet/);
+  const stage = readFileSync(fileURLToPath(new URL("../live/stage.js", import.meta.url)), "utf8");
+  assert.match(stage, /classList\.toggle\('on-air', v\.onAir\)/);
+  assert.match(stage, /viewModel\(state, Date\.now\(\), \{ connected \}\)/);
 });
 
 test("viewModel 算出選項剩餘秒數與票數", () => {

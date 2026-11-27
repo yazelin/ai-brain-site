@@ -92,8 +92,10 @@ export function keepAfterGlitchStop(queue) {
   return queue.filter((job) => job.type !== 'say');
 }
 
-/* 把 state 換算成畫面要的資料。now 是 epoch 毫秒，用來算選項還剩幾秒。 */
-export function viewModel(state, now) {
+/* 把 state 換算成畫面要的資料。now 是 epoch 毫秒，用來算選項還剩幾秒。
+   等待畫面只看有沒有連上中繼（connected）：大腦一開就送聊天版面，沒開播也看得到她；
+   ON AIR 跟 state.live（控制台的開播、下播）走。 */
+export function viewModel(state, now, { connected = false } = {}) {
   const c = state.choices;
   let choices = null;
   if (c) {
@@ -111,7 +113,8 @@ export function viewModel(state, now) {
     choices = { id: c.id, options, total, secondsLeft, hint: c.hint || '', label, decided: !!r };
   }
   return {
-    waiting: !state.live,
+    waiting: !connected,
+    onAir: !!state.live,
     layout: state.layout || 'vn',
     vn: state.vn,
     choices,
@@ -420,10 +423,11 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
   // ── 畫面 ──
   let countdown = 0;
   function render() {
-    const v = viewModel(state, Date.now());
+    const v = viewModel(state, Date.now(), { connected });
     root.dataset.layout = v.layout;
     root.classList.toggle('real-screen', useRealScreen({ state, connected, hasFrame }));
     root.classList.toggle('waiting', v.waiting);
+    root.classList.toggle('on-air', v.onAir);
     $('waiting').hidden = !v.waiting;
 
     const vn = v.vn;
@@ -538,7 +542,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     let ws;
     try { ws = new WebSocket(relay); } catch { return retry(); }
     socket = ws;
-    ws.onopen = () => { delay = 1000; connected = true; setConn('open'); };
+    ws.onopen = () => { delay = 1000; connected = true; setConn('open'); render(); };
     ws.onmessage = (m) => {
       let ev;
       try { ev = JSON.parse(m.data); } catch { return; }

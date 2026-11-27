@@ -52,7 +52,8 @@
   #top .sp{flex:1}
   #onair{display:none;align-items:center;gap:6px;color:var(--mint);font-weight:700}
   #onair::before{content:"";width:8px;height:8px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 8px #ff4d6d}
-  html:not(.waiting) #onair{display:inline-flex}
+  /* ON AIR 跟控制台的開播、下播走（state.live），跟版面、帶看無關 */
+  html.on-air:not(.waiting) #onair{display:inline-flex}
   #conn{padding:1px 10px;border-radius:99px;border:1px solid var(--hair2);color:var(--mute);font-size:.78rem}
   #conn[data-state="open"]{color:var(--mint);border-color:rgba(124,243,192,.35)}
   #conn[data-state="retry"]{color:#ffb86b;border-color:rgba(255,184,107,.35)}
@@ -151,6 +152,21 @@
     html[data-layout="talk"] #side>#pet{height:82%}
   }
 
+  /* talk 版面（沒在帶看：沒開播在跟亞澤聊、或開播後聊天、一章看完）：作品區收起來，
+     她站到左邊中間、照高度放大到頭頂到腰，留言欄拉成整條右欄，字幕留在她腳下。 */
+  html[data-layout="talk"] #vn{display:none}
+  @media (min-width:761px){
+    html[data-layout="talk"] #stage{grid-template-rows:var(--top-h) minmax(0,1fr) auto;
+      grid-template-areas:"top chat" "pet chat" "sub chat"}
+    html[data-layout="talk"] #main,html[data-layout="talk"] #side{display:contents}
+    html[data-layout="talk"] #top{grid-area:top}
+    html[data-layout="talk"] #subtitle{grid-area:sub;min-height:76px}
+    html[data-layout="talk"] #side>#chat{grid-area:chat;height:auto}
+    /* --fw 設很寬，--s 就由高度決定：整個人照格子高度縮放、水平置中（畫布寬 1472，中心 736） */
+    html[data-layout="talk"] #side>#pet{grid-area:pet;position:relative;right:auto;bottom:auto;width:auto;height:auto;
+      --fw:4000;--fx:736;clip-path:inset(-100% -100% 0 -100%)}
+  }
+
   /* 她講的字幕 */
   #subtitle{flex:1 1 auto;min-height:var(--sub-min);display:flex;align-items:center;gap:12px;padding:10px 16px;
     opacity:.35;transition:opacity .2s ease}
@@ -195,6 +211,7 @@
     html:not(.broadcast) #main{container-type:normal}
     /* 手機的作品區太矮，台詞框和選項疊上去會蓋掉畫面：背景自己保持 16:9，台詞與選項改排在背景下方。 */
     html:not(.broadcast) #vn{width:100%;align-self:stretch;aspect-ratio:auto;display:flex;flex-direction:column;gap:12px;padding-bottom:10px}
+    html:not(.broadcast)[data-layout="talk"] #vn{display:none}
     html:not(.broadcast) #vn-bg{position:relative;inset:auto;width:100%;aspect-ratio:16/9;flex:none}
     html:not(.broadcast) #vn-box{position:relative;left:auto;right:auto;bottom:auto;margin:6px 10px 0;order:1}
     html:not(.broadcast) #vn-screen{position:relative;inset:auto;height:auto;aspect-ratio:16/9;flex:none}
