@@ -12,6 +12,7 @@ const FRAME_MAX = 4 * 1024 * 1024; // 一幀 base64 的上限（字元）；實�
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isStr = (v) => typeof v === 'string';
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const STOP_WHAT = ['glitch', 'all'];
 
 const checks = {
   snapshot: (e) => isObj(e.state),
@@ -25,7 +26,12 @@ const checks = {
     && isNum(e.votes) && typeof e.tie === 'boolean',
   chat: (e) => isStr(e.id) && isStr(e.author) && isStr(e.text),
   layout: (e) => LAYOUTS.includes(e.mode),
-  stop: () => true,
+  // what：'glitch' 只停她的聲音（作品配音降低音量播完）；沒有 what 停所有人聲；'all' 連背景音樂一起停（靜音）。
+  stop: (e) => e.what === undefined || STOP_WHAT.includes(e.what),
+  // 播放器播的背景音樂（src 為 null 表示停）與音效（播一次）。volume 是作品自己設的音量（0～1），直播頁拿它當基準再降低。
+  vn_bgm: (e) => (e.src === null || (isStr(e.src) && e.src.length > 0)) && (e.loop === undefined || typeof e.loop === 'boolean')
+    && (e.volume === undefined || (isNum(e.volume) && e.volume >= 0 && e.volume <= 1)),
+  vn_sfx: (e) => isStr(e.src) && e.src.length > 0,
   status: (e) => typeof e.live === 'boolean',
   // 播放器分頁的即時畫面。screen 是開關（狀態裡只記尺寸）；vn_frame 是一幀 JPEG（base64），不進狀態。
   screen: (e) => typeof e.on === 'boolean' && (!e.on || (isNum(e.w) && e.w > 0 && isNum(e.h) && e.h > 0)),
@@ -42,7 +48,7 @@ export function validateEvent(ev) {
 }
 
 export function emptyState() {
-  return { live: false, layout: 'vn', vn: null, choices: null, chat: [], emote: null, screen: null };
+  return { live: false, layout: 'vn', vn: null, choices: null, chat: [], emote: null, screen: null, bgm: null };
 }
 
 export function applyEvent(state, ev) {
@@ -50,7 +56,8 @@ export function applyEvent(state, ev) {
     case 'snapshot':
       return { ...emptyState(), ...ev.state };
     case 'status':
-      return { ...state, live: ev.live };
+      // 收播時背景音樂一起停
+      return ev.live ? { ...state, live: true } : { ...state, live: false, bgm: null };
     case 'layout':
       return { ...state, layout: ev.mode };
     case 'say':
@@ -69,8 +76,14 @@ export function applyEvent(state, ev) {
       return { ...state, choices: { ...state.choices, result: { pick: ev.pick, by: ev.by, votes: ev.votes, tie: ev.tie } } };
     case 'screen':
       return { ...state, screen: ev.on ? { w: ev.w, h: ev.h } : null };
+    case 'vn_bgm':
+      // 背景音樂進狀態：新連上的頁面從快照接著播
+      return { ...state, bgm: ev.src ? { src: ev.src, loop: ev.loop !== false, volume: ev.volume ?? 1 } : null };
+    case 'stop':
+      return ev.what === 'all' ? { ...state, bgm: null } : state;
     case 'vn_frame':
-      // 畫面幀太大，不進狀態快照；hub 另外記最新一幀給新連上的頁面。
+      // 畫面幀太大，不進狀態快照；hub 另外記最新一幀給新連上的頁面。音效只播一次，也不進狀態。
+    case 'vn_sfx':
       return state;
     case 'chat':
       return { ...state, chat: [...state.chat, { id: ev.id, author: ev.author, text: ev.text }].slice(-CHAT_MAX) };

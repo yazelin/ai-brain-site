@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { applyEvent, emptyState, validateEvent } from "../live/state.js";
-import { viewModel, WAITING_TEXT, LAST_SHOW } from "../live/stage.js";
+import { viewModel, WAITING_TEXT, LAST_SHOW, safeMediaUrl, createDucker, DUCK_LEVEL, keepAfterGlitchStop } from "../live/stage.js";
 import { createFace } from "../glitch2d/pet.js";
 
 // ── 與 glitch-vtuber test/events.test.mjs 同一組案例 ──
@@ -93,6 +93,7 @@ test("snapshot 事件直接取代整個 state", () => {
     chat: [{ id: "9", author: "新", text: "新留言" }],
     emote: "happy",
     screen: { w: 1280, h: 720 },
+    bgm: { src: "https://example.com/bgm.mp3", loop: true, volume: 0.32 },
   };
   const r = applyEvent(s, { type: "snapshot", state: snap });
   assert.deepEqual(r, snap);
@@ -316,4 +317,75 @@ test("畫面幀：解碼失敗也回 ack，不會卡住；reset 丟掉待畫的�
   assert.equal(acks.at(-1), "b");
   await d.finishOne();
   assert.deepEqual(d.shown, ["a"], "reset 之後不再畫 b");
+});
+
+// ── 背景音樂、音效、分種類的 stop（與 glitch-vtuber test/events.test.mjs 同一組案例） ──
+
+test("vn_bgm 驗證：src 是非空字串或 null，loop 布林可省，volume 0～1 可省", () => {
+  assert.equal(validateEvent({ type: "vn_bgm", src: "https://x/a.mp3", loop: true, volume: 0.32 }).ok, true);
+  assert.equal(validateEvent({ type: "vn_bgm", src: null }).ok, true);
+  assert.equal(validateEvent({ type: "vn_bgm" }).ok, false);
+  assert.equal(validateEvent({ type: "vn_bgm", src: "" }).ok, false);
+  assert.equal(validateEvent({ type: "vn_bgm", src: "a", loop: "yes" }).ok, false);
+  assert.equal(validateEvent({ type: "vn_bgm", src: "a", volume: 1.5 }).ok, false);
+});
+
+test("vn_bgm 進 state.bgm，src null 清掉；vn_sfx 不進狀態", () => {
+  let s = applyEvent(emptyState(), { type: "vn_bgm", src: "https://x/a.mp3", loop: true, volume: 0.32 });
+  assert.deepEqual(s.bgm, { src: "https://x/a.mp3", loop: true, volume: 0.32 });
+  assert.equal(applyEvent(s, { type: "vn_sfx", src: "https://x/door.mp3" }), s);
+  assert.equal(validateEvent({ type: "vn_sfx", src: "" }).ok, false);
+  s = applyEvent(s, { type: "vn_bgm", src: null });
+  assert.equal(s.bgm, null);
+});
+
+test("stop：what 只接受 glitch、all 或省略；只有 all（靜音）與收播清掉背景音樂", () => {
+  assert.equal(validateEvent({ type: "stop", what: "glitch" }).ok, true);
+  assert.equal(validateEvent({ type: "stop", what: "x" }).ok, false);
+  const s = applyEvent(emptyState(), { type: "vn_bgm", src: "https://x/a.mp3" });
+  assert.equal(applyEvent(s, { type: "stop" }).bgm.src, "https://x/a.mp3");
+  assert.equal(applyEvent(s, { type: "stop", what: "glitch" }).bgm.src, "https://x/a.mp3");
+  assert.equal(applyEvent(s, { type: "stop", what: "all" }).bgm, null);
+  assert.equal(applyEvent(s, { type: "status", live: false }).bgm, null);
+});
+
+test("viewModel.bgm：只放行 http(s) 網址，帶 loop 與作品音量", () => {
+  const v = (bgm) => viewModel(applyEvent(emptyState(), { type: "vn_bgm", ...bgm }), 0).bgm;
+  assert.deepEqual(v({ src: "https://x/a.mp3", loop: true, volume: 0.32 }), { src: "https://x/a.mp3", loop: true, volume: 0.32 });
+  assert.deepEqual(v({ src: "https://x/a.mp3", loop: false }), { src: "https://x/a.mp3", loop: false, volume: 1 });
+  assert.equal(v({ src: "javascript:alert(1)" }), null);
+  assert.equal(v({ src: "data:audio/mp3;base64,AAAA" }), null);
+  assert.equal(viewModel(emptyState(), 0).bgm, null);
+  assert.equal(safeMediaUrl("/sfx/a.mp3"), "/sfx/a.mp3");
+});
+
+test("音量閘：她或亞澤在講時 0.15 秒內降到 0.3，講完 0.5 秒內回到 1", () => {
+  const d = createDucker();
+  assert.equal(d.update(false, 0), 1);
+  // 每 50 毫秒輪詢一次
+  let t = 0;
+  for (; t <= 150; t += 50) d.update(true, t);
+  assert.ok(Math.abs(d.gain - DUCK_LEVEL) < 1e-9, `講話 150 毫秒後應該是 0.3，實際 ${d.gain}`);
+  for (; t <= 3000; t += 50) d.update(true, t);
+  assert.equal(d.gain, DUCK_LEVEL, "講話中一直維持 0.3，不會更低");
+  // 3000 毫秒那一刻之後停了（下一次輪詢才看到）
+  const stoppedAt = t - 50;
+  const trace = [];
+  for (; t <= stoppedAt + 1000; t += 50) trace.push([t - stoppedAt, d.update(false, t)]);
+  const back = trace.find(([, g]) => g >= 1);
+  assert.ok(back && back[0] <= 500, `講完 ${back && back[0]} 毫秒才回到 1`);
+  assert.ok(trace[0][1] < 0.5, "剛講完不會立刻跳回 1（句子之間的空檔不忽大忽小）");
+});
+
+test("音量閘：句子之間 50 毫秒的空檔不會讓音樂跳起來", () => {
+  const d = createDucker();
+  for (let t = 0; t <= 1000; t += 50) d.update(true, t);
+  d.update(false, 1050);
+  const g = d.update(true, 1100);
+  assert.ok(g <= DUCK_LEVEL + 0.01, `空檔後是 ${g}`);
+});
+
+test("stop what:glitch 只丟掉排隊中她的句子，作品台詞與亞澤的錄音留著", () => {
+  const q = [{ type: "say", audio: "a" }, { type: "vn_line", audio: "b" }, { type: "owner_audio", audio: "c" }, { type: "say", audio: "d" }];
+  assert.deepEqual(keepAfterGlitchStop(q).map((j) => j.audio), ["b", "c"]);
 });

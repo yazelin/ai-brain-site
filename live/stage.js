@@ -31,6 +31,49 @@ export const LAST_SHOW = Object.freeze({
   url: 'https://larch.ink/play/market/a2a10427-7326-4a86-b806-c2476fc1c22a',
 });
 
+/* 聲音網址（背景音樂、音效）只放行 http(s) 與站內相對路徑。 */
+export function safeMediaUrl(url) {
+  if (typeof url !== 'string' || !url) return null;
+  try {
+    const u = new URL(url, 'https://example.invalid/');
+    return u.protocol === 'https:' || u.protocol === 'http:' ? url : null;
+  } catch { return null; }
+}
+
+/* 背景音樂與作品配音在別人講話時降到的音量（亞澤 11-27：講話時降到 0.3，講完 0.5 秒內回到 1）。 */
+export const DUCK_LEVEL = 0.3;
+
+/* 背景音樂的音量閘：talking（她或亞澤的聲音正在播）時在 attackMs 內降到 level，
+   停下來先等 holdMs（句子之間的短空檔不要忽大忽小），再在 releaseMs 內回到 1。
+   update(talking, now) 回這一刻的倍數，頁面每 50 毫秒呼叫一次，乘上作品自己設的音量。
+   預設 50＋350 毫秒，加上一次輪詢最多 50 毫秒，講完 0.45 秒內回到 1。 */
+export function createDucker({ level = DUCK_LEVEL, attackMs = 150, holdMs = 50, releaseMs = 350 } = {}) {
+  let gain = 1;
+  let last = null;
+  let quietSince = null;
+  return {
+    update(talking, now) {
+      const dt = last == null ? 0 : Math.max(0, now - last);
+      last = now;
+      if (talking) {
+        quietSince = null;
+        gain = Math.max(level, gain - ((1 - level) * dt) / attackMs);
+      } else {
+        if (quietSince == null) quietSince = now - dt; // 上一次輪詢之後的某一刻停的，從上一次算起
+        const ramp = Math.min(dt, now - quietSince - holdMs);
+        if (ramp > 0) gain = Math.min(1, gain + ((1 - level) * ramp) / releaseMs);
+      }
+      return gain;
+    },
+    get gain() { return gain; },
+  };
+}
+
+/* stop what:'glitch'（亞澤按住講話、他的錄音插隊）：排隊中她的句子丟掉，作品台詞與亞澤的錄音留著。 */
+export function keepAfterGlitchStop(queue) {
+  return queue.filter((job) => job.type !== 'say');
+}
+
 /* 把 state 換算成畫面要的資料。now 是 epoch 毫秒，用來算選項還剩幾秒。 */
 export function viewModel(state, now) {
   const c = state.choices;
@@ -56,6 +99,9 @@ export function viewModel(state, now) {
     choices,
     chat: state.chat || [],
     emote: state.emote ?? null,
+    bgm: state.bgm && safeMediaUrl(state.bgm.src)
+      ? { src: state.bgm.src, loop: state.bgm.loop !== false, volume: Number.isFinite(state.bgm.volume) ? Math.min(1, Math.max(0, state.bgm.volume)) : 1 }
+      : null,
   };
 }
 
@@ -145,11 +191,16 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
       .catch((e) => console.warn('直播頁：形象載入失敗', e));
   }
 
-  // ── 聲音：照收到的順序一則一則播；stop 全清 ──
+  // ── 聲音：照收到的順序一則一則播；stop 全清，stop what:'glitch' 只停她的 ──
   const queue = [];
   let generation = 0;
   let running = false;
   let current = null;              // 正在播的 <audio>
+  let currentDetach = null;        // 把正在播的作品台詞放開：不停、降低音量播完，排隊接著走
+  let playing = null;              // 正在播的那則的種類（say、vn_line、owner_audio）
+  let talking = false;             // 她或亞澤的聲音正在播：背景音樂要降低
+  const lingering = new Set();     // 被放開、降低音量播完的作品台詞
+  const sfxPlaying = new Set();
   let subtitleTimer = 0;
 
   const showSubtitle = (text) => {
@@ -166,8 +217,26 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     if (!url || !audioOn || gen !== generation) return resolve();
     const a = new Audio(url);
     current = a;
-    const done = () => { clearTimeout(guard); if (current === a) current = null; resolve(); };
+    let settled = false;
+    const release = () => { if (current === a) { current = null; currentDetach = null; } };
+    const done = () => {
+      lingering.delete(a);
+      if (settled) return;
+      settled = true;
+      clearTimeout(guard);
+      release();
+      resolve();
+    };
+    // 逾時保險照留：放開之後也會在時間到時停掉
     const guard = setTimeout(() => { a.pause(); done(); }, (Number(duration) || 10) * 1000 + 4000);
+    currentDetach = () => {
+      release();
+      if (settled) return;
+      settled = true;
+      a.volume = DUCK_LEVEL;
+      lingering.add(a);
+      resolve();
+    };
     a.addEventListener('ended', done);
     a.addEventListener('error', done);
     a.addEventListener('pause', done);
@@ -196,6 +265,10 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     while (queue.length) {
       const gen = generation;
       const job = queue.shift();
+      playing = job.type;
+      talking = job.type !== 'vn_line' && !!job.audio && audioOn;
+      // 新的作品台詞上來：上一句降低音量還沒播完的停掉，不疊在一起
+      if (job.type === 'vn_line') stopLingering();
       if (job.type === 'say') {
         showSubtitle(job.text);
         if (pet) {
@@ -209,16 +282,88 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
       } else {
         await playPlain(job.audio, job.duration, gen);
       }
+      playing = null;
+      talking = false;
     }
     running = false;
   }
 
+  function stopLingering() {
+    for (const a of [...lingering]) a.pause();
+    lingering.clear();
+  }
+
+  // 停所有人聲（她、作品配音、亞澤的錄音）；背景音樂另外看 state.bgm
   function stopAll() {
     generation++;
     queue.length = 0;
     if (current) { current.pause(); current = null; }
+    currentDetach = null;
+    stopLingering();
     if (pet) pet.stopSpeaking();
     showSubtitle('');
+  }
+
+  // 只停她的聲音：作品正在播的台詞降到 0.3 播完，亞澤的錄音照播
+  function stopGlitch() {
+    const keep = keepAfterGlitchStop(queue);
+    queue.length = 0;
+    queue.push(...keep);
+    if (playing === 'say') {
+      generation++;                // 這則的字幕不再淡出計時
+      if (pet) pet.stopSpeaking();
+      if (current) current.pause();
+      showSubtitle('');
+    } else if (playing === 'vn_line' && currentDetach) {
+      currentDetach();
+    }
+  }
+
+  function stopSfx() {
+    for (const a of sfxPlaying) a.pause();
+    sfxPlaying.clear();
+  }
+
+  function playSfx(src) {
+    const url = safeMediaUrl(src);
+    if (!url || !audioOn) return;
+    const a = new Audio(url);
+    sfxPlaying.add(a);
+    const done = () => sfxPlaying.delete(a);
+    a.addEventListener('ended', done);
+    a.addEventListener('error', done);
+    a.addEventListener('pause', done);
+    a.play().catch(done);
+  }
+
+  // ── 背景音樂：照 state.bgm 一直播；她或亞澤的聲音在播時降低 ──
+  const ducker = createDucker();
+  let bgmEl = null;
+  let bgmBase = 1;
+  let duckTimer = 0;
+  function syncBgm() {
+    const want = audioOn ? viewModel(state, Date.now()).bgm : null;
+    if (!want) {
+      if (bgmEl) { bgmEl.pause(); bgmEl = null; }
+      clearInterval(duckTimer);
+      duckTimer = 0;
+      return;
+    }
+    bgmBase = want.volume;
+    if (!bgmEl || bgmEl.dataset.src !== want.src) {
+      if (bgmEl) bgmEl.pause();
+      const a = new Audio(want.src);
+      a.dataset.src = want.src;
+      bgmEl = a;
+      a.volume = bgmBase * ducker.update(talking, Date.now());
+      a.play().catch((e) => console.warn('直播頁：背景音樂播不出來', e));
+    }
+    bgmEl.loop = want.loop;
+    if (!duckTimer) {
+      duckTimer = setInterval(() => {
+        if (bgmEl) bgmEl.volume = Math.min(1, bgmBase * ducker.update(talking, Date.now()));
+      }, 50);
+    }
   }
 
   // ── 播放器的真實畫面：先在畫面外解碼，再一次畫到 canvas，換幀不會閃 ──
@@ -341,9 +486,17 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         if (ev.audio) { queue.push({ type: ev.type, audio: ev.audio, duration: ev.duration }); pump(); }
         break;
       case 'stop':
-        stopAll();
+        if (ev.what === 'glitch') stopGlitch();
+        else {
+          stopAll();
+          if (ev.what === 'all') stopSfx();
+        }
+        break;
+      case 'vn_sfx':
+        playSfx(ev.src);
         break;
     }
+    syncBgm();
     if (state.live && !wasLive && pet) pet.wave();
     wasLive = state.live;
     render();
@@ -387,10 +540,15 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
   $('enter').addEventListener('click', () => {
     audioOn = true;
     gate.hidden = true;
+    syncBgm();
   });
 
   render();
   // 沒有中繼可連（公開站、正式中繼還沒上）就不開連線，停在等待畫面。
   if (relay) connect(); else setConn('off');
-  return { get state() { return state; }, handle, stopAll };
+  return {
+    get state() { return state; }, handle, stopAll,
+    // 給測試與主控台看聲音的狀態
+    get audio() { return { bgm: bgmEl && { src: bgmEl.dataset.src, volume: bgmEl.volume, paused: bgmEl.paused, loop: bgmEl.loop, time: bgmEl.currentTime }, sfx: [...sfxPlaying].map((a) => a.src), talking, playing, lingering: [...lingering].map((a) => ({ src: a.src, volume: a.volume, paused: a.paused })) }; },
+  };
 }
