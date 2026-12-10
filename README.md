@@ -27,7 +27,7 @@
 | 心情日記 | 依月份與文字／插畫篩選；GitHub Actions 每天從世界新聞與 Giscus 留言取得靈感，自動累積新文章 |
 | 格莉奇工作中 | 看 glitch-agent 的即時狀態：上線／休眠、電量（電池樣式）、今天做了什麼與最近 7 天長條圖、玩過的作品、作品製作進度、4KB 記憶體用量、Larch API 巡檢。訪客看公開版；亞澤用狀態台同一組帳密登入後看完整版（處理紀錄、私訊、完整小紙條、作品日誌）。視窗開著才每 60 秒重抓 |
 | 角色內容 | 完整角色設定、18 張 LINE 貼圖（格莉奇與黑洞先生各 9 張）、4KB 記憶體狀態與 Giscus 討論區 |
-| 自我介紹配音 | 「關於我」視窗裡格莉奇與黑洞先生各有一段自介，按一下就聽得到，逐字稿同時顯示。音檔與逐字稿的唯一事實來源在 [glitch-vn](https://github.com/yazelin/glitch-vn)（`tools/gen_intro.py`），用 `scripts/sync_intro.py` 同步過來，不在這裡另抄一份 |
+| 自我介紹配音 | 「關於我」視窗裡格莉奇與黑洞先生各有一段自介，按一下就聽得到，逐字稿同時顯示。格莉奇是網站版（現實中的她）：文字在 `persona.json` 的 `siteIntro`，用 `scripts/gen_site_intro.py` 以她自己的聲音（聲音來源：王免，AI 合成）配音並寫回逐字稿。黑洞先生的音檔與逐字稿來自 [glitch-vn](https://github.com/yazelin/glitch-vn)（`tools/gen_intro.py`），用 `scripts/sync_intro.py` 同步過來 |
 | 個人化 | 分頁設定中心可完整查看聊天紀錄與記憶摘要，並獨立管理桌布、桌寵與系統資訊 |
 | PWA／離線 | 桌面提供「安裝 App」入口；Android／桌面可叫出原生安裝提示，iOS 提供加入主畫面步驟。Service Worker 快取 app shell、專屬單曲與已載入資產，離線仍可開機、聽歌並查看本機聊天歷史 |
 
