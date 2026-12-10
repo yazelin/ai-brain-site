@@ -25,7 +25,7 @@ meta = json.loads(meta_f.read_text(encoding="utf-8"))
 
 # **格莉奇在網站上是現實版，不是小說版**（亞澤 2026-11-26）：小說裡她「頻道第二年」，
 # 現實中才正要開始。網站的自我介紹以 persona.json 的 siteIntro 為準，不從 glitch-vn 蓋過來；
-# 她的音檔也不複製（小說版的配音跟網站文字對不上），等網站版配音產生了再接。
+# 她的音檔也不複製（小說版的配音跟網站文字對不上），網站版配音用 scripts/gen_site_intro.py 產生。
 persona = json.loads((HERE / "persona.json").read_text(encoding="utf-8"))
 SITE_INTRO = {"glitch": persona["siteIntro"]} if persona.get("siteIntro") else {}
 
