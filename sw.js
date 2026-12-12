@@ -5,7 +5,7 @@
    聊天歷史與使用者資料在 IndexedDB；跨域 AI / Giscus 請求不快取。 */
 
 /* cache:start — scripts/update_sw_hashes.py 產生，勿手改 */
-const SHELL_CACHE = 'glos-shell-22b18f2c249e';
+const SHELL_CACHE = 'glos-shell-5be1aa5ae0a3';
 const ASSET_CACHE = 'glos-assets-d463fb100106';
 /* cache:end */
 const KEEP = [SHELL_CACHE, ASSET_CACHE];
