@@ -497,4 +497,15 @@ test("新動作取代前一個、取消舊姿勢，播完恢復待機", () => {
   assert.equal(actions.active, null);
   assert.equal(motion.target.gazeY, 0);
   assert.equal(motion.idle, true);
+
+  actions.play("startled");
+  // 受驚：睜大眼、咧開寬嘴（跟驚訝的 O 型嘴區分），身體側縮抬手
+  assert.ok(motion.target.eyeOpen > .9 && motion.target.mouthOpen > .4 && motion.target.mouthWide > .8);
+  assert.ok(motion.target.headY > 0 && motion.target.arm > 0 && motion.target.gazeY > 0);
+  actions.play("surprised");
+  assert.equal(timers.size, 1, "受驚的後續姿勢已取消");
+  assert.equal(motion.target.arm, 0);
+  assert.equal(motion.target.gazeY, 0);
+  assert.ok(motion.target.eyeOpen === 1 && motion.target.brow > 0 && motion.target.headY < 0);
+  assert.ok(motion.target.mouthOpen > .8 && motion.target.mouthWide < 0);
 });

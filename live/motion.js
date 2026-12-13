@@ -16,10 +16,13 @@ const poses = {
     [1750, { armFold: 0 }],
     [1850, { armRaise: 0 }],
   ],
-  surprised: [[0, { headY: -.9, headX: -.2, brow: 1, eyeOpen: 1, mouthOpen: .86, mouthWide: -.85 }]],
+  surprised: [[0, { headY: -1, gazeX: 0, gazeY: 0, brow: 1, eyeOpen: 1, mouthOpen: .95, mouthWide: -.7 }]],
+  // 骨架沒有前後位移或聳肩，用側縮、低頭和抬手臂做出退縮感。
   startled: [
-    [0, { headY: -1, headX: .85, tilt: .8, gazeX: -1, gazeY: 0, brow: 1, mouthOpen: 1, mouthWide: .75 }],
-    [500, { brow: -.7, eyeOpen: .55, mouthOpen: .6 }],
+    // 原畫閉嘴時嘴角本來就上揚，smile -1 壓不下來，看起來像在笑；受驚改用咧開的寬嘴（咿）＋睜大眼，跟驚訝的 O 型嘴區分。
+    [0, { headY: .8, headX: 1, headZ: .9, tilt: 1, arm: 1, armRaise: .8, armFold: .5,
+      gazeX: 1, gazeY: .4, brow: 1, eyeOpen: 1, mouthOpen: .55, mouthWide: 1, smile: -1 }],
+    [1250, { headX: .55, headZ: .5, tilt: .6, arm: .45, armRaise: .3, armFold: .2, mouthOpen: .3 }],
   ],
   sad: [[0, { headY: 1, headZ: -.85, tilt: -.5, gazeX: -.6, gazeY: 1, brow: -.9, eyeOpen: .48, smile: -1, mouthWide: -.5 }]],
   yawn: [
@@ -50,7 +53,7 @@ export function createStageMotion(getPet, { schedule = setTimeout, cancel = clea
     pet.stopWave();
     pet.gaze(null, null);
     pet.emote(null);
-    pet.setParameters({ tilt: 0, armRaise: 0, armFold: 0 });
+    pet.setParameters({ tilt: 0, arm: 0, armRaise: 0, armFold: 0 });
     pet.setIdle();
   }
   return {
