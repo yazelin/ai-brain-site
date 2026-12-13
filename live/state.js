@@ -14,9 +14,20 @@ const isStr = (v) => typeof v === 'string';
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const STOP_WHAT = ['glitch', 'all'];
 
+// 動作跟著觸發它的事件走。只有冷場沒有其他可依附的事件。
+const ACTIONS = {
+  action: ['yawn', 'look-around'],
+  chat: ['wave'],
+  owner_audio: ['listen'],
+  say: ['head-tilt', 'startled', 'sad'],
+  vn_choices: ['raise-hand'],
+  vn_result: ['happy', 'surprised'],
+};
 const checks = {
   snapshot: (e) => isObj(e.state),
-  say: (e) => isStr(e.id) && isStr(e.text),
+  action: (e) => isStr(e.id) && ACTIONS.action.includes(e.action),
+  say: (e) => isStr(e.id) && isStr(e.text) && (e.replyTo === undefined
+    || (isObj(e.replyTo) && isStr(e.replyTo.id) && isStr(e.replyTo.author) && isStr(e.replyTo.text))),
   owner_audio: (e) => isStr(e.id) && isStr(e.audio),
   vn_line: (e) => isStr(e.id) && isStr(e.text),
   vn_choices: (e) => isStr(e.id) && Array.isArray(e.options) && e.options.every((o) => isObj(o) && isNum(o.n) && isStr(o.text))
@@ -43,7 +54,7 @@ export function validateEvent(ev) {
   if (!isObj(ev)) return { ok: false, error: 'event must be an object' };
   const check = Object.prototype.hasOwnProperty.call(checks, ev.type) ? checks[ev.type] : null;
   if (!check) return { ok: false, error: `unknown event type: ${String(ev.type)}` };
-  if (!check(ev)) return { ok: false, error: `invalid ${ev.type} event` };
+  if (!check(ev) || (ev.action !== undefined && !ACTIONS[ev.type]?.includes(ev.action))) return { ok: false, error: `invalid ${ev.type} event` };
   return { ok: true };
 }
 

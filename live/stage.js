@@ -1,3 +1,4 @@
+import { createStageMotion } from './motion.js';
 /* 直播頁的舞台：連上中繼收事件，套進 state.js 的歸約後重畫，聲音依序播。
    事件協定與 state 形狀見 state.js（從 glitch-vtuber 複製）。
    頂層只放純函式與常數，DOM 的部分在 startStage() 裡，node 測試才能直接 import。 */
@@ -178,6 +179,12 @@ export function createFrameSink({ show, ack }) {
 
 /* ───────────── 以下是瀏覽器端 ───────────── */
 
+export function replyLabel({ author, text }) {
+  const chars = Array.from(text.replace(/\s+/g, ' ').trim());
+  const preview = chars.length > 48 ? chars.slice(0, 48).join('') + '…' : chars.join('');
+  return `回覆 ${author}：${preview}`;
+}
+
 export function startStage({ doc = document, href = location.href, mountPet } = {}) {
   const params = new URL(href).searchParams;
   const $ = (id) => doc.getElementById(id);
@@ -193,6 +200,20 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
   let audioOn = broadcast;         // 錄影的 Chrome 開了 autoplay，觀眾要先按「進場」
   let pet = null;
   let wasLive = false;
+  let pendingAction = null;
+  const motion = createStageMotion(() => pet);
+  const playAction = (action) => {
+    if (pet) motion.play(action);
+    else pendingAction = { action, at: Date.now() };
+  };
+  const stopAction = () => {
+    pendingAction = null;
+    motion.stop();
+  };
+  const stopIdleAction = () => {
+    const action = motion.active ?? pendingAction?.action;
+    if (action === 'yawn' || action === 'look-around') stopAction();
+  };
 
   // ── 形象 ──
   const petBox = $('pet');
@@ -207,7 +228,8 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         handle.onemote = (id) => petBox.classList.toggle('glitching', id === 'error');
         handle.canvas.hidden = false;
         petBox.classList.add('rigged');
-        if (state.emote) handle.emote(state.emote);
+        if (pendingAction && Date.now() - pendingAction.at < 1000) playAction(pendingAction.action);
+        pendingAction = null;
       })
       .catch((e) => console.warn('直播頁：形象載入失敗', e));
   }
@@ -226,8 +248,30 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
   const sfxPlaying = new Set();
   let subtitleTimer = 0;
 
-  const showSubtitle = (text) => {
+  let activeReplyId = null;
+  let renderedChat = null;
+  const chatList = $('chat-list');
+
+  const highlightReply = (scroll = false) => {
+    for (const row of chatList.children) {
+      const match = row.dataset.chatId === activeReplyId;
+      row.classList.toggle('replying', match);
+      if (match && scroll) row.scrollIntoView({ block: 'nearest', container: 'nearest' });
+    }
+  };
+  const showReply = (replyTo) => {
+    const label = $('subtitle-reply');
+    label.hidden = !replyTo;
+    label.textContent = replyTo ? replyLabel(replyTo) : '';
+    const id = replyTo?.id ?? null;
+    if (activeReplyId === id) return;
+    activeReplyId = id;
+    highlightReply(true);
+  };
+
+  const showSubtitle = (text, replyTo = null) => {
     clearTimeout(subtitleTimer);
+    showReply(replyTo);
     $('subtitle-text').textContent = text;
     $('subtitle').classList.toggle('on', !!text);
   };
@@ -293,8 +337,10 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
       // 新的作品台詞上來：上一句降低音量還沒播完的停掉，不疊在一起
       if (job.type === 'vn_line') stopLingering();
       if (job.type === 'say') {
-        showSubtitle(job.text);
-        if (pet) {
+        showSubtitle(job.text, job.replyTo);
+        if (job.action) playAction(job.action);
+        else stopIdleAction();
+        if (pet && !motion.active) {
           pet.emote(job.emote ?? null);
           // 大腦送的 gaze 是 {x, y}；亞澤的回覆不帶 gaze，就看鏡頭。
           if (job.gaze && Number.isFinite(job.gaze.x)) pet.gaze(job.gaze.x, job.gaze.y);
@@ -303,6 +349,9 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         await playSay(job.audio, job.duration, gen);
         if (gen === generation) fadeSubtitle(audioOn && job.audio ? 1500 : Math.max(1500, (job.duration || 3) * 1000));
       } else {
+        showReply(null);
+        if (job.action) playAction(job.action);
+        else stopIdleAction();
         const startedAt = Date.now();
         await playPlain(job.audio, job.duration, gen);
         if (job.type === 'owner_audio') ownerHold.ownerDone(startedAt);
@@ -328,11 +377,14 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     stopLingering();
     if (pet) pet.stopSpeaking();
     showSubtitle('');
+    stopAction();
   }
 
   // 只停她的聲音：作品正在播的台詞降到 0.3 播完，亞澤的錄音照播
   function stopGlitch() {
     ownerHold.start(Date.now());
+    showReply(null);
+    stopAction();
     const keep = keepAfterGlitchStop(queue);
     queue.length = 0;
     queue.push(...keep);
@@ -478,17 +530,28 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
       countdown = setInterval(tick, 500);
     }
 
-    const chat = $('chat-list');
-    // 最新的在最上面：格莉奇的頭蓋在留言框下段，被蓋住的是最舊的留言（亞澤 11-27）。
-    chat.replaceChildren(...[...v.chat].reverse().map((m) => {
-      const li = doc.createElement('li');
-      const a = doc.createElement('b'); a.textContent = m.author;
-      const t = doc.createElement('span'); t.textContent = m.text;
-      li.append(a, t);
-      return li;
-    }));
-    chat.scrollTop = 0;
-    $('chat-empty').hidden = v.chat.length > 0;
+    if (renderedChat !== v.chat) {
+      renderedChat = v.chat;
+      // 保留既有節點，收到新留言時目前的亮起效果不會重播。
+      const rows = new Map([...chatList.children].map((row) => [row.dataset.chatId, row]));
+      const newest = [...v.chat].reverse();
+      for (const row of rows.values()) if (!newest.some((m) => m.id === row.dataset.chatId)) row.remove();
+      let before = chatList.firstChild;
+      for (const m of newest) {
+        const li = rows.get(m.id) ?? doc.createElement('li');
+        li.dataset.chatId = m.id;
+        if (!rows.has(m.id)) {
+          const a = doc.createElement('b'); a.textContent = m.author;
+          const t = doc.createElement('span'); t.textContent = m.text;
+          li.append(a, t);
+        }
+        if (li !== before) chatList.insertBefore(li, before);
+        before = li.nextSibling;
+      }
+      if (!activeReplyId) chatList.scrollTop = 0;
+      highlightReply();
+      $('chat-empty').hidden = v.chat.length > 0;
+    }
   }
 
   function handle(ev) {
@@ -502,16 +565,27 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     if (!state.screen) dropScreen();
     switch (ev.type) {
       case 'snapshot':
-        // 剛連上或重連：畫面照快照，不補播之前的聲音。
-        if (pet) pet.emote(state.emote ?? null);
+        // 剛連上或重連：畫面照快照，不補播之前的聲音和動作。
+        showReply(null);
+        stopAction();
+        chatList.replaceChildren();
+        renderedChat = null;
         break;
       case 'say':
-        queue.push({ type: 'say', text: ev.text, audio: ev.audio || null, duration: ev.duration, emote: ev.emote, gaze: ev.gaze });
+        queue.push(ev);
         pump();
         break;
       case 'vn_line':
       case 'owner_audio':
-        if (ev.audio) { queue.push({ type: ev.type, audio: ev.audio, duration: ev.duration }); pump(); }
+        if (ev.audio) { queue.push(ev); pump(); }
+        break;
+      case 'chat':
+      case 'action':
+        if (ev.action) playAction(ev.action);
+        break;
+      case 'vn_choices':
+      case 'vn_result':
+        if (ev.action && state.choices?.id === ev.id) playAction(ev.action);
         break;
       case 'stop':
         if (ev.what === 'glitch') stopGlitch();
@@ -525,7 +599,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         break;
     }
     syncBgm();
-    if (state.live && !wasLive && pet) pet.wave();
+    if (state.live && !wasLive && ev.type === 'status') playAction('wave');
     wasLive = state.live;
     render();
   }
@@ -551,6 +625,8 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     ws.onclose = () => {
       if (socket === ws) socket = null;
       connected = false;
+      showReply(null);
+      stopAction();
       dropScreen();
       render();
       retry();

@@ -10,6 +10,7 @@
    呼叫端保持原本的靜態圖，不會開天窗。createFace() 是表情與視線那一段，
    拆出來是為了能拿假的 motion 在 node 裡測。 */
 import { Motion, EMOTES, GLITCHED_EMOTES, EMOTE_EYES, NEUTRAL_POSE, clamp } from './engine/motion.js';
+export { EMOTES, WAVE_DURATION } from './engine/motion.js';
 
 /* 表情與視線。表情一律先回平常臉再疊（NEUTRAL_POSE 會把視線歸零），所以 gaze()
    記住的視線要在 emote() 與 neutral() 套完之後再疊回去，直播時她才不會每換一次
@@ -20,6 +21,7 @@ export function createFace(motion, hooks = {}) {
   const face = {
     glitching: false,
     neutral() {
+      clearTimeout(timer);
       face.glitching = false;
       motion.setParameters(NEUTRAL_POSE);
       applyLook();
@@ -137,7 +139,10 @@ export async function mountPet(canvas, options = {}) {
     emote(id, hold = 6000) { return face.emote(id, hold); },
     /* 直播頁用：看向視覺小說區或留言欄。表情換掉也不會把視線歸零。 */
     gaze(x, y) { face.gaze(x, y); },
+    setParameters(values) { motion.setParameters(values); },
+    setIdle(enabled = !reduced.matches) { motion.idle = enabled; },
     wave() { motion.wave(); motion.blink(); },
+    stopWave() { motion.stopWave(); },
     blink() { motion.blink(); },
     setView(name) { if (Object.hasOwn(rig.views, name)) framing = name; },
     /* 講話時嘴型跟著音量走。VoicePlayer 自己有一個 <audio>，

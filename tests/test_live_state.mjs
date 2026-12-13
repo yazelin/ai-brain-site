@@ -5,8 +5,10 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { applyEvent, emptyState, validateEvent } from "../live/state.js";
-import { viewModel, WAITING_TEXT, LAST_SHOW, safeMediaUrl, createDucker, DUCK_LEVEL, keepAfterGlitchStop, createOwnerHold, OWNER_HOLD_MS } from "../live/stage.js";
+import { viewModel, WAITING_TEXT, LAST_SHOW, safeMediaUrl, createDucker, DUCK_LEVEL, keepAfterGlitchStop, createOwnerHold, OWNER_HOLD_MS, replyLabel } from "../live/stage.js";
 import { createFace } from "../glitch2d/pet.js";
+import { Motion } from "../glitch2d/engine/motion.js";
+import { createStageMotion } from "../live/motion.js";
 
 // ── 與 glitch-vtuber test/events.test.mjs 同一組案例 ──
 
@@ -203,8 +205,9 @@ test("viewModel：提示、勝出項、三種結果文字", () => {
 
 test("state.js 與 glitch-vtuber 的 src/events.mjs 程式本體相同", (t) => {
   const here = fileURLToPath(new URL("../live/state.js", import.meta.url));
-  const source = fileURLToPath(new URL("../../glitch-vtuber/src/events.mjs", import.meta.url));
-  if (!existsSync(source)) return t.skip("本機沒有 ../glitch-vtuber，略過同步檢查");
+  const source = ["../../vtuber/src/events.mjs", "../../glitch-vtuber/src/events.mjs"]
+    .map((path) => fileURLToPath(new URL(path, import.meta.url))).find(existsSync);
+  if (!source) return t.skip("本機沒有 glitch-vtuber，略過同步檢查");
   const body = (text) => text.slice(text.search(/^const LAYOUTS/m));
   assert.equal(body(readFileSync(here, "utf8")), body(readFileSync(source, "utf8")));
 });
@@ -449,4 +452,49 @@ test("按住講話時背景音樂降到 0.3，錄音播完 0.5 秒內回到 1（
   const done = t;
   for (; t <= done + 500; t += 50) d.update(h.active(t), t);
   assert.equal(d.gain, 1);
+});
+
+
+test("回覆對象保留暱稱，縮短留言且不中斷代理對", () => {
+  const text = "𠮷".repeat(49);
+  assert.equal(replyLabel({ author: "小林", text }), `回覆 小林：${"𠮷".repeat(48)}…`);
+  assert.equal(replyLabel({ author: "小林", text: "  第一行\n第二行  " }), "回覆 小林：第一行 第二行");
+});
+
+test("新動作取代前一個、取消舊姿勢，播完恢復待機", () => {
+  const timers = new Map();
+  const motion = new Motion();
+  const face = createFace(motion);
+  const pet = {
+    setParameters: (p) => motion.setParameters(p),
+    emote: (id) => face.emote(id),
+    gaze: (x, y) => face.gaze(x, y),
+    setIdle: (on = true) => { motion.idle = on; },
+    wave: () => motion.wave(),
+    stopWave: () => motion.stopWave(),
+  };
+  let seq = 0;
+  const actions = createStageMotion(() => pet, {
+    schedule(f, ms) { timers.set(++seq, { f, ms }); return seq; },
+    cancel: (id) => timers.delete(id),
+  });
+  actions.play("wave");
+  assert.ok(motion.waving);
+  actions.play("raise-hand");
+  assert.equal(motion.waving, false);
+  assert.equal(motion.idle, false);
+  const fold = [...timers.values()].find((t) => t.ms === 130);
+  fold.f();
+  for (let i = 0; i < 8; i++) motion.step(.05);
+  const lifted = motion.step(.05);
+  assert.ok(lifted.armRaise > .9 && lifted.armFold > .9);
+  assert.equal(lifted.slots.leftHand, "open");
+  actions.play("sad");
+  assert.equal(timers.size, 1, "舉手的所有計時已取消");
+  assert.equal(motion.target.armRaise, 0);
+  assert.equal(motion.target.gazeY, 1);
+  [...timers.values()][0].f();
+  assert.equal(actions.active, null);
+  assert.equal(motion.target.gazeY, 0);
+  assert.equal(motion.idle, true);
 });
