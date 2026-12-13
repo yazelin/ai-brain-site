@@ -199,6 +199,19 @@
   .post img.illust{width:100%;border-radius:9px;margin:10px 0;display:block;background:#0a0f13;cursor:pointer}
   .post .insp{color:#6b7a82;font-size:.76rem;margin-top:8px;font-style:italic}
   .post .ptype{float:right;font-size:.58rem;color:#6b7a82;border:1px solid var(--hair);padding:1px 6px;border-radius:5px}
+  /* 格莉奇的 Larch 推廣連結：選單列（桌機首頁）、圖示格下方（手機首頁）、日記視窗底部 */
+  .larch-invite{color:#8a9aa3;font-size:.74rem;line-height:1.5}
+  .larch-invite a{color:var(--mint);text-decoration:none;border-bottom:1px dotted rgba(124,243,192,.55)}
+  .larch-invite a:hover{border-bottom-style:solid}
+  #menubar .larch-invite{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  #menubar .li-s{display:none}
+  @media(max-width:1180px){#menubar .li-q{display:none}#menubar .li-s{display:inline}}
+  #icons .larch-invite{display:none}
+  /* 閱讀頁（.dreader）蓋滿整個視窗，這行要浮在它上面；閱讀內容底部多留空間，最後一段才不會被蓋住 */
+  .diary-invite{flex:0 0 auto;position:relative;z-index:3;margin:0;padding:7px 16px;border-top:1px solid var(--hair);text-align:center;background:#191c20}
+  #w-diary .dr-body{padding-bottom:64px}
+  /* 桌機視窗底部原本會壓在 dock 下面約 26px；日記視窗底部多了這行，整窗停在 dock 上方 */
+  @media(min-width:601px){#w-diary{max-height:calc(100vh - 166px)}}
   /* diary toolbar */
   .diary-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;border-bottom:1px solid var(--hair);flex:0 0 auto}
   .diary-tabs{display:flex;gap:4px;flex-wrap:wrap}
@@ -595,6 +608,9 @@
       transform:translateX(-50%);color:rgba(255,255,255,.7);font-size:.68rem;letter-spacing:5px;transition:.2s}
     /* 手機只模擬 App／桌面，不再額外偽造系統狀態列或動態島。 */
     #menubar{display:none}
+    #icons .larch-invite{display:block;grid-column:1/-1;margin:2px 4px 0;padding:8px 12px;border-radius:12px;text-align:center;
+      color:#c9d6da;font-size:.7rem;background:rgba(10,28,38,.78);border:1px solid rgba(124,243,192,.28);
+      backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 
     #icons{position:absolute;top:calc(22px + env(safe-area-inset-top));left:0;right:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
       gap:17px 6px;max-width:none;max-height:none;padding:0 12px;z-index:100;transition:opacity .18s,transform .18s}
@@ -961,6 +977,7 @@
     <span class="brand"><img src="images/avatar.webp" alt="格莉奇" style="width:16px;height:16px;border-radius:50%;object-fit:cover;vertical-align:-3px" onerror="this.onerror=null;this.src='images/sticker-01.webp'"> <b>格莉奇OS</b></span>
     <span class="menu">檔案</span><span class="menu">檢視</span><span class="menu">系統</span>
     <span class="sp"></span>
+    <span class="larch-invite"><span class="li-q">還沒有 Larch 帳號嗎？</span>用<a href="https://larch.ink/?invite=hrpi7cvc" target="_blank" rel="noopener">我的推廣連結</a>註冊<span class="li-s"> Larch</span>，我們各得 50 松果幣。</span>
     <span class="pill">記憶體 <b>4KB</b></span>
     <span class="pill">電量 <b id="cap-pct">--</b><span class="g"><i id="cap-bar"></i></span></span>
     <span class="links">
@@ -987,6 +1004,7 @@
     <!-- 直播記錄是另一個站,不開視窗:登入(Google/LINE)不能在 iframe 裡完成,所以直接開新分頁 -->
     <div class="icon" data-app="live" data-href="https://ai-workshop-backend.yazelinj303.workers.dev/live/" title="週三直播記錄(另開分頁)"><div class="emo"><svg class="ic"><use href="#i-live"/></svg></div><div class="lbl">直播記錄</div></div>
     <button class="icon" id="install-app" type="button" hidden><span class="emo"><svg class="ic"><use href="#i-download"/></svg></span><span class="lbl">安裝 App</span></button>
+    <p class="larch-invite">還沒有 Larch 帳號嗎？用<a href="https://larch.ink/?invite=hrpi7cvc" target="_blank" rel="noopener">我的推廣連結</a>註冊，我們各得 50 松果幣。</p>
   </div>
 
   <div id="dock">
@@ -1102,6 +1120,7 @@
         </div>
         <div class="dr-body" id="dr-body"></div>
       </div>
+      <p class="larch-invite diary-invite">還沒有 Larch 帳號嗎？用<a href="https://larch.ink/?invite=hrpi7cvc" target="_blank" rel="noopener">我的推廣連結</a>註冊，我們各得 50 松果幣。</p>
     </div>
   </div>
 
