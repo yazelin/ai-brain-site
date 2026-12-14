@@ -81,7 +81,7 @@ export function applyEvent(state, ev) {
       return { ...state, choices: { id: ev.id, options: ev.options, endsAt: ev.endsAt, hint: ev.hint ?? '', counts: {}, result: null } };
     case 'vn_votes':
       if (!state.choices || state.choices.id !== ev.id) return state;
-      return { ...state, choices: { ...state.choices, counts: { ...ev.counts } } };
+      return { ...state, choices: { ...state.choices, counts: { ...ev.counts }, mine: ev.mine ?? state.choices.mine } };
     case 'vn_result':
       if (!state.choices || state.choices.id !== ev.id) return state;
       return { ...state, choices: { ...state.choices, result: { pick: ev.pick, by: ev.by, votes: ev.votes, tie: ev.tie } } };

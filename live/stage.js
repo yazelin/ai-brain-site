@@ -105,6 +105,7 @@ export function viewModel(state, now, { connected = false } = {}) {
     const options = c.options.map((o) => ({
       n: o.n, text: o.text, votes: Number(counts[o.n]) || 0,
       state: r ? (o.n === r.pick ? 'win' : 'lose') : null,
+      mine: o.n === c.mine,
     }));
     const total = options.reduce((sum, o) => sum + o.votes, 0);
     const secondsLeft = Number.isFinite(c.endsAt) ? Math.max(0, Math.ceil((c.endsAt - now) / 1000)) : null;
@@ -510,7 +511,8 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
           const n = doc.createElement('b'); n.className = 'n'; n.textContent = String(o.n);
           const t = doc.createElement('span'); t.className = 't'; t.textContent = o.text;
           const c = doc.createElement('span'); c.className = 'c';
-          li.append(n, t, c);
+          const m = doc.createElement('em'); m.className = 'm'; m.textContent = '格莉奇想選'; m.hidden = true;
+          li.append(n, t, m, c);
           li.style.setProperty('--share', '0');
           return li;
         }));
@@ -519,6 +521,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         const li = list.children[i];
         li.style.setProperty('--share', String(v.choices.total ? o.votes / v.choices.total : 0));
         if (o.state) li.dataset.state = o.state; else delete li.dataset.state;
+        li.querySelector('.m').hidden = !o.mine;
         li.querySelector('.c').textContent = `${o.votes} 票`;
       });
       const tick = () => {
