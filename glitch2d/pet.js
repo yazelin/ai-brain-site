@@ -23,7 +23,7 @@ export function createFace(motion, hooks = {}) {
     neutral() {
       clearTimeout(timer);
       face.glitching = false;
-      motion.setParameters(NEUTRAL_POSE);
+      motion.setParameters({ ...NEUTRAL_POSE, ...hooks.resting });
       applyLook();
       motion.setSlots({ eyes: 'default' });
       hooks.onemote?.(null);
@@ -34,7 +34,7 @@ export function createFace(motion, hooks = {}) {
       if (!preset) { face.neutral(); return false; }
       face.glitching = GLITCHED_EMOTES.includes(id);
       // 先回到平常臉再疊，表情之間切換才不會把上一個的殘留帶過去。
-      motion.setParameters({ ...NEUTRAL_POSE, ...preset });
+      motion.setParameters({ ...NEUTRAL_POSE, ...hooks.resting, ...preset });
       applyLook();
       // happy and error swap in drawn eyes; the rest use the base art.
       motion.setSlots({ eyes: EMOTE_EYES[id] ?? 'default' });
@@ -89,7 +89,8 @@ export async function mountPet(canvas, options = {}) {
   const voice = new VoicePlayer(motion, state => handle.onvoice?.(state));
   let framing = Object.hasOwn(rig.views, view) ? view : 'full';
   let visible = true, awake = !document.hidden, frameID = 0;
-  const face = createFace(motion, { onemote: id => handle.onemote?.(id) });
+  const face = createFace(motion, { resting: options.resting, onemote: id => handle.onemote?.(id) });
+  if (options.resting) motion.setParameters({ ...NEUTRAL_POSE, ...options.resting });
 
   const resize = () => {
     const box = surface.getBoundingClientRect();

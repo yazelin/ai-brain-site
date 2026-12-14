@@ -235,6 +235,7 @@
     html:not(.broadcast)[data-layout="choice"] #choice-list li{font-size:1.05rem;padding:10px 12px}
   }
 </style>
+<link rel="stylesheet" href="show/theme.css">
 </head>
 <body>
 <main id="stage">
@@ -304,7 +305,9 @@
   const link = document.getElementById('last-show');
   link.textContent = LAST_SHOW.label;
   link.href = LAST_SHOW.url;
-  window.liveStage = startStage({ mountPet });
+  // 直播頁用自己的骨架設定（笑口、腮紅），平常臉帶一點笑
+  const liveRig = new URL('./show/', location.href);
+  window.liveStage = startStage({ mountPet: (canvas, o) => mountPet(canvas, { ...o, base: liveRig, resting: { smile: .7, mouthWide: .4, brow: .2 } }) });
 </script>
 </body>
 </html>

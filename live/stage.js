@@ -3,6 +3,7 @@ import { createStageMotion } from './motion.js';
    事件協定與 state 形狀見 state.js（從 glitch-vtuber 複製）。
    頂層只放純函式與常數，DOM 的部分在 startStage() 裡，node 測試才能直接 import。 */
 import { applyEvent, emptyState, validateEvent } from './state.js';
+import { createShow } from './show/show.js';
 
 export const DEFAULT_RELAY = 'ws://127.0.0.1:8787';
 /* 公開站要連的正式中繼。還沒有，所以是 null：公開站不開任何連線，只顯示等待畫面。 */
@@ -557,6 +558,8 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     }
   }
 
+  const show = createShow(doc);
+
   function handle(ev) {
     if (!validateEvent(ev).ok) return console.warn('直播頁：略過看不懂的事件', ev);
     if (ev.type === 'vn_frame') {
@@ -566,6 +569,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     }
     state = applyEvent(state, ev);
     if (!state.screen) dropScreen();
+    if (ev.type === 'segment' || ev.type === 'snapshot') show.apply(state.segment);
     switch (ev.type) {
       case 'snapshot':
         // 剛連上或重連：畫面照快照，不補播之前的聲音和動作。

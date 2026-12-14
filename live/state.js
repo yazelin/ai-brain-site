@@ -7,6 +7,7 @@
    漂掉就失敗。 */
 const LAYOUTS = ['vn', 'choice', 'talk'];
 const CHAT_MAX = 20;
+const SEGMENT_NAMES = ['standby', 'open', 'chat', 'vn', 'mid', 'break', 'close', 'outro'];
 const FRAME_MAX = 4 * 1024 * 1024; // 一幀 base64 的上限（字元）；實測 960 寬畫質 50 約 4.3 萬、1280 寬畫質 60 約 8.5 萬
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -37,6 +38,8 @@ const checks = {
     && isNum(e.votes) && typeof e.tie === 'boolean',
   chat: (e) => isStr(e.id) && isStr(e.author) && isStr(e.text),
   layout: (e) => LAYOUTS.includes(e.mode),
+  // 節目流程走到哪一段（待機、開場、閒聊、帶看、中場、暫離、收尾、收播）
+  segment: (e) => SEGMENT_NAMES.includes(e.name) && (e.note === undefined || isStr(e.note)) && (e.endsAt === undefined || isNum(e.endsAt)),
   // what：'glitch' 只停她的聲音（作品配音降低音量播完）；沒有 what 停所有人聲；'all' 連背景音樂一起停（靜音）。
   stop: (e) => e.what === undefined || STOP_WHAT.includes(e.what),
   // 播放器播的背景音樂（src 為 null 表示停）與音效（播一次）。volume 是作品自己設的音量（0～1），直播頁拿它當基準再降低。
@@ -59,7 +62,7 @@ export function validateEvent(ev) {
 }
 
 export function emptyState() {
-  return { live: false, layout: 'vn', vn: null, choices: null, chat: [], emote: null, screen: null, bgm: null };
+  return { live: false, layout: 'vn', vn: null, choices: null, chat: [], emote: null, screen: null, bgm: null, segment: null };
 }
 
 export function applyEvent(state, ev) {
@@ -71,6 +74,8 @@ export function applyEvent(state, ev) {
       return ev.live ? { ...state, live: true } : { ...state, live: false, bgm: null };
     case 'layout':
       return { ...state, layout: ev.mode };
+    case 'segment':
+      return { ...state, segment: { name: ev.name, note: ev.note, endsAt: ev.endsAt } };
     case 'say':
       return { ...state, emote: ev.emote ?? null };
     case 'vn_line':

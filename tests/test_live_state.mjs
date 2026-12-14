@@ -96,6 +96,7 @@ test("snapshot 事件直接取代整個 state", () => {
     emote: "happy",
     screen: { w: 1280, h: 720 },
     bgm: { src: "https://example.com/bgm.mp3", loop: true, volume: 0.32 },
+    segment: { name: "chat" },
   };
   const r = applyEvent(s, { type: "snapshot", state: snap });
   assert.deepEqual(r, snap);
