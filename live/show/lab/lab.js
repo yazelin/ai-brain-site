@@ -721,6 +721,7 @@ function liveChat(name, msg, fresh = true) {
 }
 const liveApi = {
   chat: liveChat, face, pose, reset, kick,
+  move: (name) => { if (MOVES[name]) MOVES[name](); },     // 不先 reset，免得打斷正在講的話
   setScreen: (el) => { LIVE.screen = el; },
   setLevel: (v) => { LIVE.level = v; },
   talk: (on) => { if (on) S.talk = { until: Infinity, next: 0, live: true }; else if (S.talk && S.talk.live) { S.talk = null; S.mouth = 'closed'; } },

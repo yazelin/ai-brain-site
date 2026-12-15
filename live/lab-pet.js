@@ -121,7 +121,8 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
     // ── 表情、視線、動作 ──
     emote(id, duration) {
       const expr = id ? EXPR[id] : null;
-      if (expr) L.face(expr, duration ? duration / 1000 : 3.5);
+      if (id === 'error') L.move('被電到');          // 當機＝被電到：身體抖、輪廓被電得變形，先驚嚇再暈（原本只換成最後那個暈的表情）
+      else if (expr) L.face(expr, duration ? duration / 1000 : 3.5);
       else if (!id) LAB.S.expr = null;
       handle.onemote?.(id);
     },
