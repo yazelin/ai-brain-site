@@ -1,9 +1,10 @@
 /* 格莉奇試玩台：WebGL 疊圖層（可變形網格）＋兩張 2D 畫布當前景與身上的小物件 */
 const W = 1280, H = 720, $ = (id) => document.getElementById(id);
 /* 直播模式（live/lab.html 設 window.LAB_LIVE）：不建操控面板、不讀瀏覽器存的螢幕位置，由 lab-pet.js 接大腦的事件。 */
-const LIVE_MODE = !!window.LAB_LIVE;
+const LIVE_MODE = !!window.LAB_LIVE || !!window.LAB_PET;
 const LIVE = { screen: null, tex: null, idle: null, level: 0, upAt: 0, lastMove: -99 };
-const gl = $('c').getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true });
+const PET_ONLY = !!window.LAB_PET;   // 首頁桌寵：只畫角色、背景透明（live/lab-pet.js 設定 window.LAB_PET）
+const gl = $(window.LAB_CANVAS || 'c').getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true });
 const A = ASSETS, IMG = {}, TEX = {};
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
@@ -601,10 +602,11 @@ function frame(dt) {
   $('bubble').classList.toggle('story', want === 1); $('bubble').classList.toggle('chat', want !== 1);
   const sh = Math.min(S.shake, 1) * 14; S.sx = sh ? rnd(-sh, sh) : 0; S.sy = sh ? rnd(-sh, sh) * 0.6 : 0;
   updateLight(dt);
-  gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, PET_ONLY ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
   // 房間
   const voice = S.talk && S.mouth !== 'closed' ? 0.25 : 0;
-  if (S.room === 'new') { drawRoom(); roomLights(voice); hologram(); }
+  if (PET_ONLY) { /* 只畫角色 */ }
+  else if (S.room === 'new') { drawRoom(); roomLights(voice); hologram(); }
   else {
     draw(TEX.room, A.at.room);
     for (const [name, mode, sp, ph] of A.glow) {
@@ -612,7 +614,7 @@ function frame(dt) {
       draw(TEX[name], A.at[name], { alpha: k, additive: true });
     }
   }
-  BACK.g.clearRect(0, 0, W, H); bars(BACK.g, 0); chatWindow(BACK.g); flush(BACK);
+  if (!PET_ONLY) { BACK.g.clearRect(0, 0, W, H); bars(BACK.g, 0); chatWindow(BACK.g); flush(BACK); }
   // 她
   const look = { add: S.add, tint: S.room === 'new' ? S.tint.map((v, i) => v * LIGHT.her[i]) : S.tint };
   if (S.pose) draw(TEX['pose_' + S.pose], A.at['pose_' + S.pose], { move: (x, y) => body(x, y), n: 20, ...look });
@@ -625,6 +627,7 @@ function frame(dt) {
     if (!S.expr && eyes !== 'open') part('eyes_' + eyes);
     if (S.mouth !== 'closed') part('mouth_' + S.mouth);
   }
+  if (PET_ONLY) return;
   // 前景
   const g = FRONT.g; g.clearRect(0, 0, W, H); bars(g, 1);
   if (S.layout === 'ghost') ghostMood(g);
@@ -741,7 +744,7 @@ if (!LIVE_MODE) $('form').onsubmit = (e) => { e.preventDefault(); const m = $('m
 if (!LIVE_MODE) $('stop').onclick = reset;
 if (!LIVE_MODE) addEventListener('keydown', (e) => { if (e.key === 'Escape') reset(); });
 
-const names = Object.keys(A.img);
+const names = Object.keys(A.img).filter((n) => !PET_ONLY || /^(body|head|expr_|eyes_|mouth_|pose_)/.test(n));   // 桌寵只載角色的圖
 let pending = names.length;
 function start() {
   dotTex = texture(DOT);

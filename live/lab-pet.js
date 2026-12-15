@@ -5,13 +5,13 @@
    - html[data-layout] → 版面（talk＝聊天，vn／choice＝看劇情）
    - #vn-screen（播放器真實畫面）→ 投影螢幕上的內容 */
 const ASSET_DIR = new URL('./show/lab/assets/', import.meta.url);
-const EXPR = { happy: 'wink', error: 'dizzy', sleep: 'sleepy' };
+const EXPR = { happy: 'wink', error: 'dizzy', sleep: 'sleepy', thinking: 'flat' };
 
-async function loadLab() {
+async function loadLab(petCanvas) {
   const assets = await (await fetch(new URL('assets.json', ASSET_DIR))).json();
   for (const k of Object.keys(assets.img)) assets.img[k] = new URL(assets.img[k], ASSET_DIR).href;
   window.ASSETS = assets;
-  window.LAB_LIVE = true;
+  if (petCanvas) { window.LAB_PET = true; window.LAB_CANVAS = petCanvas.id; } else window.LAB_LIVE = true;
   await new Promise((resolve, reject) => {
     window.addEventListener('lab-ready', resolve, { once: true });
     const s = document.createElement('script');
@@ -22,44 +22,50 @@ async function loadLab() {
   return window.LAB;
 }
 
-export async function mountLabPet(_canvas, { doc = document } = {}) {
-  const LAB = await loadLab();
+export async function mountLabPet(canvas, { doc = document, pet = false } = {}) {
+  if (pet) {
+    canvas.width = 1280; canvas.height = 720;      // lab.js 照 1280×720 畫
+    if (!doc.getElementById('bubble')) { const b = doc.createElement('div'); b.id = 'bubble'; b.hidden = true; b.style.display = 'none'; doc.body.append(b); }
+  }
+  const LAB = await loadLab(pet ? canvas : null);
   const L = LAB.live;
   const root = doc.documentElement;
   const $ = (id) => doc.getElementById(id);
 
-  // ── 版面 ──
-  const syncLayout = () => L.layout(root.dataset.layout === 'talk' ? 'chat' : 'story');
-  syncLayout();
-  new MutationObserver(syncLayout).observe(root, { attributes: true, attributeFilter: ['data-layout'] });
+  if (!pet) {
+    // ── 版面 ──
+    const syncLayout = () => L.layout(root.dataset.layout === 'talk' ? 'chat' : 'story');
+    syncLayout();
+    new MutationObserver(syncLayout).observe(root, { attributes: true, attributeFilter: ['data-layout'] });
 
-  // ── 螢幕 ──
-  L.setScreen($('vn-screen'));
+    // ── 螢幕 ──
+    L.setScreen($('vn-screen'));
 
-  // ── 留言 ──
-  const list = $('chat-list');
-  const seen = new Set();
-  const read = (li) => [li.querySelector('b')?.textContent ?? '', li.querySelector('span')?.textContent ?? ''];
-  const first = [...list.children];
-  for (const li of first.reverse()) { seen.add(li.dataset.chatId); L.chat(...read(li), false); }
-  new MutationObserver(() => {
-    const rows = [...list.children];
-    if (!rows.length) { seen.clear(); L.clearChat(); return; }
-    // 最新的排在最上面；由舊到新加進去
-    for (const li of rows.reverse()) {
-      const id = li.dataset.chatId;
-      if (!id || seen.has(id)) continue;
-      seen.add(id);
-      L.chat(...read(li));
-    }
-  }).observe(list, { childList: true });
+    // ── 留言 ──
+    const list = $('chat-list');
+    const seen = new Set();
+    const read = (li) => [li.querySelector('b')?.textContent ?? '', li.querySelector('span')?.textContent ?? ''];
+    const first = [...list.children];
+    for (const li of first.reverse()) { seen.add(li.dataset.chatId); L.chat(...read(li), false); }
+    new MutationObserver(() => {
+      const rows = [...list.children];
+      if (!rows.length) { seen.clear(); L.clearChat(); return; }
+      // 最新的排在最上面；由舊到新加進去
+      for (const li of rows.reverse()) {
+        const id = li.dataset.chatId;
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        L.chat(...read(li));
+      }
+    }).observe(list, { childList: true });
+  }
 
   // ── 聲音與嘴型 ──
   let audio = null;
   let ctx = null;
   let meter = 0;
   const handle = {
-    canvas: $('c'),
+    canvas: pet ? canvas : $('c'),
     onvoice: null,
     onemote: null,
     stopSpeaking() {

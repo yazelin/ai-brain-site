@@ -325,6 +325,11 @@
      #pet 的寬度也固定成舊圖的寬度，命中區與泡泡那些百分比才不會跟著跑。
      要改大小就改 --pet-figure（她的身高），不要改容器。 */
   #pet.rigged{width:598px;--pet-figure:1536px}
+  /* 直播用的新角色（live/lab-pet.js 只畫她、背景透明）：1280×720 的畫布裡她在 x700–1280、y150–720，容器就裁成這塊 */
+  #pet.labpet{aspect-ratio:580/570;overflow:hidden}
+  #pet.labpet>img{display:none}
+  #pet.labpet>canvas{position:absolute;display:block;width:220.7%;height:auto;left:-120.7%;top:-26.3%}
+  #pet.labpet .bubble{left:-6%}
   #pet.rigged>canvas{position:absolute;display:block;
     --pet-canvas-h:calc(var(--pet-figure) / 0.9595);   /* 她佔 canvas 高度的 95.95% */
     height:var(--pet-canvas-h);aspect-ratio:1472/2470;
@@ -1812,23 +1817,26 @@ let petTimer=0;
    Canvas 2D 都失敗、素材沒下載完、離線第一次進站）就沿用下面那套換圖的做法，
    兩條路的對外介面都是 petEmote(id,hold)。 */
 let petRig=null;
-import('./glitch2d/pet.js').then(async ({mountPet})=>{
-  const handle=await mountPet(document.getElementById('pet-canvas'),
-    {view:'full',onError:e=>console.warn('桌寵骨架載入失敗，維持靜態圖',e)});
-  if(!handle)return;
-  /* WebGL 失敗時 mountPet 會換掉 canvas 節點（失敗的 context 會把型別鎖死），
-     所以要顯示的是它回傳的那一張，不是原本那個參考。 */
+/* 先試直播用的新角色（只畫角色、背景透明）；失敗就退回舊骨架，再失敗維持靜態圖。 */
+function useRig(handle,labpet){
   const canvas=handle.canvas;
   window.petRig=handle;      /* 主控台可以直接 petRig.emote('happy') 試，除錯用 */
   petRig=handle;
-  /* 當機表情：骨架只能把眼睛與嘴帶到位，抖動與色偏交給 CSS，
-     用的是開機畫面那組故障感的參數，站上的視覺語言一致。 */
   handle.onemote=id=>pet.classList.toggle('glitching',id==='error');
   canvas.hidden=false; petImg.hidden=true;
-  /* 骨架自己有呼吸與待機晃動，再疊 CSS 的上下浮動會過動。
-     rigged 這個 class 決定桌寵的版型走 canvas 那一套，退回靜態圖時不會掛上。 */
-  pet.classList.remove('bob'); pet.classList.add('rigged');
-}).catch(e=>console.warn('桌寵骨架載入失敗，維持靜態圖',e));
+  pet.classList.remove('bob'); pet.classList.add(labpet?'labpet':'rigged');
+}
+function useOldRig(){
+  import('./glitch2d/pet.js').then(async ({mountPet})=>{
+    const handle=await mountPet(document.getElementById('pet-canvas'),
+      {view:'full',onError:e=>console.warn('桌寵骨架載入失敗，維持靜態圖',e)});
+    if(handle)useRig(handle,false);
+  }).catch(e=>console.warn('桌寵骨架載入失敗，維持靜態圖',e));
+}
+if(matchMedia('(max-width:600px)').matches){ /* 手機版不放桌寵 */ }
+else import('./live/lab-pet.js').then(({mountLabPet})=>mountLabPet(document.getElementById('pet-canvas'),{pet:true}))
+  .then(handle=>useRig(handle,true))
+  .catch(e=>{console.warn('新角色載入失敗，退回舊骨架',e);useOldRig();});
 
 function petEmote(id,hold){
   clearTimeout(petTimer);
