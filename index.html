@@ -328,7 +328,7 @@
      要改大小就改 --pet-figure（她的身高），不要改容器。 */
   #pet.rigged{width:598px;--pet-figure:1536px}
   /* 直播用的新角色（live/lab-pet.js 只畫她、背景透明）：1280×720 的畫布裡她在 x700–1280、y150–720，容器就裁成這塊 */
-  #pet.labpet{aspect-ratio:580/570;bottom:0;filter:drop-shadow(0 -4px 18px rgba(0,0,0,.35))}   /* 畫布下緣就是她被切掉的地方，貼齊畫面底邊 */
+  #pet.labpet{aspect-ratio:580/570;bottom:0;right:0;filter:drop-shadow(0 -4px 18px rgba(0,0,0,.35))}   /* 畫布下緣就是她被切掉的地方，貼齊畫面底邊 */
   #pet.labpet>img{display:none}
   #pet.labpet>canvas{position:absolute;display:block;width:220.7%;height:auto;left:-120.7%;top:-26.3%;clip-path:inset(20.8% 0 0 54.7%)}   /* 用 clip-path 裁，不用 overflow:hidden，不然對話氣泡（在她左上方）會被切掉 */
   #pet.labpet .bubble{left:-6%}
