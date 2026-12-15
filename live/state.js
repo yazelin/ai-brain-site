@@ -38,7 +38,7 @@ const checks = {
     && isNum(e.votes) && typeof e.tie === 'boolean',
   chat: (e) => isStr(e.id) && isStr(e.author) && isStr(e.text),
   layout: (e) => LAYOUTS.includes(e.mode),
-  // 節目流程走到哪一段（待機、開場、閒聊、帶看、中場、暫離、收尾、收播）
+  // 節目流程走到哪一段（待機、開場、閒聊、帶看、中場、暫離、收尾、收播、故障）
   segment: (e) => SEGMENT_NAMES.includes(e.name) && (e.note === undefined || isStr(e.note)) && (e.endsAt === undefined || isNum(e.endsAt)),
   // what：'glitch' 只停她的聲音（作品配音降低音量播完）；沒有 what 停所有人聲；'all' 連背景音樂一起停（靜音）。
   stop: (e) => e.what === undefined || STOP_WHAT.includes(e.what),
