@@ -199,6 +199,7 @@
   #choices[hidden]{display:none !important}
   #waiting{background:rgba(4,8,12,.72)}
   #gate{background:rgba(4,8,12,.6);z-index:20}
+  html.waiting #gate{display:none}   /* 沒連上大腦時只顯示等開播卡，不疊進場鈕 */
   .card{max-width:420px;width:100%;padding:24px;text-align:center;
     background:rgba(11,22,29,.94);border:1px solid rgba(37,194,232,.4);border-radius:14px}
   .card h1{font-size:1.4rem;margin-bottom:10px}
@@ -300,11 +301,13 @@
 
 <script type="module">
   import { startStage, WAITING_TEXT, LAST_SHOW } from './stage.js';
+  import { mountWatch } from './watch.js';
   import { mountPet } from '../glitch2d/pet.js';
   document.getElementById('waiting-text').textContent = WAITING_TEXT;
   const link = document.getElementById('last-show');
   link.textContent = LAST_SHOW.label;
   link.href = LAST_SHOW.url;
+  mountWatch(document.querySelector('#waiting .card'));
   // 直播頁用自己的骨架設定（笑口、腮紅），平常臉帶一點笑
   const liveRig = new URL('./show/', location.href);
   window.liveStage = startStage({ mountPet: (canvas, o) => mountPet(canvas, { ...o, base: liveRig, resting: { smile: .7, mouthWide: .4, brow: .2 } }) });

@@ -69,6 +69,7 @@
   .overlay[hidden]{display:none}
   #waiting{background:rgba(4,8,12,.72)}
   #gate{background:rgba(4,8,12,.6);z-index:20}
+  html.waiting #gate{display:none}   /* 沒連上大腦時只顯示等開播卡，不疊進場鈕 */
   .card{max-width:420px;width:100%;padding:24px;text-align:center;background:rgba(11,22,29,.94);border:1px solid rgba(37,194,232,.4);border-radius:14px}
   .card h1{font-size:1.4rem;margin-bottom:10px}
   .card p{color:#b8c7ce;font-size:.95rem}
@@ -125,11 +126,13 @@
 
 <script type="module">
   import { startStage, WAITING_TEXT, LAST_SHOW } from './stage.js';
+  import { mountWatch } from './watch.js';
   import { mountLabPet } from './lab-pet.js';
   document.getElementById('waiting-text').textContent = WAITING_TEXT;
   const link = document.getElementById('last-show');
   link.textContent = LAST_SHOW.label;
   link.href = LAST_SHOW.url;
+  mountWatch(document.querySelector('#waiting .card'));
   // 視窗不是 1280×720 就等比例縮放（錄影的 ?broadcast=1 是 1:1）
   const world = document.getElementById('world');
   const fit = () => {
