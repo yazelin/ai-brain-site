@@ -204,6 +204,8 @@
   .larch-invite{color:#8a9aa3;font-size:.74rem;line-height:1.5}
   .larch-invite a{color:var(--mint);text-decoration:none;border-bottom:1px dotted rgba(124,243,192,.55)}
   .larch-invite a:hover{border-bottom-style:solid}
+  /* 官方小芽（larch.ink 的 favicon）放在邀請文字前面 */
+  .larch-invite::before{content:"";display:inline-block;width:1.7em;height:1.7em;vertical-align:-.55em;margin-right:.4em;background:url('images/larch-xiaoya.webp') center/contain no-repeat}
   #menubar .larch-invite{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   #menubar .li-s{display:none}
   @media(max-width:1180px){#menubar .li-q{display:none}#menubar .li-s{display:inline}}
