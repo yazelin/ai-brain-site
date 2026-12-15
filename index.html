@@ -49,6 +49,7 @@
     background-size:cover; background-position:center;
   }
   #desktop.has-wall{ background-image:url('images/wallpaper.webp'); }
+  @media(max-width:600px){ #desktop.has-wall{ background-image:url('images/wallpaper-m.webp'); } }   /* 手機版用沒有牆上螢幕的原圖（螢幕只畫在桌面版桌布上） */
   #desktop::before{ /* 沒桌布時的 glitch 質感 */
     content:""; position:absolute; inset:0; pointer-events:none; opacity:.5;
     background:
@@ -1517,6 +1518,7 @@ function wallForNow(d=new Date()){
   }
   return TIMED_WALLS[1];
 }
+const phoneMQ=matchMedia('(max-width:600px)');
 async function applyWall(){
   const choice=(await dbGet('wallpaper'));
   let url='images/wallpaper.webp',isUser=false;
@@ -1533,10 +1535,12 @@ async function applyWall(){
     // 直接用會 404 變成沒有桌布,所以在這裡補一次轉換。
     url=choice.replace(/\.png$/,'.webp');
   }
+  if(url&&phoneMQ.matches)url=url.replace(/^(images\/wallpaper(?:-day|-night)?)\.webp$/,'$1-m.webp');
   if(url){const im=new Image();im.onload=()=>{desktop.classList.add('has-wall');desktop.style.backgroundImage=`url("${url}")`};im.onerror=()=>{desktop.classList.remove('has-wall');};im.src=url;}
   else{desktop.classList.remove('has-wall');desktop.style.backgroundImage='';}
 }
 applyWall();
+phoneMQ.addEventListener('change',applyWall);   /* 轉橫放或改視窗寬度跨過手機斷點時換圖 */
 /* 每十分鐘檢查一次時段有沒有換。開著不關的分頁(這是 OS,常態就是開著)
    才會在跨過黃昏時自己換掉。只在「跟著時間」模式下動作。 */
 let _lastWall=wallForNow().path;

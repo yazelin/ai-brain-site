@@ -5,8 +5,8 @@
    聊天歷史與使用者資料在 IndexedDB；跨域 AI / Giscus 請求不快取。 */
 
 /* cache:start — scripts/update_sw_hashes.py 產生，勿手改 */
-const SHELL_CACHE = 'glos-shell-3130798dca7e';
-const ASSET_CACHE = 'glos-assets-91bdf0d4ad6d';
+const SHELL_CACHE = 'glos-shell-100bccc17e64';
+const ASSET_CACHE = 'glos-assets-29397b696a99';
 /* cache:end */
 const KEEP = [SHELL_CACHE, ASSET_CACHE];
 const MATCH = { ignoreSearch: true, ignoreVary: true };
@@ -28,6 +28,7 @@ const PRIORITY_ASSETS = [
 const WARM_ASSETS = [
 /* warm:start */
   './images/wallpaper.webp', './images/wallpaper-day.webp', './images/wallpaper-night.webp',
+  './images/wallpaper-m.webp', './images/wallpaper-day-m.webp', './images/wallpaper-night-m.webp',
   './images/pet-plain.webp', './images/pet.webp', './images/pet-blackhole.webp',
   './images/pet-happy.webp', './images/pet-thinking.webp',
   './images/pet-error.webp', './images/pet-sleep.webp',
