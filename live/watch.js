@@ -26,7 +26,7 @@ export async function mountWatch(card, { now = () => Date.now(), url = new URL('
   function tick() {
     const left = at - now();
     if (framed) return;
-    if (Number.isFinite(at) && left > early) {
+    if (Number.isFinite(at) && left > early && !location.search.includes('watch=1')) {   // ?watch=1：不等時間，直接試嵌入
       const when = new Date(at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
       box.innerHTML = `<p>下一場：${when}</p><p style="font-size:1.4rem;font-weight:700;margin-top:4px">${countdownText(left)}</p>${link}`;
       return;
