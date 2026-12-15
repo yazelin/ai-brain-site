@@ -569,6 +569,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     }
     state = applyEvent(state, ev);
     if (!state.screen) dropScreen();
+    if (ev.type === 'snapshot' && !state.segment && show.current() === 'fault') show.clear();
     if (ev.type === 'segment' || ev.type === 'snapshot') show.apply(state.segment);
     switch (ev.type) {
       case 'snapshot':
@@ -612,6 +613,9 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
   }
 
   // ── 連線：斷了就退避重連，重連時中繼會先送快照 ──
+  const LOST_MS = 8000;
+  let lost;
+  let lostArmed = false;
   let delay = 1000;
   const setConn = (s) => {
     $('conn').dataset.state = s;
@@ -623,7 +627,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     let ws;
     try { ws = new WebSocket(relay); } catch { return retry(); }
     socket = ws;
-    ws.onopen = () => { delay = 1000; connected = true; setConn('open'); render(); };
+    ws.onopen = () => { clearTimeout(lost); lostArmed = false; delay = 1000; connected = true; setConn('open'); render(); };
     ws.onmessage = (m) => {
       let ev;
       try { ev = JSON.parse(m.data); } catch { return; }
@@ -636,6 +640,11 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
       stopAction();
       dropScreen();
       render();
+      // 大腦掛了送不出指令，頁面自己切故障畫面（節目進行中才切；收播畫面照舊）
+      if (show.current() && show.current() !== 'outro' && !lostArmed) {
+        lostArmed = true;
+        lost = setTimeout(() => show.apply({ name: 'fault' }), LOST_MS);
+      }
       retry();
     };
   }

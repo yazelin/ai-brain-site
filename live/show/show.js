@@ -9,6 +9,8 @@ export const SEGMENTS = {
   break: { label: '暫離', title: '馬上回來', art: 'break.webp', full: true },
   close: { label: '收尾' },
   outro: { label: '收播', title: '今天就到這裡', art: 'outro.webp', full: true },
+  // 故障：沒有底圖，整片藍屏。大腦自己切過來，或大腦斷線時頁面自己切。
+  fault: { label: '故障', title: ':( 格莉奇遇到問題', note: '正在重新啟動，亞澤處理中', full: true, quiet: true },
 };
 
 /* 推廣牌：直播中在右欄上方輪播，待機、暫離、收播時三張並排。畫面上點不到連結，所以放 QR。 */
@@ -57,6 +59,12 @@ const CSS = `
 #show>*{position:relative}
 #show h1{font-size:64px;line-height:1.2;letter-spacing:4px;text-shadow:0 0 18px rgba(255,143,199,.8),3px 0 0 rgba(37,194,232,.55)}
 #show p{font-size:26px;color:#e8f4ff}
+#show.is-fault{background:#1540c8;justify-content:center;padding-left:120px}
+#show.is-fault::before{background:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 2px,transparent 2px 5px)}
+#show.is-fault h1{animation:show-shake 2.6s steps(1) infinite}
+#show.is-fault p{font-family:ui-monospace,monospace}
+#show.is-fault #show-promos{display:none}
+@keyframes show-shake{0%,92%{transform:none}94%{transform:translateX(-9px) skewX(-6deg)}96%{transform:translateX(7px)}98%{transform:translateX(-3px)}}
 #show-count{font-size:40px;color:#7cf3c0;font-variant-numeric:tabular-nums;font-weight:700}
 #show-chat{position:absolute;right:28px;top:28px;width:320px;list-style:none;display:flex;flex-direction:column-reverse;gap:8px}
 #show-chat li{background:rgba(6,4,20,.7);border-radius:10px;padding:6px 12px;font-size:18px}
@@ -169,11 +177,12 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
     const s = SEGMENTS[seg.name];
     badge.textContent = s.label;
     box.hidden = !s.full;
+    box.classList.toggle('is-fault', seg.name === 'fault');
     clearInterval(timer);
     if (s.full) {
-      box.style.backgroundImage = `url("${base}${s.art}")`;
+      box.style.backgroundImage = s.art ? `url("${base}${s.art}")` : 'none';
       title.textContent = s.title;
-      note.textContent = seg.note ?? '';
+      note.textContent = seg.note ?? s.note ?? '';
       const tick = () => {
         const left = seg.endsAt ? Math.max(0, Math.ceil((seg.endsAt - Date.now()) / 1000)) : null;
         count.textContent = left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
@@ -181,10 +190,19 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
       tick();
       timer = setInterval(tick, 250);
     }
-    music(!!s.full);
+    music(!!s.full && !s.quiet);
   }
 
   return {
+    current: () => current,
+    // 大腦重開、沒有節目在跑：把畫面收掉
+    clear() {
+      current = null;
+      clearInterval(timer);
+      box.hidden = true;
+      badge.textContent = '';
+      music(false);
+    },
     apply(seg) {
       if (!seg || !SEGMENTS[seg.name]) return;
       const first = current === null;

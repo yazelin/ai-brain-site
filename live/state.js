@@ -7,7 +7,7 @@
    漂掉就失敗。 */
 const LAYOUTS = ['vn', 'choice', 'talk'];
 const CHAT_MAX = 20;
-const SEGMENT_NAMES = ['standby', 'open', 'chat', 'vn', 'mid', 'break', 'close', 'outro'];
+const SEGMENT_NAMES = ['standby', 'open', 'chat', 'vn', 'mid', 'break', 'close', 'outro', 'fault'];
 const FRAME_MAX = 4 * 1024 * 1024; // 一幀 base64 的上限（字元）；實測 960 寬畫質 50 約 4.3 萬、1280 寬畫質 60 約 8.5 萬
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
