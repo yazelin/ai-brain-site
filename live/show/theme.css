@@ -1,0 +1,41 @@
+/* 直播台版面：她的房間當底（studio.webp），作品放在電腦螢幕裡（綠幕挖透明的那一塊），
+   她站在旁邊陪看。拿掉 index.html 裡這一行 link 就回到原本的版面。座標是照底圖量的。 */
+:root{--cy:#7fe0ff;--mint:#8dffd0;--hair:rgba(255,255,255,.14);--hair2:rgba(255,255,255,.22);--mute:#c9c4dc;--text:#fffaf4}
+@media (min-width:761px){
+  body{background:#141028}
+  body::before{display:none}
+  #stage{display:block;height:100vh;padding:0}
+  #stage #main,#stage #side{display:contents}
+  #room{position:fixed;inset:0;width:100vw;height:100vh;object-fit:fill;z-index:2;pointer-events:none}
+  #idle{position:fixed;left:3.6vw;top:6.1vh;width:65.5vw;height:58.4vh;z-index:0;display:grid;place-content:center;text-align:center;
+    background:radial-gradient(circle at 50% 40%,#3a2a78,#120d2c 75%);color:#fff}
+  #idle b{font-size:5vh;letter-spacing:6px;text-shadow:0 0 18px #ff8fc7,3px 0 0 rgba(127,224,255,.6)}
+  #idle span{font-size:2.4vh;color:var(--mint)}
+  .panel{background:rgba(22,18,44,.72);border:1px solid var(--hair2);box-shadow:0 6px 20px rgba(0,0,0,.28)}
+
+  #stage #vn,html[data-layout] #stage #vn{position:absolute;left:3.6vw;top:6.1vh;width:65.5vw;height:58.4vh;aspect-ratio:auto;z-index:1;
+    border:0;border-radius:0;background:#05040c;box-shadow:none;backdrop-filter:none}
+  html[data-layout="talk"] #stage #vn{display:none}
+  #vn-bg.empty{background:radial-gradient(circle at 50% 40%,#3a2a78,#120d2c 75%)}
+
+  #stage #top{position:absolute;left:3.6vw;top:.6vh;height:4.4vh;z-index:4;background:rgba(22,18,44,.8);border-radius:99px;padding:0 14px}
+  #top .sp,#conn{display:none}
+  #top .brand b{color:#ff9fd2}
+
+  #stage #subtitle{position:absolute;left:2vw;bottom:1.6vh;width:66vw;min-height:12vh;z-index:4;opacity:0}
+  #stage #subtitle.on{opacity:1;border-color:#ff8fc7;background:rgba(22,18,44,.86)}
+  #subtitle .who{background:#ff8fc7;color:#2a0f1e;border-radius:99px;padding:1px 12px}
+
+  #stage #board{position:absolute;left:auto;right:8px;top:8px;width:26.5vw;z-index:4}
+  #stage #chat,html[data-layout="talk"] #stage #side>#chat{position:absolute;right:8px;top:136px;width:26.5vw;height:28vh;z-index:3;min-height:0}
+  #chat h2{padding:4px 12px}
+  #chat-list{justify-content:flex-start}
+  #stage #side>#pet,html[data-layout] #stage #side>#pet{position:absolute;left:auto;right:-1vw;bottom:0;width:33vw;height:66vh;aspect-ratio:auto;z-index:3;--fw:1000;--fx:790}
+  html[data-layout="talk"] #stage #side>#pet{right:auto;left:30vw;width:42vw;height:86vh;--fw:4000;--fx:736}
+  html[data-layout="talk"] #stage #side>#chat{height:52vh}
+}
+#vn-box{background:rgba(22,18,44,.9);border-color:#ff8fc7}
+#vn-speaker{background:#ff8fc7;color:#2a0f1e}
+#choices{background:rgba(22,18,44,.93);border-color:#ff8fc7}
+#choice-list li::before{background:linear-gradient(90deg,rgba(255,143,199,.55),rgba(127,224,255,.4))}
+#show-badge{background:#ff8fc7;color:#2a0f1e;font-weight:700}

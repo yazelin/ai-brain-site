@@ -1,0 +1,10 @@
+# 原圖只存 WebP（src/restore.py 可轉回 PNG）
+src/**/*.png
+# 聲音中間檔與快取
+*.wav
+__pycache__/
+*.bak
+# 別人作品的截圖（本機佔位用）與可由 PDF 重做的簡報圖
+src/room/game.*
+lab/assets/game.webp
+lab/assets/slide*.webp

@@ -1,0 +1,758 @@
+/* 格莉奇試玩台：WebGL 疊圖層（可變形網格）＋兩張 2D 畫布當前景與身上的小物件 */
+const W = 1280, H = 720, $ = (id) => document.getElementById(id);
+/* 直播模式（live/lab.html 設 window.LAB_LIVE）：不建操控面板、不讀瀏覽器存的螢幕位置，由 lab-pet.js 接大腦的事件。 */
+const LIVE_MODE = !!window.LAB_LIVE;
+const LIVE = { screen: null, tex: null, idle: null, level: 0, upAt: 0, lastMove: -99 };
+const gl = $('c').getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true });
+const A = ASSETS, IMG = {}, TEX = {};
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const smooth = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
+const back = (v) => { v = clamp(v); return 1 + 2.7 * (v - 1) ** 3 + 1.7 * (v - 1) ** 2; };   // 彈出感
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+/* ---------- WebGL ---------- */
+function shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p,uv;varying vec2 v;void main(){v=uv;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}'));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 v;uniform sampler2D t;uniform vec4 tint;uniform vec3 add;void main(){vec4 c=texture2D(t,v);gl_FragColor=vec4(c.rgb*tint.rgb+add*c.a,c.a)*tint.a;}'));
+gl.linkProgram(prog); gl.useProgram(prog);
+const aP = gl.getAttribLocation(prog, 'p'), aU = gl.getAttribLocation(prog, 'uv'), uT = gl.getUniformLocation(prog, 'tint'), uA = gl.getUniformLocation(prog, 'add');
+gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aU);
+const buf = gl.createBuffer(), ibuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf);
+gl.enable(gl.BLEND);
+function texture(src, t = gl.createTexture()) {
+  gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  return t;
+}
+const GRIDS = {};
+function grid(nx, ny) {
+  const key = nx + 'x' + ny; if (GRIDS[key]) return GRIDS[key];
+  const idx = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  return (GRIDS[key] = new Uint16Array(idx));
+}
+// rect：圖在畫面上的原始位置；move(x,y) 回傳變形後的位置
+function draw(tex, rect, { move, n = 1, m = n, tint = [1, 1, 1], alpha = 1, add = [0, 0, 0], additive = false } = {}) {
+  const [x, y, w, h] = rect, data = new Float32Array((n + 1) * (m + 1) * 4); let k = 0;
+  for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
+    const px = x + (w * i) / n, py = y + (h * j) / m, q = move ? move(px, py) : [px, py];
+    data[k++] = q[0]; data[k++] = q[1]; data[k++] = i / n; data[k++] = j / m;
+  }
+  gl.blendFunc(gl.ONE, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+  gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 16, 0); gl.vertexAttribPointer(aU, 2, gl.FLOAT, false, 16, 8);
+  const ix = grid(n, m); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STREAM_DRAW);
+  gl.uniform4f(uT, tint[0], tint[1], tint[2], alpha); gl.uniform3f(uA, add[0], add[1], add[2]);
+  gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0);
+}
+const layer = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return { c, g: c.getContext('2d'), t: gl.createTexture() }; };
+const BACK = layer(), BODYFX = layer(), FRONT = layer();
+const flush = (L) => { texture(L.c, L.t); draw(L.t, [0, 0, W, H]); };
+
+/* ---------- 狀態 ---------- */
+const S = {
+  t: 0, sx: 0, sy: 0, layout: 'chat', lk: 0, room: 'new', time: 'dusk', focus: false, autoDark: false, expr: null, pose: null, mouth: 'closed', badge: ['ERROR', '#ff4a4a'], badgeAt: 0,
+  talk: null, solo: 0, shake: 0, glitch: 0, ant: { k: 0, v: 0 }, head: { a: 0, v: 0 },
+  tint: [1, 1, 1], add: [0, 0, 0], dark: 0, spot: 0, lampBoost: 0, blink: 0, nextBlink: 2, gaze: null, nextGaze: 3,
+};
+let FX = [];                     // 進行中的效果
+let timeline = [];               // 排好時間的動作
+const at = (sec, fn) => timeline.push({ t: S.t + sec, fn });
+function reset() {
+  FX = []; timeline = []; Object.assign(S, { expr: null, pose: null, talk: null, solo: 0, shake: 0, glitch: 0, tint: [1, 1, 1], add: [0, 0, 0], dark: 0, spot: 0, gaze: null });
+  badge('ERROR', '#ff4a4a'); $('bubble').hidden = true;
+}
+function badge(text, color = '#8cffbe') { S.badge = [text, color]; S.badgeAt = S.t; }
+function face(e, dur) { S.expr = e; S.pose = null; S.glitch = 0.14; if (dur) at(dur, () => { if (S.expr === e) S.expr = null; }); }
+function pose(p, dur) { S.pose = p; S.expr = null; S.glitch = 0.18; if (dur) at(dur, () => { if (S.pose === p) { S.pose = null; S.glitch = 0.18; } }); }
+function say(text, sec) {
+  if (LIVE_MODE && !say.real) return;             // 直播時字幕與聲音由大腦的 say 事件負責，招式裡的台詞不另外出聲
+  const dur = sec || clamp(text.length * 0.17, 1.2, 5);
+  S.talk = { until: S.t + dur, next: 0 };
+  const b = $('bubble'); b.textContent = text; b.hidden = false; const id = (say.id = (say.id || 0) + 1);
+  at(dur + 1.4, () => { if (say.id === id) b.hidden = true; });
+}
+const kick = (v = 1) => { S.ant.v += 60 * v; S.head.v += rnd(-8, 8) * v; };
+
+/* ---------- 前景效果：每個是 {start,dur,draw(g,u,left)} ---------- */
+function fx(dur, drawFn, delay = 0, where = 'front') { FX.push({ start: S.t + delay, dur, draw: drawFn, where }); }
+const FONT = '900 40px "Noto Sans TC",system-ui,sans-serif';
+function txt(g, s, x, y, size, fill, stroke = '#2a1648', sw = 8) {
+  g.font = `900 ${size}px "Noto Sans TC",system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineWidth = sw; g.strokeStyle = stroke; g.strokeText(s, x, y); g.fillStyle = fill; g.fillText(s, x, y);
+}
+const fade = (u, left, i = 0.2, o = 0.3) => Math.min(1, u / i, left / o);
+function popText(s, x, y, size, color, dur = 1.2, delay = 0, rot = 0, where = 'front') {
+  fx(dur, (g, u, left) => { g.save(); g.translate(x, y); g.rotate(rot); g.scale(back(u / 0.28), back(u / 0.28)); g.globalAlpha = clamp(left / 0.25); txt(g, s, 0, 0, size, color); g.restore(); }, delay, where);
+}
+// 像素問號
+const QMARK = ['01110', '10001', '00001', '00110', '00100', '00000', '00100'];
+function pixelQ(g, x, y, s, a) {
+  g.globalAlpha = a; const p = s / 5;
+  for (const [dx, col] of [[p * 0.5, '#3a1d66'], [0, '#fff']]) { g.fillStyle = col; QMARK.forEach((r, j) => [...r].forEach((c, i) => c === '1' && g.fillRect(x + i * p + dx - s / 2, y + j * p + dx - s * 0.7, p + 0.6, p + 0.6))); }
+  g.globalAlpha = 1;
+}
+const rgba = (hex, a) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`;
+function chamfer(g, x, y, w, h, c) { g.beginPath(); g.moveTo(x + c, y); g.lineTo(x + w, y); g.lineTo(x + w, y + h - c); g.lineTo(x + w - c, y + h); g.lineTo(x, y + h); g.lineTo(x, y + c); g.closePath(); }
+// u：出現了幾秒，left：還剩幾秒。展開、浮動的變形會留在 g 上，之後畫的內容跟著走
+function panel(g, x, y, w, h, title, color, u = 9, left = 9, beam = true) {
+  const cx = x + w / 2, cy = y + h / 2, sx = smooth(u / 0.16) * smooth(left / 0.12), sy = Math.max(0.03, back(clamp((u - 0.12) / 0.24)) * smooth((left - 0.08) / 0.14));
+  g.translate(cx, cy + 5 * Math.sin(S.t * 2 + x)); g.transform(1, -0.018, 0, 1, 0, 0); g.scale(sx, Math.min(sy, 1.08)); g.translate(-cx, -cy);
+  if (u < 0.4 && Math.floor(u * 40) % 3 === 0) g.globalAlpha *= 0.45;                  // 投影剛打開時閃一下
+  if (beam) {                                                                          // 下方的投射光束
+    const lg = g.createLinearGradient(0, y + h, 0, y + h + 70); lg.addColorStop(0, rgba(color, 0.3)); lg.addColorStop(1, rgba(color, 0));
+    g.fillStyle = lg; g.beginPath(); g.moveTo(x + 12, y + h + 6); g.lineTo(x + w - 12, y + h + 6); g.lineTo(cx + 26, y + h + 70); g.lineTo(cx - 26, y + h + 70); g.closePath(); g.fill();
+  }
+  g.fillStyle = rgba(color, 0.13); chamfer(g, x + 7, y - 7, w, h, 16); g.fill();       // 後面錯開的一層玻璃
+  const bg = g.createLinearGradient(x, y, x + w, y + h); bg.addColorStop(0, 'rgba(16,30,70,.74)'); bg.addColorStop(1, 'rgba(34,16,66,.6)');
+  g.fillStyle = bg; chamfer(g, x, y, w, h, 16); g.fill();
+  g.save(); g.clip();
+  g.fillStyle = rgba(color, 0.09); for (let i = y; i < y + h; i += 4) g.fillRect(x, i, w, 1);
+  const sc = y + ((S.t * 70) % (h + 40)) - 20, band = g.createLinearGradient(0, sc - 18, 0, sc + 4); band.addColorStop(0, rgba(color, 0)); band.addColorStop(1, rgba(color, 0.28)); g.fillStyle = band; g.fillRect(x, sc - 18, w, 22);
+  g.fillStyle = rgba(color, 0.22); g.fillRect(x, y, w, 24); g.restore();
+  g.shadowColor = color; g.shadowBlur = 14; g.strokeStyle = color; g.lineWidth = 1.5; chamfer(g, x, y, w, h, 16); g.stroke();
+  g.lineWidth = 4; g.beginPath();
+  for (const [px, py, dx, dy] of [[x - 6, y - 6, 1, 1], [x + w + 6, y - 6, -1, 1], [x - 6, y + h + 6, 1, -1], [x + w + 6, y + h + 6, -1, -1]]) { g.moveTo(px + dx * 20, py); g.lineTo(px, py); g.lineTo(px, py + dy * 20); }
+  g.stroke(); g.shadowBlur = 0;
+  g.fillStyle = color; for (let i = 0; i < 3; i++) { g.globalAlpha *= i ? 0.6 : 1; g.fillRect(x + w - 16 - i * 12, y + 9, 7, 7); } g.globalAlpha = Math.min(1, g.globalAlpha / 0.36);
+  g.font = '700 14px ui-monospace,"Noto Sans TC",monospace'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(title, x + 18, y + 13);
+  if (w > 200) { g.font = '10px ui-monospace,monospace'; g.fillStyle = rgba(color, 0.75); g.textAlign = 'right'; g.fillText(`SYS ${(Math.floor(S.t * 7 + x) * 2654435761 >>> 0).toString(16).slice(0, 6).toUpperCase()}`, x + w - 18, y + h - 9); }
+}
+function holoBar(g, x, y, w, h, p, color) {
+  g.strokeStyle = rgba(color, 0.7); g.lineWidth = 1.5; g.strokeRect(x, y, w, h);
+  const n = Math.round(w / 14), cw = (w - 4) / n; g.shadowColor = color; g.shadowBlur = 9; g.fillStyle = color;
+  for (let i = 0; i < Math.round(n * clamp(p)); i++) g.fillRect(x + 3 + i * cw, y + 3, cw - 3, h - 6);
+  g.shadowBlur = 0;
+}
+function warnTri(g, x, y, s, a) {
+  g.globalAlpha = a; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y + s * 0.75); g.lineTo(x - s, y + s * 0.75); g.closePath(); g.fillStyle = '#ff5468'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#3a1030'; g.stroke();
+  g.fillStyle = '#fff'; g.fillRect(x - 3, y - s * 0.4, 6, s * 0.6); g.fillRect(x - 3, y + s * 0.35, 6, 6); g.globalAlpha = 1;
+}
+function heart(g, x, y, s, a, col = '#ff7ab8') {
+  g.save(); g.translate(x, y); g.scale(s / 20, s / 20); g.globalAlpha = a; g.beginPath(); g.moveTo(0, 7); g.bezierCurveTo(-18, -6, -9, -20, 0, -9); g.bezierCurveTo(9, -20, 18, -6, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#4a1840'; g.stroke(); g.restore();
+}
+function chibi(n, x, y, text, dur, delay = 0, flip = false) {
+  fx(dur, (g, u, left) => {
+    const k = back(u / 0.3), img = IMG['chibi' + n], s = 190 * k, a = clamp(left / 0.25);
+    g.globalAlpha = a; g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); g.rotate(Math.sin(u * 9) * 0.04);
+    g.shadowColor = '#fff'; g.shadowBlur = 12; g.drawImage(img, -s / 2, -s, s, s); g.shadowBlur = 0; g.restore();
+    if (text && u > 0.15) txt(g, text, x, y + 16, 24, '#fff'); g.globalAlpha = 1;
+  }, delay);
+}
+function steam(x, y, dur, delay = 0) {
+  fx(dur, (g, u, left) => { for (let i = 0; i < 9; i++) { const p = (u * 0.9 + i / 9) % 1, r = 10 + p * 34; g.globalAlpha = (1 - p) * 0.75 * fade(u, left); g.fillStyle = '#fff'; g.beginPath(); g.arc(x + Math.sin(i * 2.4 + u * 3) * 40 * p + (i % 2 ? 46 : -46), y - p * 130, r, 0, 7); g.fill(); } g.globalAlpha = 1; }, delay, 'her');
+}
+function zaps(dur, delay = 0) {
+  fx(dur, (g, u, left) => {
+    g.lineJoin = 'bevel';
+    for (let i = 0; i < 7; i++) {
+      const a = i * 0.9 + Math.floor(u * 16), cx = 1035 + Math.cos(a) * rnd(150, 250), cy = 430 + Math.sin(a) * rnd(120, 230);
+      g.beginPath(); g.moveTo(cx, cy); for (let k = 1; k < 6; k++) g.lineTo(cx + (1035 - cx) * k * 0.07 + rnd(-24, 24), cy + (430 - cy) * k * 0.07 + rnd(-24, 24));
+      g.strokeStyle = 'rgba(80,170,255,.9)'; g.lineWidth = 9; g.stroke(); g.strokeStyle = '#fffbd0'; g.lineWidth = 3.5; g.stroke();
+    }
+  }, delay, 'her');
+}
+function rain(chars, dur, { up = false, colors = ['#ff8ad0', '#8ef0ff', '#ffe27a', '#b79bff'], candy = false, x0 = 0, x1 = W, delay = 0, n = 70, where = 'front' } = {}) {
+  const P = Array.from({ length: n }, (_, i) => ({ x: rnd(x0, x1), d: rnd(0, dur * 0.7), v: rnd(220, 420), r: rnd(-3, 3), s: rnd(18, 34), c: colors[i % colors.length], ch: chars[i % chars.length] }));
+  fx(dur + 1.2, (g, u) => {
+    for (const p of P) {
+      const a = u - p.d; if (a < 0) continue;
+      const y = up ? 250 - a * p.v * 0.8 : -40 + a * p.v, x = p.x + (up ? Math.sin(a * 3 + p.r) * 60 + (p.x - (x0 + x1) / 2) * a * 0.6 : Math.sin(a * 2 + p.r) * 18);
+      if (y > H + 40 || y < -40) continue;
+      g.save(); g.translate(x, y); g.rotate(a * p.r);
+      if (candy) {
+        g.fillStyle = p.c; g.strokeStyle = '#4a1840'; g.lineWidth = 2.5;
+        for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * p.s * 0.4, 0); g.lineTo(s * p.s * 0.9, -p.s * 0.35); g.lineTo(s * p.s * 0.9, p.s * 0.35); g.closePath(); g.fill(); g.stroke(); }
+        g.beginPath(); g.arc(0, 0, p.s * 0.45, 0, 7); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(-p.s * 0.14, -p.s * 0.14, p.s * 0.13, 0, 7); g.fill();
+      } else txt(g, p.ch, 0, 0, p.s, p.c, '#1b0f36', 5);
+      g.restore();
+    }
+  }, delay, where);
+}
+function focusLines(dur, delay = 0) {
+  fx(dur, (g, u, left) => {
+    g.globalAlpha = 0.5 * fade(u, left, 0.08, 0.2); g.fillStyle = '#fff';
+    for (let i = 0; i < 60; i++) { const a = (i / 60) * 6.283 + rnd(-0.03, 0.03), r0 = rnd(300, 420), r1 = 1100, w = rnd(0.006, 0.02); g.beginPath(); g.moveTo(1035 + Math.cos(a) * r0, 420 + Math.sin(a) * r0 * 0.8); g.lineTo(1035 + Math.cos(a - w) * r1, 420 + Math.sin(a - w) * r1); g.lineTo(1035 + Math.cos(a + w) * r1, 420 + Math.sin(a + w) * r1); g.fill(); }
+    g.globalAlpha = 1;
+  }, delay, 'her');
+}
+function stamp(line1, line2, delay = 0, dur = 2.2) {
+  fx(dur, (g, u, left) => {
+    const k = u < 0.16 ? 2.6 - 1.6 * (u / 0.16) : 1; g.save(); g.translate(520, 270); g.rotate(-0.13); g.scale(k, k); g.globalAlpha = Math.min(u / 0.08, left / 0.3, 1);
+    g.fillStyle = 'rgba(255,255,255,.93)'; g.fillRect(-270, -88, 540, 176); g.strokeStyle = '#e8356d'; g.lineWidth = 12; g.strokeRect(-270, -88, 540, 176); g.lineWidth = 3; g.strokeRect(-254, -72, 508, 144);
+    txt(g, line1, 0, -32, 40, '#e8356d', '#fff', 4); txt(g, line2, 0, 32, 54, '#e8356d', '#fff', 4); g.restore();
+  }, delay);
+  at(delay + 0.14, () => { S.shake = 0.35; kick(0.6); });
+}
+
+/* ---------- 招式 ---------- */
+const MOVES = {
+  '逼——嗶！'() {
+    badge('!!!', '#ff4a4a'); face('surprise', 1.6); S.shake = 0.7; kick(2); S.glitch = 0.3; focusLines(1.1);
+    fx(1.5, (g, u) => { g.fillStyle = `rgba(255,60,90,${0.28 * (Math.sin(u * 22) > 0 ? 1 : 0) * clamp(1.5 - u)})`; g.fillRect(0, 0, W, H); });
+    popText('逼——嗶！', 610, 190, 110, '#ff5f7e', 1.6, 0, -0.08); say('逼——嗶！', 1);
+  },
+  '運算過載'() {
+    face('flat'); badge('運算中…', '#ffd257'); S.gaze = 'down'; say('……', 0.6);
+    const Q = [[800, 230, 46], [1240, 260, 40], [890, 130, 70], [1180, 120, 84], [1010, 90, 56], [760, 380, 36], [700, 150, 58], [1225, 420, 52], [840, 300, 30]];
+    Q.forEach(([x, y, s], i) => fx(5.6 - i * 0.22, (g, u, left) => pixelQ(g, x, y + Math.sin(u * 4 + i) * 7, s * back(u / 0.3), clamp(left / 0.2)), 0.5 + i * 0.22, 'her'));
+    fx(3.8, (g, u, left) => {
+      const k = smooth(u / 0.5); g.globalAlpha = fade(u, left); g.save(); panel(g, 42, 70, 370, 440, 'thinking.exe', '#66e8ff', u, left, false); g.font = '700 22px ui-monospace,monospace'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#9ff7ff';
+      ['4KB ÷ 內褲 = ?', 'f(棉) = a(n+3)−2', 'IF 土 THEN 樹？', 'x = 4 − cm(−1)', '糖果 × 0 = 嗚'].forEach((s, i) => u > i * 0.25 && g.fillText(s, 60 - (1 - k) * 300, 120 + i * 38));
+      g.strokeStyle = '#9ff7ff'; g.lineWidth = 3; const ox = 70 - (1 - k) * 300;
+      [['開始', 340], ['想一下', 400], ['還是不懂', 460]].forEach(([s, y], i) => { if (u < 0.8 + i * 0.3) return; g.strokeRect(ox, y, 150, 36); g.fillText(s, ox + 22, y + 25); if (i) { g.beginPath(); g.moveTo(ox + 75, y - 24); g.lineTo(ox + 75, y); g.stroke(); } });
+      if (u > 1.8) { g.beginPath(); g.moveTo(ox + 150, 478); g.lineTo(ox + 210, 478); g.lineTo(ox + 210, 358); g.lineTo(ox + 150, 358); g.stroke(); g.fillText('← 無限迴圈', ox + 218, 424); }
+      g.restore(); g.globalAlpha = 1;
+    }, 1.3);
+    [[660, 90], [320, 90], [740, 520], [1220, 180]].forEach(([x, y], i) => fx(3.4 - i * 0.2, (g, u, left) => warnTri(g, x, y, 30 * back(u / 0.25), (Math.sin(u * 12) > -0.4 ? 1 : 0.25) * clamp(left / 0.2)), 2 + i * 0.2));
+    at(2.6, () => { face('dizzy'); badge('過載', '#ff4a4a'); S.shake = 0.5; kick(1.5); });
+    fx(2.6, (g, u, left) => { g.save(); g.translate(540, 300); panel(g, -170, -76, 340, 152, 'GLITCH-OS // ALERT', '#ff5468', u, left); txt(g, '運算過載', 0, -2, 46, '#ffb0bc', '#3a0a24', 5); holoBar(g, -135, 36, 270, 18, u * 0.9, '#ff5468'); g.restore(); }, 2.7);
+    chibi('07', 560, 660, '這樣也可以！？', 2.2, 3.5); chibi('01', 790, 690, '欸？搞錯了嗎？', 1.7, 4.0);
+    at(5.7, () => { face('smug', 2.6); S.gaze = null; badge('FEATURE', '#8cffbe'); say('這不是 Bug，是 Feature！'); });
+    stamp('這不是 Bug', '是 Feature！', 6.1);
+  },
+  '偵探模式'() {
+    S.solo = S.t + 11; badge('偵探模式', '#ffd257'); say('這案子……怪怪的。', 1.8);
+    fx(9.2, (g, u, left) => {                                   // 全場暗下來，只剩聚光燈
+      const k = smooth(u / 0.5) * clamp(left / 0.4); const x = u < 3 ? 1035 + Math.sin(u * 2.2) * 30 : 1035;
+      g.save(); g.fillStyle = `rgba(6,2,20,${0.8 * k})`; g.beginPath(); g.rect(0, 0, W, H); g.moveTo(x - 60, 0); g.lineTo(x - 280, H); g.lineTo(x + 280, H); g.lineTo(x + 60, 0); g.closePath(); g.fill('evenodd');
+      const lg = g.createLinearGradient(0, 0, 0, H); lg.addColorStop(0, `rgba(255,240,190,${0.28 * k})`); lg.addColorStop(1, 'rgba(255,240,190,0)'); g.fillStyle = lg; g.beginPath(); g.moveTo(x - 60, 0); g.lineTo(x - 280, H); g.lineTo(x + 280, H); g.lineTo(x + 60, 0); g.fill(); g.restore();
+    });
+    at(0.45, () => pose('detective'));
+    fx(3.2, (g, u, left) => {                                   // 紅線推理板
+      const pts = [[150, 150, '糖果罐'], [430, 100, '昨晚 3 點'], [600, 300, '4KB'], [300, 400, '黑洞先生'], [110, 330, '腳印？'], [470, 500, '我的稿子']];
+      g.globalAlpha = fade(u, left); g.strokeStyle = '#ff4466'; g.lineWidth = 2.5; g.shadowColor = '#ff4466'; g.shadowBlur = 10;
+      for (let i = 1; i < pts.length; i++) { const p = clamp((u - i * 0.3) / 0.25); if (!p) continue; const [a, b] = [pts[i - 1], pts[i]]; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p); g.stroke(); }
+      pts.forEach(([x, y, s], i) => { if (u < i * 0.3) return; g.save(); panel(g, x - 78, y - 40, 156, 80, `CLUE_0${i + 1}`, i % 2 ? '#ff6f91' : '#66e8ff', u - i * 0.3, left, false); g.fillStyle = '#fff'; g.font = '700 23px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.fillText(s, x, y + 14); g.restore(); });
+      g.globalAlpha = 1;
+    }, 0.9);
+    at(2.2, () => say('動機是糖果。時間是半夜三點。', 2.2));
+    at(4.4, () => { say('真相只有一個！', 1.4); badge('真相只有一個', '#ff4a4a'); S.shake = 0.5; kick(1.5); });
+    focusLines(1.2, 4.4); popText('真相只有一個！', 500, 250, 84, '#ffe27a', 1.5, 4.4, -0.06);
+    at(5.9, () => { pose('point'); say('兇手就是——', 1.1); });
+    fx(1.2, (g, u) => { txt(g, '咚、咚、咚……'.slice(0, 2 + Math.floor(u * 6)), 420, 260, 48, '#fff'); }, 6.0);
+    at(7.3, () => { pose('head'); say('……我自己。', 1.8); badge('兇手：格莉奇', '#ff4a4a'); S.shake = 0.6; });
+    popText('兇手居然是我', 500, 300, 76, '#ff5f7e', 1.9, 7.3, 0.05); chibi('05', 640, 640, '', 1.9, 7.5);
+    at(9.3, () => { pose(null); face('shy', 1.6); badge('結案', '#8cffbe'); });
+  },
+  '被電到'() {
+    say('啊啊啊啊啊——', 1.4); face('shock'); badge('⚡⚡⚡', '#ffe27a'); S.shake = 1.4; S.zap = S.t + 1.3; kick(3); zaps(1.3);
+    fx(1.3, (g, u) => { if (Math.floor(u * 18) % 2) { g.fillStyle = 'rgba(180,225,255,.28)'; g.fillRect(0, 0, W, H); } });
+    popText('滋滋滋', 800, 170, 64, '#ffe27a', 1.3, 0, -0.2, 'her'); popText('滋滋', 1230, 330, 48, '#9ff7ff', 1.1, 0.2, 0.2, 'her');
+    at(1.4, () => { face('dizzy', 1.6); badge('……', '#8cffbe'); say('……剛剛是誰漏電？'); }); steam(1035, 230, 1.8, 1.3);
+  },
+  '記憶體溢位'() {
+    face('dizzy', 3.6); badge('OVERFLOW', '#ff4a4a'); say('裝、裝不下了啦——', 2); S.shake = 0.6; kick(2);
+    rain(['0', '1', '4KB', '糖', '?', '@', '0x', 'null', '誰', '啥'], 3, { where: 'her', up: true, x0: 920, x1: 1150, n: 110 });
+    fx(3.4, (g, u, left) => { g.globalAlpha = fade(u, left); const p = clamp(u / 2); panel(g, 90, 120, 360, 118, 'MEMORY // 記憶體', p < 0.9 ? '#ffd257' : '#ff5468', u, left); holoBar(g, 112, 166, 316, 30, p, p < 0.9 ? '#ffd257' : '#ff5468'); txt(g, `${(p * 9.6).toFixed(1)} / 4 KB`, 270, 185, 22, '#fff', '#1b0f36', 4); g.globalAlpha = 1; });
+    at(3.6, () => { face('surprise', 1.6); badge('已清空', '#8cffbe'); say('……你是哪位？'); });
+  },
+  '過熱'() {
+    face('cry'); badge('98°C', '#ff8a3a'); say('好熱、好熱、處理器要熟了……', 2.6); steam(1035, 270, 3.6);
+    fx(4, (g, u, left) => { g.fillStyle = `rgba(255,90,20,${(0.2 + 0.08 * Math.sin(u * 7)) * fade(u, left, 1, 0.8)})`; g.fillRect(0, 0, W, H); });
+    fx(3.8, (g, u, left) => { g.globalAlpha = fade(u, left); panel(g, 150, 130, 150, 320, 'CPU TEMP', '#ff8a3a', u, left); const p = clamp(u / 2.4); g.strokeStyle = 'rgba(255,190,140,.9)'; g.lineWidth = 2; g.strokeRect(205, 185, 40, 210); for (let i = 1; i < 8; i++) g.fillRect(250, 185 + i * 26, i % 2 ? 8 : 15, 2); g.shadowColor = '#ff4a3a'; g.shadowBlur = 16; g.fillStyle = '#ff4a3a'; g.fillRect(209, 391 - 202 * p, 32, 202 * p); g.beginPath(); g.arc(225, 405, 34, 0, 7); g.fill(); txt(g, `${Math.round(40 + 60 * p)}°`, 225, 430, 26, '#fff', '#1b0f36', 4); g.globalAlpha = 1; });
+    at(2.8, () => { face('dizzy', 1.4); popText('冒煙了', 800, 180, 60, '#fff', 1.2, 0, 0, 'her'); }); at(4.3, () => { face('sleepy', 1.6); badge('散熱中', '#9ff7ff'); say('呼……'); });
+  },
+  '系統讀取中'() {
+    face('flat'); S.gaze = 'up'; badge('讀取中…', '#9ff7ff'); say('系統讀取中……', 1.5);
+    fx(5, (g, u, left) => { g.globalAlpha = fade(u, left); const p = u < 1 ? u * 0.3 : u < 3.6 ? 0.3 + (u - 1) * 0.015 : u < 4.2 ? 0.34 + (u - 3.6) * 1.1 : 1; panel(g, 640, 62, 420, 98, 'LOADING（過久）', '#66e8ff', u, left); holoBar(g, 660, 106, 380, 30, p, '#8a7bff'); txt(g, Math.floor(p * 100) + '%', 850, 121, 22, '#fff', '#1b0f36', 4); g.globalAlpha = 1; });
+    chibi('22', 560, 650, '還在轉……', 2, 1.8);
+    at(4.2, () => { face('star', 1.6); S.gaze = null; badge('好了！', '#8cffbe'); say('讀完了！……剛剛在讀什麼？'); kick(1); });
+  },
+  '當機'() {
+    face('dizzy'); say('等、等一下——', 0.9); S.glitch = 1; S.shake = 0.8; badge('ERR', '#ff4a4a');
+    fx(3, (g, u) => {
+      g.fillStyle = '#1540c8'; g.fillRect(0, 0, W, H); g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = '700 120px ui-monospace,monospace'; g.fillText(':(', 130, 210);
+      g.font = '700 34px "Noto Sans TC",sans-serif'; g.fillText('格莉奇 遇到問題，需要重新啟動。', 130, 300); g.fillText(`正在收集糖果……${Math.min(100, Math.floor(u * 40))}%`, 130, 356);
+      g.font = '24px ui-monospace,monospace'; g.fillText('STOP CODE: CANDY_NOT_FOUND', 130, 430);
+    }, 1);
+    at(4.0, () => { S.expr = 'sleepy'; badge('開機中', '#9ff7ff'); S.glitch = 0.6; });
+    fx(1.1, (g, u) => { g.fillStyle = `rgba(0,0,0,${1 - smooth(u / 1)})`; g.fillRect(0, 0, W, H); }, 4);
+    at(5.1, () => { face('surprise', 2.4); badge('你是誰？', '#ffd257'); say('……你好，請問你是誰？'); kick(1.5); });
+  },
+  '404'() {
+    face('surprise'); badge('404', '#ff4a4a'); say('我的名字……找不到了！', 2.2); S.glitch = 0.5;
+    fx(3, (g, u, left) => { g.globalAlpha = fade(u, left, 0.1, 0.3); panel(g, 892, 352, 286, 144, 'face.png', '#66e8ff', u, left, false); txt(g, '404', 1035 + (Math.floor(u * 20) % 5 ? 0 : 8), 424, 70, '#fff', '#ff5468', 6); txt(g, 'FACE NOT FOUND', 1035, 474, 19, '#8ef0ff', '#1b0f36', 4); }, 0, 'her');
+    at(3, () => { face('cry', 1.8); say('臉回來了嗎……？'); });
+  },
+  '糖果雨'() {
+    pose('cheer', 3.4); badge('糖果！', '#ff9ad8'); say('是糖果！全部都是我的！', 2.4); kick(1.5); rain([''], 3.2, { candy: true, n: 90 });
+    at(3.5, () => { face('wink', 1.6); badge('回血 +4KB', '#8cffbe'); });
+  },
+  '黑洞先生'() {
+    face('pout'); badge('喂！', '#ff8a3a'); say('室友！不要吸我的東西！', 2.2);
+    fx(4.2, (g, u, left) => {
+      const k = back(u / 0.5) * clamp(left / 0.5), x = 420, y = 300;
+      for (let i = 9; i >= 0; i--) { g.save(); g.translate(x, y); g.rotate(u * (3 + i * 0.3) + i); g.scale(k, k * 0.86); g.strokeStyle = `hsla(${262 + i * 9},90%,${30 + i * 4}%,.85)`; g.lineWidth = 12; g.beginPath(); g.arc(i * 2, 0, 18 + i * 15, 0, 4.3); g.stroke(); g.restore(); }
+      g.fillStyle = '#05020f'; g.beginPath(); g.arc(x, y, 46 * k, 0, 7); g.fill();
+      for (let i = 0; i < 28; i++) { const p = (u * 0.55 + i / 28) % 1, a = i * 2.4 + p * 5, r = (1 - p) * 600; g.fillStyle = ['#8ef0ff', '#ff8ad0', '#b79bff', '#ffe27a'][i % 4]; g.globalAlpha = p * clamp(left / 0.4); g.fillRect(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.6, 30 * (1 - p) + 6, 8); } g.globalAlpha = 1;
+    });
+    at(1.6, () => { pose('arms', 2.4); S.shake = 0.3; });
+    at(4.2, () => { face('flat', 1.8); badge('…', '#9ff7ff'); say('……我的記憶體又少一塊。'); });
+  },
+  '摸頭'() {
+    S.expr = null; S.pose = null; S.gaze = 'happy'; at(2.2, () => (S.gaze = null)); badge('♡', '#ff9ad8'); say('嘿嘿……再摸一下。', 1.6); kick(0.8); S.pat = S.t;
+    fx(2.2, (g, u, left) => {                                   // 觀眾的大手從上面伸下來摸頭
+      g.save(); g.globalAlpha = fade(u, left); g.translate(1040 + Math.sin(u * 7) * 55, 190 + Math.abs(Math.cos(u * 7)) * 12 - (1 - smooth(u / 0.3)) * 160); g.rotate(Math.sin(u * 7) * 0.18);
+      const part = (path) => { g.lineWidth = 9; g.strokeStyle = '#5a2440'; path(); g.stroke(); };
+      const paths = [() => { g.beginPath(); g.roundRect(-20, -210, 62, 170, 26); }, () => { g.beginPath(); g.ellipse(8, -34, 66, 46, 0, 0, 7); },
+        ...[0, 1, 2, 3].map((i) => () => { g.beginPath(); g.roundRect(-58 + i * 31, -24, 31, 62 - Math.abs(i - 1.5) * 10, 15); }), () => { g.beginPath(); g.ellipse(72, -16, 17, 32, -0.7, 0, 7); }];
+      paths.forEach(part); g.fillStyle = '#ffdccb'; paths.forEach((p) => { p(); g.fill(); });
+      g.restore();
+    }, 0, 'her');
+    for (let i = 0; i < 9; i++) { const x = rnd(880, 1200), y = rnd(230, 380); fx(1.3, (g, u, left) => heart(g, x + Math.sin(u * 4 + i) * 10, y - u * 90, 26 * back(u / 0.25), clamp(left / 0.4)), i * 0.17, 'her'); }
+    at(2.3, () => face('shy', 1.4));
+  },
+  '被誇可愛'() {
+    pose('cheeks', 3); badge('///', '#ff9ad8'); say('可、可愛什麼啦……', 2); steam(1035, 240, 2.2, 0.3);
+    for (let i = 0; i < 12; i++) { const x = rnd(800, 1260), y = rnd(200, 520); fx(1.4, (g, u, left) => heart(g, x, y - u * 60, 20 * back(u / 0.25), clamp(left / 0.4)), i * 0.12, 'her'); }
+  },
+  '撞鬼'() {
+    badge('？', '#b79bff'); face('flat', 1.3); S.gaze = 'left'; say('……剛剛是不是有聲音？', 1.3); S.flicker = S.t + 1;
+    fx(0.75, (g, u) => { g.fillStyle = `rgba(0,0,0,${u < 0.6 ? 0.97 : 0.97 * (0.75 - u) / 0.15})`; g.fillRect(0, 0, W, H); }, 1.1);
+    at(1.75, () => { S.gaze = null; face('shock', 1.5); badge('！！！', '#ff4a4a'); S.shake = 1.3; S.zap = S.t + 1.2; kick(3); say('呀啊啊啊啊——！', 1.2); });
+    fx(1.3, (g, u, left) => {                                    // 螢幕裡的眼睛貼到臉前
+      const [cx, cy] = onQuad(0.5, 0.45), k = back(u / 0.18);
+      g.fillStyle = `rgba(2,0,8,${0.8 * clamp(left / 0.3)})`; g.beginPath(); [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([a, b], i) => { const [x, y] = onQuad(a, b); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.fill();
+      g.shadowColor = '#ff2440'; g.shadowBlur = 30; g.globalAlpha = clamp(left / 0.3);
+      for (const d of [-1, 1]) { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(cx + d * 95 * k, cy + rnd(-3, 3), 52 * k, 34 * k, d * 0.18, 0, 7); g.fill(); g.fillStyle = '#c4001c'; g.beginPath(); g.arc(cx + d * 95 * k + rnd(-4, 4), cy, 14 * k, 0, 7); g.fill(); }
+    }, 1.75);
+    focusLines(0.9, 1.75); popText('呀啊啊啊！！', 700, 200, 92, '#ff5f7e', 1.3, 1.8, -0.1);
+    at(3.3, () => { pose('head', 2); badge('不看了', '#ff8a3a'); say('不、不看了啦！！', 1.6); });
+    at(5.6, () => { face('cry', 1.4); say('……你們還在嗎？', 1.3); });
+    at(7.3, () => { face('smug', 2); badge('FEATURE', '#8cffbe'); say('剛剛那是演給你們看的。', 1.8); });
+  },
+  '打招呼'() {
+    badge('嗨！', '#8cffbe'); say('嗨嗨！你來啦！', 1.6); S.hop = S.t;
+    at(0.14, () => { pose('peace', 2.3); kick(2); });
+    focusLines(0.6, 0.14); popText('嗨～！', 700, 250, 120, '#ffe27a', 1.7, 0.16, -0.14, 'her'); popText('✦', 850, 150, 66, '#8ef0ff', 1.2, 0.28, 0.2, 'her'); popText('✦', 1215, 210, 50, '#ff8ad0', 1.1, 0.4, -0.2, 'her'); popText('★', 610, 390, 46, '#ff8ad0', 1.1, 0.5, 0.2, 'her');
+    for (let i = 0; i < 10; i++) { const a = -Math.PI * (0.05 + i * 0.1), x = 1035 + Math.cos(a) * 190, y = 390 + Math.sin(a) * 210; fx(1, (g, u, left) => heart(g, x + Math.cos(a) * u * 90, y + Math.sin(a) * u * 90, 20 * back(u / 0.22), clamp(left / 0.4)), 0.18 + i * 0.02, 'her'); }
+  },
+  '很帥吧'() {                                                                        // MV：ERROR 連帽衫也很帥吧
+    pose('cool', 3); badge('帥！', '#8cffbe'); say('ERROR 連帽衫也很帥吧？', 2.2); S.hop = S.t; kick(1.5);
+    popText('很帥吧！', 700, 260, 100, '#ffe27a', 1.8, 0.15, -0.12, 'her');
+    for (const [x, y, sz, d] of [[860, 150, 70, 0.3], [1220, 230, 56, 0.45], [830, 480, 44, 0.6], [1200, 560, 62, 0.75], [930, 100, 38, 0.9]]) popText('✦', x, y, sz, '#8ef0ff', 1.1, d, 0.2, 'her');
+  },
+  '小慌張'() {                                                                        // MV：其實裡面全是小小的慌張
+    pose('panic', 4.2); badge('……', '#ff8a3a'); say('其、其實裡面全是小小的慌張……', 2.8);
+    [['mini0', 800, 250], ['mini1', 1230, 270], ['mini2', 775, 450], ['mini3', 1225, 500], ['mini4', 900, 110], ['mini5', 1160, 100]].forEach(([n, x, y], i) => fx(3.6 - i * 0.12, (g, u, left) => {
+      const k = back(u / 0.25) * 140, jx = 7 * Math.sin(S.t * 23 + i * 2), jy = 9 * Math.abs(Math.sin(S.t * 11 + i));
+      if (k <= 0) return; g.save(); g.globalAlpha = clamp(left / 0.3); g.drawImage(IMG[n], x - k / 2 + jx, y - k / 2 - jy, k, k); g.restore();
+    }, 0.2 + i * 0.16, 'her'));
+    popText('💦', 1180, 300, 54, '#8ef0ff', 1.4, 0.5, 0.2, 'her');
+  },
+  '等一下'() {                                                                        // MV：欸，先等我一下下
+    pose('wait', 2.6); badge('WAIT', '#ffd257'); say('欸，先等我一下下！', 2); kick(3);
+    popText('等一下！', 690, 230, 96, '#ff5f7e', 1.6, 0.1, -0.1, 'her');
+  },
+  '存起來'() {                                                                        // MV：都儲存在最重要的核心硬碟裡
+    pose('hold', 4); badge('SAVE', '#8cffbe'); say('你們給我的支持，我都存好了。', 2.8);
+    for (let i = 0; i < 14; i++) { const a = i * 2.4, x = 1025 + Math.cos(a) * 300, y = 430 + Math.sin(a) * 250; fx(1.3, (g, u, left) => { const q = clamp(u / 1.3) ** 2; heart(g, x + (1025 - x) * q, y + (520 - y) * q, 22 * (1 - q * 0.6), clamp(u / 0.2) * clamp(left / 0.3)); }, 0.2 + i * 0.12, 'her'); }
+  },
+};
+
+/* ---------- 打字觸發 ---------- */
+const KEYS = [
+  [/鬼|可怕|好怕|背後/, '撞鬼'], [/帥/, '很帥吧'], [/慌|緊張/, '小慌張'], [/等一下|稍等|等等/, '等一下'], [/支持|加油|存起來/, '存起來'],
+  [/逼|嗶|嚇/, '逼——嗶！'], [/內褲|為什麼|怎麼可能|\?\?|？？|算一下|數學/, '運算過載'], [/兇手|真相|偵探|是誰/, '偵探模式'], [/電|⚡/, '被電到'], [/記憶|忘|4kb/i, '記憶體溢位'],
+  [/熱|燒|火/, '過熱'], [/讀取|loading|等/i, '系統讀取中'], [/當機|重開|重啟|藍屏/, '當機'], [/404|名字|找不到/, '404'], [/糖/, '糖果雨'], [/黑洞|室友/, '黑洞先生'],
+  [/摸/, '摸頭'], [/可愛|喜歡|婆/, '被誇可愛'], [/嗨|哈囉|安安|hi|hello|掰/i, '打招呼'],
+];
+function chat(name, msg) {
+  const li = document.createElement('li'); li.innerHTML = '<b></b><span></span>'; li.firstChild.textContent = name; li.lastChild.textContent = msg; $('log').prepend(li);
+  const hit = KEYS.find(([re]) => re.test(msg));
+  CHAT.push({ name, msg: msg.slice(0, 40), move: hit && hit[1], at: S.t }); if (CHAT.length > 20) CHAT.shift();
+  reset();
+  if (hit) { li.dataset.move = hit[1]; MOVES[hit[1]](); at(0.05, () => { const b = S.badge[0]; badge(`@${name}`, '#8cffbe'); at(1.1, () => S.badge[0] === `@${name}` && badge(b, '#ffd257')); }); }
+  else { badge(`@${name} ${msg}`, '#8cffbe'); say(`${name}說「${msg.slice(0, 18)}」……我記下來了。`); S.gaze = 'left'; at(1.6, () => (S.gaze = null)); }
+  return hit ? hit[1] : null;
+}
+
+/* ---------- 房間燈光與立體投影螢幕 ---------- */
+const DOT = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.42)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return c; })();
+let dotTex;
+const glow = (x, y, w, h, col, a) => draw(dotTex, [x - w / 2, y - h / 2, w, h], { tint: col, alpha: clamp(a * LIGHT.lamps), additive: true });
+// 每種光線：房間圖、房間亮度、燈的強度、打在她身上的顏色
+const TIMES = {
+  day: { img: 'room_day', room: [0.95, 0.95, 0.95], lamps: 0.12, her: [1.03, 1.03, 1.0] },
+  dusk: { img: 'room2', room: [0.9, 0.9, 0.93], lamps: 1, her: [1, 1, 1] },
+  warm: { img: 'room_warm', room: [0.93, 0.92, 0.92], lamps: 1.05, her: [1.04, 1.0, 0.95] },
+  night: { img: 'room_night', room: [1.08, 1.06, 1.08], lamps: 1.9, her: [0.9, 0.9, 1.0] },
+  dark: { img: 'room_night', room: [0.55, 0.57, 0.68], lamps: 0.1, her: [0.72, 0.76, 0.94] },   // 關燈專注
+};
+const LIGHT = { lamps: 1, her: [1, 1, 1], now: 'dusk', from: 'dusk', mix: 1 };
+function updateLight(dt) {
+  const want = S.focus || S.layout === 'ghost' ? 'dark' : S.layout === 'web' ? 'day' : S.autoDark && S.layout !== 'chat' ? 'dark' : S.time;
+  if (want !== LIGHT.now) { LIGHT.from = LIGHT.now; LIGHT.now = want; LIGHT.mix = 0; }
+  LIGHT.mix = Math.min(1, LIGHT.mix + dt / 0.7);
+  const a = TIMES[LIGHT.from], b = TIMES[LIGHT.now], k = smooth(LIGHT.mix);
+  LIGHT.lamps = a.lamps + (b.lamps - a.lamps) * k; LIGHT.her = a.her.map((v, i) => v + (b.her[i] - v) * k);
+}
+function drawRoom() {
+  const a = TIMES[LIGHT.from], b = TIMES[LIGHT.now];
+  draw(TEX[a.img], A.at[a.img], { tint: a.room });
+  draw(TEX[b.img], A.at[b.img], { tint: b.room, alpha: smooth(LIGHT.mix) });
+}
+// x, y, 寬, 高, 顏色, 亮度, 速度, 相位
+const LAMPS = [
+  [112, 340, 130, 120, [1, 0.72, 0.42], 0.34, 0.9, 0], [133, 484, 120, 110, [1, 0.8, 0.45], 0.42, 1.4, 1], [604, 482, 110, 115, [1, 0.78, 0.4], 0.45, 1.8, 2],
+  [674, 128, 100, 100, [1, 0.72, 0.3], 0.4, 1.1, 3], [323, 492, 130, 80, [0.3, 0.95, 1], 0.55, 2.6, 0], [1011, 470, 110, 90, [1, 0.8, 0.4], 0.34, 1.3, 4],
+  [204, 450, 100, 60, [1, 0.4, 0.75], 0.3, 2.1, 2], [247, 96, 70, 70, [0.35, 0.95, 1], 0.3, 3.1, 1], [158, 100, 70, 70, [0.4, 0.8, 1], 0.26, 2.3, 5], [1184, 368, 100, 90, [0.8, 0.45, 1], 0.35, 1.9, 1],
+];
+function roomLights(voice) {
+  for (const [x, y, w, h, col, a, sp, ph] of LAMPS) glow(x, y, w, h, col, a * (0.55 + 0.45 * Math.sin(S.t * sp + ph)) + voice * 0.3);
+  ASSETS.bulbs.forEach(([x, y], i) => glow(x, y, 34, 34, [1, 0.72, 0.35], 0.12 + 0.55 * Math.max(0, Math.sin(S.t * 2.2 - i * 0.55)) ** 2));
+  for (let i = 0; i < 16; i++) { const on = Math.sin(S.t * (2 + (i % 5) * 0.7) + i * 2.4); if (on > 0.2) glow([575, 640, 712][i % 3] + ((i * 29) % 34) - 17, 262 + ((i * 53) % 205), 30, 12, i % 4 ? [0.35, 0.9, 1] : [0.85, 0.45, 1], on * 0.7); }
+  for (let i = 0; i < 22; i++) { const on = Math.sin(S.t * (0.8 + (i % 4) * 0.5) + i * 1.9); if (on > 0.5) glow(930 + ((i * 137) % 250), 290 + ((i * 71) % 110), 12, 12, [1, 0.8, 0.9], (on - 0.5) * 1.6); }
+}
+// 螢幕：中心、寬（高固定 16:9）、左右轉角、歪斜、實心度；拉桿改的就是這幾個數字
+// 三種版面各存一組螢幕位置：chat＝聊天（她大），story＝看劇情、game＝玩遊戲（螢幕大、她縮到右下角）
+const BIG = { x: 505, y: 352, w: 970, yaw: 0, roll: 0, solid: 1 };
+const SCREEN0 = { chat: { x: 430, y: 278, w: 660, yaw: 18, roll: 0, solid: 0.97, her: 1 }, story: { ...BIG, her: 0.72 }, web: { ...BIG, her: 0.72 }, ghost: { ...BIG, her: 0.62 }, game: { x: 440, y: 330, w: 830, yaw: 0, roll: 0, solid: 1, her: 0.88 } };
+// 大螢幕版面的聊天室：x, y, 寬, 字級（畫在她後面；高度到她頭頂，呆毛蓋上來沒關係）
+const STAGE = { story: { chat: [1006, 44, 262, 17] }, web: { chat: [1006, 44, 262, 17] }, ghost: { chat: [1006, 44, 262, 17] }, game: { chat: [882, 30, 386, 19] } };
+if (LIVE_MODE) for (const k in STAGE) STAGE[k].chat[1] = 132;      // 右上角留給推廣牌（QR 碼）
+const LAYOUTS = { chat: ['聊天', 'story', 'vn', 'GLITCH-OS ▶ 聊天中'], story: ['看劇情', 'story', 'vn', 'GLITCH-OS ▶ 正在看劇情'], game: ['玩遊戲', 'game', 'game', 'GLITCH-OS ▶ 正在玩遊戲'], web: ['看網頁', 'web', 'web', 'GLITCH-OS ▶ 正在看簡報'], ghost: ['鬼故事', 'ghost', 'ghost', 'GLITCH-OS ▶ 鬼故事時間'] };
+const saved = LIVE_MODE ? {} : JSON.parse(localStorage.getItem('glitch-screen2') || '{}');
+if (saved.story && saved.story.w === 1040 && saved.story.x === 578) delete saved.story;   // 舊版預設，沒調過就換新的
+if (saved.game && saved.game.w === 970 && saved.game.x === 505) delete saved.game;
+const SETS = Object.fromEntries(Object.entries(SCREEN0).map(([k, v]) => [k, { ...v, ...saved[k] }]));
+let SCR = SETS.chat, big = SETS.story, shown = 'story';          // big／shown：大螢幕版面用哪一組
+const EMIT = [323, 490];
+let QUAD = [];
+function placeScreen() {
+  SCR = {}; for (const k in SETS.chat) SCR[k] = SETS.chat[k] + (big[k] - SETS.chat[k]) * smooth(S.lk);
+  const f = 1200, a = (SCR.yaw * Math.PI) / 180, r = (SCR.roll * Math.PI) / 180, hw = SCR.w / 2, hh = (SCR.w * 9) / 32;
+  QUAD = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([x, y]) => {
+    const k = f / (f + x * Math.sin(a)), X = x * Math.cos(a) * k, Y = y * k;
+    return [SCR.x + X * Math.cos(r) - Y * Math.sin(r), SCR.y + X * Math.sin(r) + Y * Math.cos(r)];
+  });
+}
+function onQuad(u, v) {                                          // 單位方形 → 螢幕四角（透視正確）
+  const [p0, p1, p2, p3] = QUAD, dx1 = p1[0] - p2[0], dx2 = p3[0] - p2[0], sx = p0[0] - p1[0] + p2[0] - p3[0], dy1 = p1[1] - p2[1], dy2 = p3[1] - p2[1], sy = p0[1] - p1[1] + p2[1] - p3[1];
+  const den = dx1 * dy2 - dx2 * dy1, gg = (sx * dy2 - dx2 * sy) / den, hh = (dx1 * sy - sx * dy1) / den, w = gg * u + hh * v + 1;
+  return [((p1[0] - p0[0] + gg * p1[0]) * u + (p3[0] - p0[0] + hh * p3[0]) * v + p0[0]) / w, ((p1[1] - p0[1] + gg * p1[1]) * u + (p3[1] - p0[1] + hh * p3[1]) * v + p0[1]) / w + 4 * Math.sin(S.t * 1.3)];
+}
+const HOLO = layer();
+function hologram() {
+  placeScreen();
+  const L = S.layout === 'web';                                 // 淺色系
+  const corners = [onQuad(0, 0), onQuad(1, 0), onQuad(1, 1), onQuad(0, 1)], g = HOLO.g;
+  const path = () => { g.beginPath(); corners.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+  const line = (a, b) => { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); };
+  // 投射光束＋螢幕外暈（畫在螢幕後面）
+  g.clearRect(0, 0, W, H);
+  const beam = g.createLinearGradient(0, EMIT[1], 0, corners[3][1] - 130); beam.addColorStop(0, 'rgba(90,240,255,.5)'); beam.addColorStop(1, 'rgba(90,240,255,0)');
+  g.fillStyle = beam; g.beginPath(); g.moveTo(EMIT[0] - 20, EMIT[1]); g.lineTo(...corners[3]); g.lineTo(...corners[2]); g.lineTo(EMIT[0] + 20, EMIT[1]); g.closePath(); g.fill();
+  g.shadowColor = L ? '#ffffff' : '#5fe8ff'; g.shadowBlur = 36; g.fillStyle = L ? `rgba(244,247,255,${SCR.solid})` : `rgba(14,22,56,${SCR.solid})`; path(); g.fill(); g.shadowBlur = 0;
+  for (let i = 0; i < 18; i++) { const p = (S.t * 0.35 + i / 18) % 1; g.fillStyle = 'rgba(160,250,255,' + (1 - p) * 0.8 + ')'; g.fillRect(EMIT[0] + Math.sin(i * 7.3) * (10 + p * 90), EMIT[1] - p * 95, 2.5, 2.5); }
+  flush(HOLO);
+  // 內容
+  const slip = S.glitch > 0 ? rnd(-10, 10) : 0;
+  draw(LIVE_MODE ? liveContent() : TEX[S.layout === 'web' ? 'slide' + page : LAYOUTS[S.layout][2]], [0, 0, 1, 1], { n: 20, m: 12, alpha: SCR.solid + 0.01 * Math.sin(S.t * 23), tint: L ? [1, 1, 1] : [1.04, 1.07, 1.12], add: L ? [0, 0, 0] : [0, 0.012, 0.03], move: (u, v) => { const [x, y] = onQuad(u, v); return [x + slip * Math.sin(v * 31), y]; } });
+  // 掃描線、掃描帶、邊框、浮動零件
+  g.clearRect(0, 0, W, H); g.save(); path(); g.clip();
+  g.strokeStyle = L ? 'rgba(90,110,190,.035)' : 'rgba(150,240,255,.05)'; g.lineWidth = 1; for (let i = 1; i < 80; i++) line(onQuad(0, i / 80), onQuad(1, i / 80));
+  const v0 = (S.t * 0.22) % 1.3 - 0.15; g.strokeStyle = 'rgba(160,245,255,.07)'; g.lineWidth = 5; for (let i = 0; i < 9; i++) { g.globalAlpha = (i + 1) / 9; line(onQuad(0, v0 + i * 0.012), onQuad(1, v0 + i * 0.012)); } g.globalAlpha = 1;
+  g.restore();
+  g.shadowColor = L ? '#bfe4ff' : '#5fe8ff'; g.shadowBlur = 14; g.strokeStyle = L ? 'rgba(255,255,255,.98)' : 'rgba(140,240,255,.95)'; g.lineWidth = 2; path(); g.stroke();
+  g.lineWidth = 5;
+  for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const du = u ? -0.07 : 0.07, dv = v ? -0.12 : 0.12, a = onQuad(u - du * 0.18, v - dv * 0.18); g.beginPath(); g.moveTo(...onQuad(u + du, v - dv * 0.18)); g.lineTo(...a); g.lineTo(...onQuad(u - du * 0.18, v + dv)); g.stroke(); }
+  g.shadowBlur = 8; g.fillStyle = L ? 'rgba(248,250,255,.95)' : 'rgba(20,34,84,.82)'; g.lineWidth = 1.5;
+  const tab = [onQuad(0.02, -0.095), onQuad(0.34, -0.095), onQuad(0.37, -0.02), onQuad(0.02, -0.02)];
+  g.beginPath(); tab.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.stroke();
+  const [tx, ty] = onQuad(0.04, -0.056); g.save(); const [ux, uy] = onQuad(0.34, -0.056); g.translate(tx, ty); g.rotate(Math.atan2(uy - ty, ux - tx)); g.fillStyle = L ? '#3b3170' : '#bdf6ff'; g.font = '700 15px ui-monospace,"Noto Sans TC",monospace'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(LAYOUTS[S.layout][3], 0, 0); g.restore();
+  for (let i = 0; i < 14; i++) { const p = (S.t * (0.06 + (i % 4) * 0.02) + i / 14) % 1, side = i % 2, [x, y] = onQuad(side ? 1.025 + (i % 3) * 0.012 : -0.025 - (i % 3) * 0.012, 1 - p); g.fillStyle = ['#8cf0f5', '#c396ff', '#fa91eb'][i % 3]; g.globalAlpha = Math.sin(p * 3.14); g.fillRect(x - 10, y, 8 + (i % 5) * 4, 4); }
+  g.globalAlpha = 1;
+  g.shadowBlur = 0;
+  flush(HOLO);
+}
+
+/* ---------- 聊天室視窗 ---------- */
+const CHAT = [];                                                 // {name, msg, move, at}
+const NAME_COLORS = ['#8cffbe', '#ff9ad8', '#8ef0ff', '#ffe27a', '#c9a8ff'];
+function wrap(g, text, width) { const out = ['']; for (const ch of text) { if (g.measureText(out[out.length - 1] + ch).width > width) out.push(''); out[out.length - 1] += ch; } return out; }
+function chatWindow(g) {
+  const k = smooth(S.lk), c0 = STAGE[shown].chat, tall = clamp(722 - 548 * big.her - c0[1], 150, 420);
+  const [x, y, w, h, size] = [22, 492, 440, 212, 19].map((a, i) => a + ([c0[0], c0[1], c0[2], tall, c0[3]][i] - a) * k), lh = size * 1.42;
+  const L = S.layout === 'web', names = L ? ['#0d8a5a', '#c2367f', '#1477a8', '#a06a00', '#6a45c4'] : NAME_COLORS;
+  g.save();
+  if (L) {
+    g.shadowColor = '#fff'; g.shadowBlur = 16; g.fillStyle = 'rgba(248,250,255,.93)'; chamfer(g, x, y, w, h, 16); g.fill(); g.shadowBlur = 0; g.strokeStyle = '#8cc8f0'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#3b3170'; g.font = '700 14px "Noto Sans TC",monospace'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('CHAT // 聊天室', x + 18, y + 15);
+  } else panel(g, x, y, w, h, 'CHAT // 聊天室', '#66e8ff', 9, 9, false);
+  g.beginPath(); g.rect(x + 4, y + 27, w - 8, h - 32); g.clip(); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.font = `600 ${size}px "Noto Sans TC",sans-serif`;
+  if (!CHAT.length) { g.fillStyle = L ? 'rgba(60,50,110,.55)' : 'rgba(190,230,255,.55)'; g.fillText('等第一則留言……', x + 14, y + 52); }
+  let bottom = y + h - 12;
+  for (let i = CHAT.length - 1; i >= 0 && bottom > y + 30; i--) {
+    const c = CHAT[i], lines = wrap(g, `${c.name}：${c.msg}`, w - 30), top = bottom - lines.length * lh, age = S.t - c.at, slide = (1 - smooth(age / 0.25)) * 40;
+    if (c.move) { g.fillStyle = L ? 'rgba(255,190,40,.22)' : 'rgba(255,210,87,.16)'; g.fillRect(x + 8, top + 3 + slide, w - 16, lines.length * lh); g.fillStyle = '#ffd257'; g.fillRect(x + 8, top + 3 + slide, 3, lines.length * lh); }
+    lines.forEach((line, j) => {
+      const ty = top + (j + 1) * lh - 4 + slide;
+      g.fillStyle = L ? '#241d48' : '#fff'; g.fillText(line, x + 16, ty);
+      if (!j) { g.fillStyle = names[[...c.name].reduce((a, ch) => a + ch.codePointAt(0), 0) % names.length]; g.fillText(line.slice(0, c.name.length + 1), x + 16, ty); }
+    });
+    bottom = top - 6;
+  }
+  g.restore();
+}
+
+/* ---------- 鬼故事版面 ---------- */
+const TALE = ['住在高樓層的人都知道，半夜三點不要看走廊盡頭。', '那扇門明明鎖著，今天卻開了一條縫。', '燈閃了一下。門縫好像又寬了一點。', '我數了數門牌——這層樓，原本只有六戶。'];
+function ghostMood(g) {
+  if (S.t > (S.nextFlicker || 0)) { S.flicker = S.t + rnd(0.3, 0.7); S.nextFlicker = S.t + rnd(6, 13); }
+  if (S.flicker > S.t && Math.floor(S.t * 17) % 3 !== 0) { g.fillStyle = `rgba(0,0,6,${rnd(0.2, 0.6)})`; g.fillRect(0, 0, W, H); }
+  const beat = S.t % 17;                                        // 紅眼睛
+  if (beat > 11 && beat < 13.4 && !(beat > 12.1 && beat < 12.25)) {
+    const a = Math.min(1, (beat - 11) / 0.6, (13.4 - beat) / 0.3);
+    const [ex, ey] = onQuad(0.524, 0.5);                       // 走廊盡頭那扇開著的門裡
+    g.save(); g.shadowColor = '#ff2440'; g.shadowBlur = 12; g.fillStyle = `rgba(255,50,70,${a})`; for (const d of [-8, 8]) { g.beginPath(); g.ellipse(ex + d, ey, 4.2, 2.8, 0, 0, 7); g.fill(); } g.restore();
+  }
+  const line = TALE[Math.floor(S.t / 6) % TALE.length], n = Math.floor((S.t % 6) * 11);   // 一個字一個字打出來
+  const [x0, y0] = onQuad(0.04, 0.8), [x1, y1] = onQuad(0.96, 0.96);
+  g.save(); g.fillStyle = 'rgba(6,4,18,.82)'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.strokeStyle = 'rgba(180,150,255,.6)'; g.lineWidth = 1.5; g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  g.fillStyle = '#e8e0ff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `600 ${Math.round((x1 - x0) / 32)}px "Noto Sans TC",sans-serif`; g.fillText(line.slice(0, n), x0 + 24, (y0 + y1) / 2);
+  g.fillStyle = 'rgba(232,224,255,.4)'; g.font = '12px sans-serif'; g.textAlign = 'right'; g.fillText('示意故事', x1 - 10, y1 - 10); g.restore();
+}
+
+/* ---------- 每一格 ---------- */
+const PIV_HEAD = [1026, 515];
+function body(x, y) {                                           // 呼吸、左右晃、彈跳
+  const hu = S.t - (S.hop ?? -9);
+  if (hu < 1) { const k = hu < 0.14 ? -(hu / 0.14) : -Math.cos((hu - 0.14) * 17) * Math.exp(-(hu - 0.14) * 6); x = 1025 + (x - 1025) * (1 - 0.09 * k); y = 722 + (y - 722) * (1 + 0.13 * k) - Math.max(0, k) * 26; }
+  const s = 1 + 0.004 * Math.sin(S.t * 2.1), a = (0.6 * Math.sin(S.t * 1.1) * Math.PI) / 180, dx = x - 1025, dy = y - 722;
+  const X = 1025 + (dx * Math.cos(a) + dy * Math.sin(a)) * s + S.sx, Y = 722 + (-dx * Math.sin(a) + dy * Math.cos(a)) * s + 1.5 * Math.sin(S.t * 2.1) + S.sy;
+  const k = smooth(S.lk), z = 1 + (big.her - 1) * k, ax = 1272 - 215 * big.her;   // 大螢幕版面：靠右下角
+  return [1025 + (ax - 1025) * k + (X - 1025) * z, 722 + 2 * k + (Y - 722) * z];
+}
+const near = (x, y, cx, cy, r) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r));
+function headMove(x, y) {
+  const a = ((S.head.a + 2.2 * Math.sin(S.t * 0.8) + 1.2 * Math.sin(S.t * 1.7)) * Math.PI) / 180;
+  let dx = 0, dy = 0;
+  const sway = S.ant.k + 3 * Math.sin(S.t * 2.3);
+  const al = near(x, y, 858, 220, 62), ar = near(x, y, 1166, 208, 62), ah = near(x, y, 1008, 178, 46);
+  dx += al * sway * 0.9 + ar * sway * 0.8 + ah * (S.ant.k * 1.2 + 5 * Math.sin(S.t * 3.1));
+  dy += -al * sway * 0.35 + ar * sway * 0.35 + ah * Math.cos(S.t * 3.1) * 2;
+  const hair = smooth((y - 420) / 130) * smooth((Math.abs(x - 1030) - 60) / 120); dx += hair * 3 * Math.sin(S.t * 1.9 + x * 0.02);
+  if (S.zap > S.t) { const out = Math.hypot(x - 1030, y - 380); const k = smooth((out - 110) / 90) * 30 * Math.abs(Math.sin(x * 0.11 + y * 0.13 + Math.floor(S.t * 20))); dx += ((x - 1030) / out) * k; dy += ((y - 380) / out) * k; }
+  if (S.pat !== undefined && S.t - S.pat < 2) { dy += smooth((330 - y) / 120) * 8 * Math.abs(Math.sin((S.t - S.pat) * 7)); }
+  const rx = x - PIV_HEAD[0], ry = y - PIV_HEAD[1], c = Math.cos(a), s = Math.sin(a);
+  return body(PIV_HEAD[0] + rx * c - ry * s + dx, PIV_HEAD[1] + rx * s + ry * c + dy);
+}
+function lamp(g, x, y, w, h, ang, col, k) {
+  g.save(); g.translate(x, y); g.rotate(ang); g.globalCompositeOperation = 'source-over';
+  g.shadowColor = col; g.shadowBlur = 18 * k; g.fillStyle = col; g.globalAlpha = 0.5 * k; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 6); g.fill(); g.restore();
+}
+function drawBodyFx(g) {                                        // 胸牌字、帽繩、背帶方塊、頸飾燈
+  g.clearRect(0, 0, W, H);
+  const [text, color] = S.badge, bx = 999, by = 601, bw = 93, bh = 30, since = S.t - S.badgeAt;
+  g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip(); g.font = '900 20px "Noto Sans TC",sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  const w = g.measureText(text).width, x = w <= bw - 6 ? bx + (bw - w) / 2 : bx + bw - ((since * 62) % (w + bw));
+  g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 9; const jit = since < 0.25 || (text === 'ERROR' && S.t % 1.7 < 0.12) ? rnd(-6, 6) : 0; g.fillText(text, x + jit, by + bh / 2 + 1); g.restore();
+  const lamps = [[964, 644, '#ff7ae8'], [978, 670, '#8cd8ff'], [993, 697, '#66f0ff']];
+  lamps.forEach(([x, y, c], i) => lamp(g, x, y, 30, 23, -0.46, c, Math.max(0, Math.cos((S.t * 1.6 - (2 - i) / 3) * 6.283)) ** 3 + (S.talk ? 0.35 : 0)));
+  lamp(g, 1046, 527, 16, 10, 0, '#7ff6ff', 0.5 + 0.5 * Math.sin(S.t * 2.4));
+  [[982, 560, 128, -1, 0], [1106, 560, 136, 1, 2.3]].forEach(([ax, ay, len, side, ph]) => {
+    const up = Math.max(0, Math.sin((S.t * 6.283) / 5.2 + ph)) ** 6, pts = [];
+    for (let k = 0; k <= 20; k++) { const q = k / 20, wig = 8 * q ** 1.3 * Math.sin(S.t * 2.4 - q * 4.2 + ph); pts.push([ax + side * (15 * q ** 2 + 28 * up * q ** 2.2) + wig, ay + len * q - 56 * up * q ** 2.6 + 3 * q * Math.sin(S.t * 2.3 + ph)]); }
+    g.fillStyle = '#c9b4e6'; g.strokeStyle = '#3e1e6e'; g.lineWidth = 2; g.beginPath(); g.arc(ax, ay, 8, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#28124a'; g.beginPath(); g.arc(ax, ay, 4.5, 0, 7); g.fill();
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [wd, col] of [[10, '#3e1e6e'], [7, '#7044b2']]) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
+    const [a, b] = [pts[17], pts[20]], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ex = b[0] + ((b[0] - a[0]) / d) * 12, ey = b[1] + ((b[1] - a[1]) / d) * 12;
+    for (const [wd, col] of [[12, '#3e1e6e'], [9, '#becdf0']]) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(ex, ey); g.stroke(); }
+    g.fillStyle = '#78f0ff'; g.beginPath(); g.arc(ex, ey, 3, 0, 7); g.fill();
+  });
+}
+const BARS = [[868, 190, 22, 0, 0, 0], [1247, 262, 17, 1, 0, 1.7], [880, 420, 14, 2, 1, 3.1], [1236, 196, 19, 3, 1, 4.4], [1252, 470, 25, 0, 1, 2.2], [846, 560, 18, 1, 0, 5.3], [905, 128, 12, 2, 0, 0.9]];
+const PAL = ['#8cf0f5', '#fa91eb', '#c396ff', '#a0ffd7'];
+function bars(g, front) {
+  if (S.lk > 0.5) return;
+  BARS.forEach(([x, y, size, col, f, ph], i) => {
+    if (f !== front || false) return;
+    const jr = Math.sin(Math.floor(S.t * 8) * 31.7 + i * 12.9) * 43758.5453, r = jr - Math.floor(jr);
+    if (r < 0.03) return;
+    const X = x + 5 * Math.sin(S.t * 0.6 + ph) + (r > 0.96 ? (r - 0.98) * 900 : 0), Y = y + 7 * Math.sin(S.t * 0.9 + ph * 2), w = size * 2.1, h = Math.max(4, size * 0.52);
+    g.shadowColor = '#aaf0ff'; g.shadowBlur = 10;
+    g.fillStyle = PAL[col]; g.fillRect(X - w / 2, Y - h, w, h); g.fillStyle = PAL[(col + 1) % 4]; g.fillRect(X - w / 2 + (col % 2 ? w * 0.45 : -w * 0.2), Y + 2, w * 0.62, h);
+    g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(X - w / 2, Y - h, w, h * 0.3);
+  });
+}
+function frame(dt) {
+  S.t += dt;
+  for (let i = timeline.length - 1; i >= 0; i--) if (timeline[i].t <= S.t) { const [e] = timeline.splice(i, 1); e.fn(); }
+  // 彈簧、眨眼、眼神、嘴型
+  S.ant.v += (-60 * S.ant.k - 4 * S.ant.v) * dt; S.ant.k += S.ant.v * dt; S.head.v += (-30 * S.head.a - 6 * S.head.v) * dt; S.head.a += S.head.v * dt;
+  S.shake = Math.max(0, S.shake - dt); S.glitch = Math.max(0, S.glitch - dt);
+  if (S.t > S.nextBlink) { S.blink = S.t; S.nextBlink = S.t + rnd(2, 4.5); }
+  if (S.t > S.nextGaze) { const g = [null, null, 'left', 'right', 'down'][Math.floor(rnd(0, 5))]; if (!S.gaze && !S.talk) { S.idleGaze = g; at(rnd(0.5, 1.1), () => (S.idleGaze = null)); } S.nextGaze = S.t + rnd(2.5, 5); }
+  if (S.talk && S.talk.live) {                                  // 真的在講話：嘴型跟著聲音大小
+    const l = LIVE.level; S.mouth = l > 0.2 ? ['a', 'o', 'e', 'a', 'u', 'i'][Math.floor(S.t * 14) % 6] : l > 0.07 ? 'u' : 'closed';
+  } else if (S.talk) { if (S.t >= S.talk.until) { S.talk = null; S.mouth = 'closed'; } else if (S.t >= S.talk.next) { S.mouth = ['a', 'i', 'u', 'e', 'o', 'a', 'e', 'closed'][Math.floor(rnd(0, 8))]; S.talk.next = S.t + rnd(0.08, 0.15); } } else S.mouth = 'closed';
+  const bd = S.t - S.blink, eyes = bd < 0.04 || (bd > 0.13 && bd < 0.17) ? 'half' : bd < 0.13 ? 'blink' : S.gaze || S.idleGaze || 'open';
+
+  // 招式原地演；只有偵探模式回到大版面，演完再切回來
+  if (S.layout !== 'chat') { shown = S.layout; big = SETS[shown]; }
+  const want = S.layout !== 'chat' && !(S.t < S.solo) ? 1 : 0; S.lk = clamp(S.lk + (want - S.lk) * Math.min(1, dt * 9));
+  $('bubble').classList.toggle('story', want === 1); $('bubble').classList.toggle('chat', want !== 1);
+  const sh = Math.min(S.shake, 1) * 14; S.sx = sh ? rnd(-sh, sh) : 0; S.sy = sh ? rnd(-sh, sh) * 0.6 : 0;
+  updateLight(dt);
+  gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  // 房間
+  const voice = S.talk && S.mouth !== 'closed' ? 0.25 : 0;
+  if (S.room === 'new') { drawRoom(); roomLights(voice); hologram(); }
+  else {
+    draw(TEX.room, A.at.room);
+    for (const [name, mode, sp, ph] of A.glow) {
+      const s = 0.5 + 0.5 * Math.sin(S.t * sp + ph), k = mode === 'breathe' ? 0.2 + 0.8 * s : mode === 'twinkle' ? 0.15 + 0.85 * s ** 3 : Math.min(1, 0.25 + 0.35 * s + voice);
+      draw(TEX[name], A.at[name], { alpha: k, additive: true });
+    }
+  }
+  BACK.g.clearRect(0, 0, W, H); bars(BACK.g, 0); chatWindow(BACK.g); flush(BACK);
+  // 她
+  const look = { add: S.add, tint: S.room === 'new' ? S.tint.map((v, i) => v * LIGHT.her[i]) : S.tint };
+  if (S.pose) draw(TEX['pose_' + S.pose], A.at['pose_' + S.pose], { move: (x, y) => body(x, y), n: 20, ...look });
+  else {
+    draw(TEX.body, A.at.body, { move: body, n: 8, ...look });
+    drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: body, n: 8 });
+    const part = (name) => draw(TEX[name], A.at[name], { move: headMove, n: name === 'head' || name.startsWith('expr') ? 48 : 16, ...look });
+    part('head');
+    if (S.expr) part('expr_' + S.expr);
+    if (!S.expr && eyes !== 'open') part('eyes_' + eyes);
+    if (S.mouth !== 'closed') part('mouth_' + S.mouth);
+  }
+  // 前景
+  const g = FRONT.g; g.clearRect(0, 0, W, H); bars(g, 1);
+  if (S.layout === 'ghost') ghostMood(g);
+  FX = FX.filter((e) => S.t < e.start + e.dur);
+  const lk = smooth(S.lk), hz = 1 + (big.her - 1) * lk, hx = 1025 + (1272 - 215 * big.her - 1025) * lk;   // 跟 body() 同一組縮放
+  for (const e of FX) if (S.t >= e.start) {
+    g.save(); if (e.where === 'her' && lk > 0) { g.translate(hx, 722 + 2 * lk); g.scale(hz, hz); g.translate(-1025, -722); }
+    e.draw(g, S.t - e.start, e.start + e.dur - S.t); g.restore();
+  }
+  if (S.glitch > 0) for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(${i % 2 ? '255,80,200' : '80,240,255'},.45)`; g.fillRect(rnd(820, 1150), rnd(170, 700), rnd(40, 190), rnd(3, 12)); }
+  flush(FRONT);
+}
+
+/* ---------- 螢幕拉桿 ---------- */
+const SLIDERS = [['w', '大小', 360, 1150, 5], ['x', '左右', 180, 900, 2], ['y', '上下', 140, 460, 2], ['yaw', '轉角', -45, 45, 1], ['roll', '歪斜', -12, 12, 0.5], ['solid', '實心', 0.5, 1, 0.01], ['her', '她的大小', 0.4, 1.05, 0.01]];
+function screenControls() {
+  const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<em>螢幕</em>';
+  const out = document.createElement('code'), inputs = {}, tabs = {};
+  const set = () => SETS[S.layout];
+  const show = () => { for (const [k] of SLIDERS) inputs[k].value = set()[k];
+    inputs.her.disabled = S.layout === 'chat'; for (const n in tabs) tabs[n].classList.toggle('on', n === S.layout); out.textContent = JSON.stringify(SETS); localStorage.setItem('glitch-screen2', out.textContent); };
+  const button = (name, fn) => { const b = document.createElement('button'); b.textContent = name; b.onclick = fn; row.append(b); return b; };
+  for (const n in LAYOUTS) tabs[n] = button(LAYOUTS[n][0] + '版面', () => { S.layout = n; reset(); show(); });
+  for (const [k, name, min, max, step] of SLIDERS) {
+    const l = document.createElement('label'), i = document.createElement('input'); Object.assign(i, { type: 'range', min, max, step, id: 'scr-' + k });
+    i.oninput = () => { set()[k] = +i.value; show(); }; inputs[k] = i; l.append(name, i); row.append(l);
+  }
+  button('還原這個版面', () => { Object.assign(set(), SCREEN0[S.layout]); show(); });
+  button('正面', () => { Object.assign(set(), { yaw: 0, roll: 0 }); show(); });
+  const copy = button('複製數值', () => navigator.clipboard.writeText(out.textContent).then(() => { copy.textContent = '已複製'; setTimeout(() => (copy.textContent = '複製數值'), 1200); }));
+  row.append(out); $('panel').prepend(row); show();
+}
+if (!LIVE_MODE) screenControls();
+function roomControls() {
+  const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<em>房間</em>';
+  const saved = JSON.parse(localStorage.getItem('glitch-light') || '{}'); Object.assign(S, saved);
+  const list = [['早上', () => Object.assign(S, { time: 'day', focus: false, room: 'new' }), () => S.time === 'day'],
+    ['傍晚', () => Object.assign(S, { time: 'dusk', focus: false, room: 'new' }), () => S.time === 'dusk'],
+    ['傍晚（暖色）', () => Object.assign(S, { time: 'warm', focus: false, room: 'new' }), () => S.time === 'warm'],
+    ['半夜', () => Object.assign(S, { time: 'night', focus: false, room: 'new' }), () => S.time === 'night'],
+    ['關燈專注', () => { S.focus = !S.focus; S.room = 'new'; }, () => S.focus],
+    ['看劇情／玩遊戲自動關燈', () => { S.autoDark = !S.autoDark; }, () => S.autoDark],
+    ['原本的直播房', () => { S.room = S.room === 'old' ? 'new' : 'old'; }, () => S.room === 'old']];
+  const buttons = list.map(([name, fn]) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { fn(); show(); }; row.append(b); return b; });
+  const show = () => { list.forEach(([, , on], i) => buttons[i].classList.toggle('on', on())); localStorage.setItem('glitch-light', JSON.stringify({ time: S.time, focus: S.focus, autoDark: S.autoDark })); };
+  $('panel').insertBefore(row, $('panel').children[1]); show();
+}
+if (!LIVE_MODE) roomControls();
+const FAKE = [['阿明', '晚安格莉奇'], ['小雨', '摸摸'], ['路人甲', '這段劇情好虐'], ['糖糖', '給你糖果'], ['Kai', '兇手是誰'], ['米米', '今天心情如何'], ['阿明', '內褲可以種成樹嗎'], ['小雨', '你好可愛']];
+let fakeAt = 0;
+if (!LIVE_MODE) { const b = document.createElement('button'); b.textContent = '模擬一則觀眾留言'; b.onclick = () => chat(...FAKE[fakeAt++ % FAKE.length]); $('form').append(b); b.type = 'button'; }
+
+/* ---------- 看網頁版面：簡報翻頁 ---------- */
+let page = 0;
+const turn = (d) => { page = Math.max(0, Math.min(ASSETS.slides - 1, page + d)); S.glitch = 0.06; if (S.layout !== 'web') { S.layout = 'web'; } };
+if (!LIVE_MODE) {
+  const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<em>簡報</em>';
+  const num = document.createElement('code'); num.style.cssText = 'width:auto;margin:0';
+  const show = () => (num.textContent = `${page + 1} / ${ASSETS.slides}`);
+  for (const [name, d] of [['上一頁 ←', -1], ['下一頁 →', 1]]) { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { turn(d); show(); }; row.append(b); }
+  row.append(num); $('panel').insertBefore(row, $('panel').children[2]); show();
+  addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; const d = { ArrowLeft: -1, ArrowRight: 1, PageUp: -1, PageDown: 1 }[e.key]; if (d) { e.preventDefault(); turn(d); show(); } });
+}
+
+/* ---------- 直播接線（lab-pet.js 呼叫） ---------- */
+const liveCard = (() => {
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#12204a'); bg.addColorStop(1, '#2a1458'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(160,240,255,.08)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e8fbff'; g.shadowColor = '#5fe8ff'; g.shadowBlur = 24;
+  g.font = '700 84px "Noto Sans TC",sans-serif'; g.fillText('格莉奇直播台', W / 2, H / 2 - 30);
+  g.shadowBlur = 0; g.fillStyle = '#bdf6ff'; g.font = '500 38px "Noto Sans TC",sans-serif'; g.fillText('陪你看視覺小說', W / 2, H / 2 + 56);
+  return c;
+})();
+// 螢幕上放什麼：有播放器的真實畫面就貼上去（最多每 50 毫秒更新一次），沒有就放節目名卡
+function liveContent() {
+  const real = document.documentElement.classList.contains('real-screen') && LIVE.screen && LIVE.screen.width > 2;
+  if (!real) { if (!LIVE.idle) LIVE.idle = texture(liveCard); return LIVE.idle; }
+  if (!LIVE.tex) LIVE.tex = gl.createTexture();
+  const now = performance.now();
+  if (now - LIVE.upAt > 50) { texture(LIVE.screen, LIVE.tex); LIVE.upAt = now; }
+  return LIVE.tex;
+}
+// 留言進來：加進聊天室視窗；聊天版面、距上次招式 25 秒以上、不是投票數字才演招式
+function liveChat(name, msg, fresh = true) {
+  const hit = KEYS.find(([re]) => re.test(msg));
+  CHAT.push({ name, msg: msg.slice(0, 40), move: hit && hit[1], at: S.t }); if (CHAT.length > 20) CHAT.shift();
+  if (!fresh || !hit || /^\s*\d+\s*$/.test(msg) || S.layout !== 'chat' || S.t - LIVE.lastMove < 25) return null;
+  LIVE.lastMove = S.t; reset(); MOVES[hit[1]](); return hit[1];
+}
+const liveApi = {
+  chat: liveChat, face, pose, reset, kick,
+  setScreen: (el) => { LIVE.screen = el; },
+  setLevel: (v) => { LIVE.level = v; },
+  talk: (on) => { if (on) S.talk = { until: Infinity, next: 0, live: true }; else if (S.talk && S.talk.live) { S.talk = null; S.mouth = 'closed'; } },
+  gaze: (g) => { S.gaze = g; },
+  layout: (name) => { if (S.layout !== name) { reset(); S.layout = name; } },
+  clearChat: () => { CHAT.length = 0; },
+};
+
+/* ---------- 啟動 ---------- */
+const BUTTONS = {
+  招式: Object.keys(MOVES).map((k) => [k, () => { reset(); MOVES[k](); }]),
+  表情: Object.entries({ shy: '臉紅', surprise: '驚訝', dizzy: '眼睛轉圈', pout: '鼓臉', cry: '快哭', angry: '小生氣', smug: '得意', star: '星星眼', flat: '無言', wink: '眨單眼', sleepy: '愛睏', shock: '被電' }).map(([k, n]) => [n, () => { reset(); face(k, 4); }]),
+  姿勢: Object.entries({ think: '想事情', point: '指鏡頭', cheeks: '捧臉', peace: '比 V', head: '抱頭', detective: '偵探', arms: '抱胸', cheer: '歡呼', cool: '指自己', panic: '硬撐', wait: '伸手擋', hold: '捧著光' }).map(([k, n]) => [n, () => { reset(); pose(k, 4); }]),
+};
+if (!LIVE_MODE) for (const [title, list] of Object.entries(BUTTONS)) {
+  const row = document.createElement('div'); row.className = 'row'; row.innerHTML = `<em>${title}</em>`;
+  for (const [name, fn] of list) { const b = document.createElement('button'); b.textContent = name; b.onclick = fn; row.append(b); }
+  $('panel').append(row);
+}
+if (!LIVE_MODE) $('form').onsubmit = (e) => { e.preventDefault(); const m = $('msg').value.trim(); if (!m) return; chat($('name').value.trim() || '路人', m); $('msg').value = ''; };
+if (!LIVE_MODE) $('stop').onclick = reset;
+if (!LIVE_MODE) addEventListener('keydown', (e) => { if (e.key === 'Escape') reset(); });
+
+const names = Object.keys(A.img);
+let pending = names.length;
+for (const n of names) {
+  IMG[n] = new Image();
+  IMG[n].onload = () => {
+    TEX[n] = texture(IMG[n]);
+    if (--pending) return;
+    dotTex = texture(DOT);
+    let last = performance.now();
+    window.LAB = { live: liveApi, S, MOVES, chat, reset, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+    const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+    window.dispatchEvent(new Event('lab-ready'));
+  };
+  IMG[n].src = A.img[n];
+}

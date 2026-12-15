@@ -4,6 +4,7 @@ export const PARAMS = Object.freeze({
   headX: [-1, 1, 0], headY: [-1, 1, 0], headZ: [-1, 1, 0],
   gazeX: [-1, 1, 0], gazeY: [-1, 1, 0], eyeOpen: [0, 1, 1],
   mouthOpen: [0, 1, 0], mouthWide: [-1, 1, 0], smile: [-1, 1, 0],
+  tilt: [-1, 1, 0], armRaise: [0, 1, 0], armFold: [0, 1, 0],
   brow: [-1, 1, 0], breath: [0, 1, 0], arm: [-1, 1, 0],
 });
 // Micro-expressions for the character page, where the face fills the viewport.
@@ -193,6 +194,7 @@ export class Motion {
      back to hanging and began again, which reads as the hand falling off. A
      second click still lands elsewhere, it just does not interrupt this. */
   wave() { if (this.waveTime < 0) this.waveTime = 0; }
+  stopWave() { this.waveTime = this.blinkTime = -1; }
   get waving() { return this.waveTime >= 0; }
   step(dt) {
     dt = clamp(Number.isFinite(dt) ? dt : 0, 0, .05);
@@ -234,7 +236,7 @@ export class Motion {
     const HAND_SWAP = .55;
     // The bend drivers are already smooth in time; running them through the
     // spring would only damp the swing, so they go straight onto the pose.
-    const pose = { ...this.values, armRaise: 0, armFold: 0, handAngle: 0, lean: 0, tilt: 0, slots: {} };
+    const pose = { ...this.values, handAngle: 0, lean: 0, slots: {} };
     if (wave) Object.assign(pose, { armRaise: wave.armRaise, armFold: wave.armFold, handAngle: wave.handAngle, lean: wave.lean, tilt: wave.tilt });
     pose.slots = { ...this.slots, leftHand: pose.armFold > HAND_SWAP ? 'open' : 'default' };
     if (this.blinkTime >= 0) {

@@ -1,0 +1,139 @@
+/* 試玩台版的形象：把 show/lab/lab.js（WebGL 房間、立體投影螢幕、分層角色、招式）當成 stage.js 的 pet。
+   stage.js 的聲音佇列、字幕、投票、換幀、背景音樂都照舊，這裡只負責「畫面」：
+   - say 的聲音 → 嘴型跟著音量；emote、gaze、動作 → 表情、姿勢、視線
+   - #chat-list 的留言 → 聊天室視窗（關鍵字會演招式，25 秒最多一次，只在聊天版面）
+   - html[data-layout] → 版面（talk＝聊天，vn／choice＝看劇情）
+   - #vn-screen（播放器真實畫面）→ 投影螢幕上的內容 */
+const ASSET_DIR = new URL('./show/lab/assets/', import.meta.url);
+const EXPR = { happy: 'wink', error: 'dizzy', sleep: 'sleepy' };
+
+async function loadLab() {
+  const assets = await (await fetch(new URL('assets.json', ASSET_DIR))).json();
+  for (const k of Object.keys(assets.img)) assets.img[k] = new URL(assets.img[k], ASSET_DIR).href;
+  window.ASSETS = assets;
+  window.LAB_LIVE = true;
+  await new Promise((resolve, reject) => {
+    window.addEventListener('lab-ready', resolve, { once: true });
+    const s = document.createElement('script');
+    s.src = new URL('./show/lab/lab.js', import.meta.url).href;
+    s.onerror = () => reject(new Error('lab.js 載入失敗'));
+    document.head.append(s);
+  });
+  return window.LAB;
+}
+
+export async function mountLabPet(_canvas, { doc = document } = {}) {
+  const LAB = await loadLab();
+  const L = LAB.live;
+  const root = doc.documentElement;
+  const $ = (id) => doc.getElementById(id);
+
+  // ── 版面 ──
+  const syncLayout = () => L.layout(root.dataset.layout === 'talk' ? 'chat' : 'story');
+  syncLayout();
+  new MutationObserver(syncLayout).observe(root, { attributes: true, attributeFilter: ['data-layout'] });
+
+  // ── 螢幕 ──
+  L.setScreen($('vn-screen'));
+
+  // ── 留言 ──
+  const list = $('chat-list');
+  const seen = new Set();
+  const read = (li) => [li.querySelector('b')?.textContent ?? '', li.querySelector('span')?.textContent ?? ''];
+  const first = [...list.children];
+  for (const li of first.reverse()) { seen.add(li.dataset.chatId); L.chat(...read(li), false); }
+  new MutationObserver(() => {
+    const rows = [...list.children];
+    if (!rows.length) { seen.clear(); L.clearChat(); return; }
+    // 最新的排在最上面；由舊到新加進去
+    for (const li of rows.reverse()) {
+      const id = li.dataset.chatId;
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      L.chat(...read(li));
+    }
+  }).observe(list, { childList: true });
+
+  // ── 聲音與嘴型 ──
+  let audio = null;
+  let ctx = null;
+  let meter = 0;
+  const handle = {
+    canvas: $('c'),
+    onvoice: null,
+    onemote: null,
+    stopSpeaking() {
+      clearInterval(meter);
+      meter = 0;
+      L.talk(false);
+      L.setLevel(0);
+      if (audio) { const a = audio; audio = null; a.pause(); }
+    },
+    speak(url) {
+      handle.stopSpeaking();
+      return new Promise((resolve) => {
+        const a = new Audio(url);
+        audio = a;
+        let analyser = null;
+        try {
+          ctx ??= new AudioContext();
+          const src = ctx.createMediaElementSource(a);
+          analyser = ctx.createAnalyser();
+          analyser.fftSize = 512;
+          src.connect(analyser);
+          analyser.connect(ctx.destination);
+          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        } catch { analyser = null; }
+        const buf = new Uint8Array(512);
+        const end = (state) => {
+          if (audio !== a && state !== 'error') { resolve(); return; }
+          clearInterval(meter);
+          meter = 0;
+          L.talk(false);
+          L.setLevel(0);
+          if (audio === a) audio = null;
+          handle.onvoice?.(state);
+          resolve();
+        };
+        a.addEventListener('playing', () => {
+          L.talk(true);
+          handle.onvoice?.('playing');
+          meter = setInterval(() => {
+            if (!analyser) { L.setLevel(0.5); return; }
+            analyser.getByteTimeDomainData(buf);
+            let sum = 0;
+            for (const v of buf) sum += ((v - 128) / 128) ** 2;
+            L.setLevel(Math.min(1, Math.sqrt(sum / buf.length) * 5));
+          }, 40);
+        });
+        a.addEventListener('ended', () => end('ended'));
+        a.addEventListener('error', () => end('error'));
+        a.addEventListener('pause', () => end('ended'));
+        a.play().catch(() => end('error'));
+      });
+    },
+    // ── 表情、視線、動作 ──
+    emote(id, duration) {
+      const expr = id ? EXPR[id] : null;
+      if (expr) L.face(expr, duration ? duration / 1000 : 3.5);
+      else if (!id) LAB.S.expr = null;
+      handle.onemote?.(id);
+    },
+    gaze(x) {
+      L.gaze(x == null || Math.abs(x) < 0.3 ? null : x < 0 ? 'left' : 'right');
+    },
+    wave() { LAB.MOVES['打招呼']?.(); },
+    stopWave() {},
+    setIdle() {},
+    // stage 的動作（motion.js）是一組骨架參數，挑最明顯的那個對到試玩台的表情或姿勢
+    setParameters(v = {}) {
+      if (v.armRaise > 0.5) L.pose('peace', 1.9);
+      else if (v.mouthWide > 0.9 && v.smile < -0.5) L.face('shock', 1.5);
+      else if (v.brow >= 1 && v.mouthOpen > 0.9) L.face('surprise', 1.6);
+      else if (v.mouthOpen >= 1 && v.eyeOpen < 0.3) L.face('sleepy', 1.5);
+      else if (v.smile <= -1 && v.headY > 0.5) L.face('cry', 2);
+      else if (Math.abs(v.gazeX) > 0.8) L.gaze(v.gazeX < 0 ? 'left' : 'right');
+    },
+  };
+  return handle;
+}
