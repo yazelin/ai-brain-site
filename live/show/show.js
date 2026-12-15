@@ -94,9 +94,12 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
   doc.querySelector('#top .brand')?.after(badge);
   const stinger = el('div', 'show-stinger', doc.body); stinger.hidden = true;
   // 房間底圖蓋在作品上面，螢幕那一塊是透明的；沒在帶看時螢幕顯示節目名。
-  const idle = el('div', 'idle', doc.body);
-  idle.append(Object.assign(doc.createElement('b'), { textContent: '格莉奇直播台' }), Object.assign(doc.createElement('span'), { textContent: '陪你看視覺小說' }));
-  Object.assign(el('img', 'room', doc.body), { src: base + 'studio.webp', alt: '' });
+  // 試玩台版（lab.html）自己畫房間，不疊房間底圖
+  if (doc.documentElement.dataset.stage !== 'lab') {
+    const idle = el('div', 'idle', doc.body);
+    idle.append(Object.assign(doc.createElement('b'), { textContent: '格莉奇直播台' }), Object.assign(doc.createElement('span'), { textContent: '陪你看視覺小說' }));
+    Object.assign(el('img', 'room', doc.body), { src: base + 'studio.webp', alt: '' });
+  }
 
   const card = (p) => {
     const c = Object.assign(doc.createElement('div'), { className: `promo promo-${p.kind}` });

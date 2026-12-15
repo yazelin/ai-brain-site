@@ -56,7 +56,7 @@ full = over(HEAD_A, BODY_A); ref = (full[..., :3] * (full[..., 3:] / 255.0)).ast
 sift = cv2.SIFT_create(6000); k1, d1 = sift.detectAndCompute(g(ref), (full[..., 3] > 128).astype(np.uint8) * 255)
 for p in sorted(glob.glob('pose/*.png')):
     k = os.path.basename(p)[:-4]
-    if k not in ('think', 'point', 'cheeks', 'peace', 'head', 'detective', 'arms', 'cheer'): continue
+    if k not in ('think', 'point', 'cheeks', 'peace', 'head', 'detective', 'arms', 'cheer', 'cool', 'panic', 'wait', 'hold'): continue
     kd = keyim(cv2.resize(cv2.imread(p), (1536, 1024)))
     k2, d2 = sift.detectAndCompute(g(kd[..., :3]), (kd[..., 3] > 128).astype(np.uint8) * 255)
     good = [a for a, b in cv2.BFMatcher().knnMatch(d2, d1, k=2) if a.distance < 0.8 * b.distance]
@@ -66,8 +66,15 @@ for p in sorted(glob.glob('pose/*.png')):
 # ---- 吐槽貼圖 ----
 for p in sorted(glob.glob('/home/ct/glitch-vn/larch/stickers/detective/[0-9][0-9]-*.webp')):
     n = os.path.basename(p)[:2]
-    if n in ('01', '07', '05', '15', '04', '21', '22', '18'):
+    if n in ('01', '07', '05', '15', '04', '21', '22', '18', '06', '19', '27'):
         put(f'chibi{n}', cv2.resize(cv2.imread(p, cv2.IMREAD_UNCHANGED), (240, 240), interpolation=cv2.INTER_AREA))
+# ---- 慌張小分身（3×2 一張圖切開）----
+if os.path.exists('minis.png'):
+    sheet = keyim(cv2.resize(cv2.imread('minis.png'), (1536, 1024)))
+    for i in range(6):
+        c = sheet[i // 3 * 512:(i // 3 + 1) * 512, i % 3 * 512:(i % 3 + 1) * 512]; ys, xs = np.nonzero(c[..., 3] > 20); c = c[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        side = max(c.shape[:2]); sq = np.zeros((side, side, 4), np.uint8); y0, x0 = (side - c.shape[0]) // 2, (side - c.shape[1]) // 2; sq[y0:y0 + c.shape[0], x0:x0 + c.shape[1]] = c
+        put(f'mini{i}', cv2.resize(sq, (240, 240), interpolation=cv2.INTER_AREA))
 json.dump(A, open(f'{OUT}/assets.json', 'w'))
 print('total', round(sum(os.path.getsize(q) for q in glob.glob(f'{OUT}/*.webp')) / 1e6, 2), 'MB')
 exec(open(os.path.join(LAB, 'room_assets.py')).read(), {'__file__': os.path.join(LAB, 'room_assets.py')})

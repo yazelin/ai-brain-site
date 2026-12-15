@@ -1,5 +1,8 @@
 /* 格莉奇試玩台：WebGL 疊圖層（可變形網格）＋兩張 2D 畫布當前景與身上的小物件 */
 const W = 1280, H = 720, $ = (id) => document.getElementById(id);
+/* 直播模式（live/lab.html 設 window.LAB_LIVE）：不建操控面板、不讀瀏覽器存的螢幕位置，由 lab-pet.js 接大腦的事件。 */
+const LIVE_MODE = !!window.LAB_LIVE;
+const LIVE = { screen: null, tex: null, idle: null, level: 0, upAt: 0, lastMove: -99 };
 const gl = $('c').getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true });
 const A = ASSETS, IMG = {}, TEX = {};
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -67,6 +70,7 @@ function badge(text, color = '#8cffbe') { S.badge = [text, color]; S.badgeAt = S
 function face(e, dur) { S.expr = e; S.pose = null; S.glitch = 0.14; if (dur) at(dur, () => { if (S.expr === e) S.expr = null; }); }
 function pose(p, dur) { S.pose = p; S.expr = null; S.glitch = 0.18; if (dur) at(dur, () => { if (S.pose === p) { S.pose = null; S.glitch = 0.18; } }); }
 function say(text, sec) {
+  if (LIVE_MODE && !say.real) return;             // 直播時字幕與聲音由大腦的 say 事件負責，招式裡的台詞不另外出聲
   const dur = sec || clamp(text.length * 0.17, 1.2, 5);
   S.talk = { until: S.t + dur, next: 0 };
   const b = $('bubble'); b.textContent = text; b.hidden = false; const id = (say.id = (say.id || 0) + 1);
@@ -328,11 +332,32 @@ const MOVES = {
     focusLines(0.6, 0.14); popText('嗨～！', 700, 250, 120, '#ffe27a', 1.7, 0.16, -0.14, 'her'); popText('✦', 850, 150, 66, '#8ef0ff', 1.2, 0.28, 0.2, 'her'); popText('✦', 1215, 210, 50, '#ff8ad0', 1.1, 0.4, -0.2, 'her'); popText('★', 610, 390, 46, '#ff8ad0', 1.1, 0.5, 0.2, 'her');
     for (let i = 0; i < 10; i++) { const a = -Math.PI * (0.05 + i * 0.1), x = 1035 + Math.cos(a) * 190, y = 390 + Math.sin(a) * 210; fx(1, (g, u, left) => heart(g, x + Math.cos(a) * u * 90, y + Math.sin(a) * u * 90, 20 * back(u / 0.22), clamp(left / 0.4)), 0.18 + i * 0.02, 'her'); }
   },
+  '很帥吧'() {                                                                        // MV：ERROR 連帽衫也很帥吧
+    pose('cool', 3); badge('帥！', '#8cffbe'); say('ERROR 連帽衫也很帥吧？', 2.2); S.hop = S.t; kick(1.5);
+    popText('很帥吧！', 700, 260, 100, '#ffe27a', 1.8, 0.15, -0.12, 'her');
+    for (const [x, y, sz, d] of [[860, 150, 70, 0.3], [1220, 230, 56, 0.45], [830, 480, 44, 0.6], [1200, 560, 62, 0.75], [930, 100, 38, 0.9]]) popText('✦', x, y, sz, '#8ef0ff', 1.1, d, 0.2, 'her');
+  },
+  '小慌張'() {                                                                        // MV：其實裡面全是小小的慌張
+    pose('panic', 4.2); badge('……', '#ff8a3a'); say('其、其實裡面全是小小的慌張……', 2.8);
+    [['mini0', 800, 250], ['mini1', 1230, 270], ['mini2', 775, 450], ['mini3', 1225, 500], ['mini4', 900, 110], ['mini5', 1160, 100]].forEach(([n, x, y], i) => fx(3.6 - i * 0.12, (g, u, left) => {
+      const k = back(u / 0.25) * 140, jx = 7 * Math.sin(S.t * 23 + i * 2), jy = 9 * Math.abs(Math.sin(S.t * 11 + i));
+      if (k <= 0) return; g.save(); g.globalAlpha = clamp(left / 0.3); g.drawImage(IMG[n], x - k / 2 + jx, y - k / 2 - jy, k, k); g.restore();
+    }, 0.2 + i * 0.16, 'her'));
+    popText('💦', 1180, 300, 54, '#8ef0ff', 1.4, 0.5, 0.2, 'her');
+  },
+  '等一下'() {                                                                        // MV：欸，先等我一下下
+    pose('wait', 2.6); badge('WAIT', '#ffd257'); say('欸，先等我一下下！', 2); kick(3);
+    popText('等一下！', 690, 230, 96, '#ff5f7e', 1.6, 0.1, -0.1, 'her');
+  },
+  '存起來'() {                                                                        // MV：都儲存在最重要的核心硬碟裡
+    pose('hold', 4); badge('SAVE', '#8cffbe'); say('你們給我的支持，我都存好了。', 2.8);
+    for (let i = 0; i < 14; i++) { const a = i * 2.4, x = 1025 + Math.cos(a) * 300, y = 430 + Math.sin(a) * 250; fx(1.3, (g, u, left) => { const q = clamp(u / 1.3) ** 2; heart(g, x + (1025 - x) * q, y + (520 - y) * q, 22 * (1 - q * 0.6), clamp(u / 0.2) * clamp(left / 0.3)); }, 0.2 + i * 0.12, 'her'); }
+  },
 };
 
 /* ---------- 打字觸發 ---------- */
 const KEYS = [
-  [/鬼|可怕|好怕|背後/, '撞鬼'],
+  [/鬼|可怕|好怕|背後/, '撞鬼'], [/帥/, '很帥吧'], [/慌|緊張/, '小慌張'], [/等一下|稍等|等等/, '等一下'], [/支持|加油|存起來/, '存起來'],
   [/逼|嗶|嚇/, '逼——嗶！'], [/內褲|為什麼|怎麼可能|\?\?|？？|算一下|數學/, '運算過載'], [/兇手|真相|偵探|是誰/, '偵探模式'], [/電|⚡/, '被電到'], [/記憶|忘|4kb/i, '記憶體溢位'],
   [/熱|燒|火/, '過熱'], [/讀取|loading|等/i, '系統讀取中'], [/當機|重開|重啟|藍屏/, '當機'], [/404|名字|找不到/, '404'], [/糖/, '糖果雨'], [/黑洞|室友/, '黑洞先生'],
   [/摸/, '摸頭'], [/可愛|喜歡|婆/, '被誇可愛'], [/嗨|哈囉|安安|hi|hello|掰/i, '打招呼'],
@@ -390,8 +415,9 @@ const BIG = { x: 505, y: 352, w: 970, yaw: 0, roll: 0, solid: 1 };
 const SCREEN0 = { chat: { x: 430, y: 278, w: 660, yaw: 18, roll: 0, solid: 0.97, her: 1 }, story: { ...BIG, her: 0.72 }, web: { ...BIG, her: 0.72 }, ghost: { ...BIG, her: 0.62 }, game: { x: 440, y: 330, w: 830, yaw: 0, roll: 0, solid: 1, her: 0.88 } };
 // 大螢幕版面的聊天室：x, y, 寬, 字級（畫在她後面；高度到她頭頂，呆毛蓋上來沒關係）
 const STAGE = { story: { chat: [1006, 44, 262, 17] }, web: { chat: [1006, 44, 262, 17] }, ghost: { chat: [1006, 44, 262, 17] }, game: { chat: [882, 30, 386, 19] } };
+if (LIVE_MODE) for (const k in STAGE) STAGE[k].chat[1] = 132;      // 右上角留給推廣牌（QR 碼）
 const LAYOUTS = { chat: ['聊天', 'story', 'vn', 'GLITCH-OS ▶ 聊天中'], story: ['看劇情', 'story', 'vn', 'GLITCH-OS ▶ 正在看劇情'], game: ['玩遊戲', 'game', 'game', 'GLITCH-OS ▶ 正在玩遊戲'], web: ['看網頁', 'web', 'web', 'GLITCH-OS ▶ 正在看簡報'], ghost: ['鬼故事', 'ghost', 'ghost', 'GLITCH-OS ▶ 鬼故事時間'] };
-const saved = JSON.parse(localStorage.getItem('glitch-screen2') || '{}');
+const saved = LIVE_MODE ? {} : JSON.parse(localStorage.getItem('glitch-screen2') || '{}');
 if (saved.story && saved.story.w === 1040 && saved.story.x === 578) delete saved.story;   // 舊版預設，沒調過就換新的
 if (saved.game && saved.game.w === 970 && saved.game.x === 505) delete saved.game;
 const SETS = Object.fromEntries(Object.entries(SCREEN0).map(([k, v]) => [k, { ...v, ...saved[k] }]));
@@ -427,7 +453,7 @@ function hologram() {
   flush(HOLO);
   // 內容
   const slip = S.glitch > 0 ? rnd(-10, 10) : 0;
-  draw(TEX[S.layout === 'web' ? 'slide' + page : LAYOUTS[S.layout][2]], [0, 0, 1, 1], { n: 20, m: 12, alpha: SCR.solid + 0.01 * Math.sin(S.t * 23), tint: L ? [1, 1, 1] : [1.04, 1.07, 1.12], add: L ? [0, 0, 0] : [0, 0.012, 0.03], move: (u, v) => { const [x, y] = onQuad(u, v); return [x + slip * Math.sin(v * 31), y]; } });
+  draw(LIVE_MODE ? liveContent() : TEX[S.layout === 'web' ? 'slide' + page : LAYOUTS[S.layout][2]], [0, 0, 1, 1], { n: 20, m: 12, alpha: SCR.solid + 0.01 * Math.sin(S.t * 23), tint: L ? [1, 1, 1] : [1.04, 1.07, 1.12], add: L ? [0, 0, 0] : [0, 0.012, 0.03], move: (u, v) => { const [x, y] = onQuad(u, v); return [x + slip * Math.sin(v * 31), y]; } });
   // 掃描線、掃描帶、邊框、浮動零件
   g.clearRect(0, 0, W, H); g.save(); path(); g.clip();
   g.strokeStyle = L ? 'rgba(90,110,190,.035)' : 'rgba(150,240,255,.05)'; g.lineWidth = 1; for (let i = 1; i < 80; i++) line(onQuad(0, i / 80), onQuad(1, i / 80));
@@ -564,7 +590,9 @@ function frame(dt) {
   S.shake = Math.max(0, S.shake - dt); S.glitch = Math.max(0, S.glitch - dt);
   if (S.t > S.nextBlink) { S.blink = S.t; S.nextBlink = S.t + rnd(2, 4.5); }
   if (S.t > S.nextGaze) { const g = [null, null, 'left', 'right', 'down'][Math.floor(rnd(0, 5))]; if (!S.gaze && !S.talk) { S.idleGaze = g; at(rnd(0.5, 1.1), () => (S.idleGaze = null)); } S.nextGaze = S.t + rnd(2.5, 5); }
-  if (S.talk) { if (S.t >= S.talk.until) { S.talk = null; S.mouth = 'closed'; } else if (S.t >= S.talk.next) { S.mouth = ['a', 'i', 'u', 'e', 'o', 'a', 'e', 'closed'][Math.floor(rnd(0, 8))]; S.talk.next = S.t + rnd(0.08, 0.15); } } else S.mouth = 'closed';
+  if (S.talk && S.talk.live) {                                  // 真的在講話：嘴型跟著聲音大小
+    const l = LIVE.level; S.mouth = l > 0.2 ? ['a', 'o', 'e', 'a', 'u', 'i'][Math.floor(S.t * 14) % 6] : l > 0.07 ? 'u' : 'closed';
+  } else if (S.talk) { if (S.t >= S.talk.until) { S.talk = null; S.mouth = 'closed'; } else if (S.t >= S.talk.next) { S.mouth = ['a', 'i', 'u', 'e', 'o', 'a', 'e', 'closed'][Math.floor(rnd(0, 8))]; S.talk.next = S.t + rnd(0.08, 0.15); } } else S.mouth = 'closed';
   const bd = S.t - S.blink, eyes = bd < 0.04 || (bd > 0.13 && bd < 0.17) ? 'half' : bd < 0.13 ? 'blink' : S.gaze || S.idleGaze || 'open';
 
   // 招式原地演；只有偵探模式回到大版面，演完再切回來
@@ -629,7 +657,7 @@ function screenControls() {
   const copy = button('複製數值', () => navigator.clipboard.writeText(out.textContent).then(() => { copy.textContent = '已複製'; setTimeout(() => (copy.textContent = '複製數值'), 1200); }));
   row.append(out); $('panel').prepend(row); show();
 }
-screenControls();
+if (!LIVE_MODE) screenControls();
 function roomControls() {
   const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<em>房間</em>';
   const saved = JSON.parse(localStorage.getItem('glitch-light') || '{}'); Object.assign(S, saved);
@@ -644,15 +672,15 @@ function roomControls() {
   const show = () => { list.forEach(([, , on], i) => buttons[i].classList.toggle('on', on())); localStorage.setItem('glitch-light', JSON.stringify({ time: S.time, focus: S.focus, autoDark: S.autoDark })); };
   $('panel').insertBefore(row, $('panel').children[1]); show();
 }
-roomControls();
+if (!LIVE_MODE) roomControls();
 const FAKE = [['阿明', '晚安格莉奇'], ['小雨', '摸摸'], ['路人甲', '這段劇情好虐'], ['糖糖', '給你糖果'], ['Kai', '兇手是誰'], ['米米', '今天心情如何'], ['阿明', '內褲可以種成樹嗎'], ['小雨', '你好可愛']];
 let fakeAt = 0;
-{ const b = document.createElement('button'); b.textContent = '模擬一則觀眾留言'; b.onclick = () => chat(...FAKE[fakeAt++ % FAKE.length]); $('form').append(b); b.type = 'button'; }
+if (!LIVE_MODE) { const b = document.createElement('button'); b.textContent = '模擬一則觀眾留言'; b.onclick = () => chat(...FAKE[fakeAt++ % FAKE.length]); $('form').append(b); b.type = 'button'; }
 
 /* ---------- 看網頁版面：簡報翻頁 ---------- */
 let page = 0;
 const turn = (d) => { page = Math.max(0, Math.min(ASSETS.slides - 1, page + d)); S.glitch = 0.06; if (S.layout !== 'web') { S.layout = 'web'; } };
-{
+if (!LIVE_MODE) {
   const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<em>簡報</em>';
   const num = document.createElement('code'); num.style.cssText = 'width:auto;margin:0';
   const show = () => (num.textContent = `${page + 1} / ${ASSETS.slides}`);
@@ -661,20 +689,56 @@ const turn = (d) => { page = Math.max(0, Math.min(ASSETS.slides - 1, page + d));
   addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; const d = { ArrowLeft: -1, ArrowRight: 1, PageUp: -1, PageDown: 1 }[e.key]; if (d) { e.preventDefault(); turn(d); show(); } });
 }
 
+/* ---------- 直播接線（lab-pet.js 呼叫） ---------- */
+const liveCard = (() => {
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#12204a'); bg.addColorStop(1, '#2a1458'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(160,240,255,.08)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e8fbff'; g.shadowColor = '#5fe8ff'; g.shadowBlur = 24;
+  g.font = '700 84px "Noto Sans TC",sans-serif'; g.fillText('格莉奇直播台', W / 2, H / 2 - 30);
+  g.shadowBlur = 0; g.fillStyle = '#bdf6ff'; g.font = '500 38px "Noto Sans TC",sans-serif'; g.fillText('陪你看視覺小說', W / 2, H / 2 + 56);
+  return c;
+})();
+// 螢幕上放什麼：有播放器的真實畫面就貼上去（最多每 50 毫秒更新一次），沒有就放節目名卡
+function liveContent() {
+  const real = document.documentElement.classList.contains('real-screen') && LIVE.screen && LIVE.screen.width > 2;
+  if (!real) { if (!LIVE.idle) LIVE.idle = texture(liveCard); return LIVE.idle; }
+  if (!LIVE.tex) LIVE.tex = gl.createTexture();
+  const now = performance.now();
+  if (now - LIVE.upAt > 50) { texture(LIVE.screen, LIVE.tex); LIVE.upAt = now; }
+  return LIVE.tex;
+}
+// 留言進來：加進聊天室視窗；聊天版面、距上次招式 25 秒以上、不是投票數字才演招式
+function liveChat(name, msg, fresh = true) {
+  const hit = KEYS.find(([re]) => re.test(msg));
+  CHAT.push({ name, msg: msg.slice(0, 40), move: hit && hit[1], at: S.t }); if (CHAT.length > 20) CHAT.shift();
+  if (!fresh || !hit || /^\s*\d+\s*$/.test(msg) || S.layout !== 'chat' || S.t - LIVE.lastMove < 25) return null;
+  LIVE.lastMove = S.t; reset(); MOVES[hit[1]](); return hit[1];
+}
+const liveApi = {
+  chat: liveChat, face, pose, reset, kick,
+  setScreen: (el) => { LIVE.screen = el; },
+  setLevel: (v) => { LIVE.level = v; },
+  talk: (on) => { if (on) S.talk = { until: Infinity, next: 0, live: true }; else if (S.talk && S.talk.live) { S.talk = null; S.mouth = 'closed'; } },
+  gaze: (g) => { S.gaze = g; },
+  layout: (name) => { if (S.layout !== name) { reset(); S.layout = name; } },
+  clearChat: () => { CHAT.length = 0; },
+};
+
 /* ---------- 啟動 ---------- */
 const BUTTONS = {
   招式: Object.keys(MOVES).map((k) => [k, () => { reset(); MOVES[k](); }]),
   表情: Object.entries({ shy: '臉紅', surprise: '驚訝', dizzy: '眼睛轉圈', pout: '鼓臉', cry: '快哭', angry: '小生氣', smug: '得意', star: '星星眼', flat: '無言', wink: '眨單眼', sleepy: '愛睏', shock: '被電' }).map(([k, n]) => [n, () => { reset(); face(k, 4); }]),
-  姿勢: Object.entries({ think: '想事情', point: '指鏡頭', cheeks: '捧臉', peace: '比 V', head: '抱頭', detective: '偵探', arms: '抱胸', cheer: '歡呼' }).map(([k, n]) => [n, () => { reset(); pose(k, 4); }]),
+  姿勢: Object.entries({ think: '想事情', point: '指鏡頭', cheeks: '捧臉', peace: '比 V', head: '抱頭', detective: '偵探', arms: '抱胸', cheer: '歡呼', cool: '指自己', panic: '硬撐', wait: '伸手擋', hold: '捧著光' }).map(([k, n]) => [n, () => { reset(); pose(k, 4); }]),
 };
-for (const [title, list] of Object.entries(BUTTONS)) {
+if (!LIVE_MODE) for (const [title, list] of Object.entries(BUTTONS)) {
   const row = document.createElement('div'); row.className = 'row'; row.innerHTML = `<em>${title}</em>`;
   for (const [name, fn] of list) { const b = document.createElement('button'); b.textContent = name; b.onclick = fn; row.append(b); }
   $('panel').append(row);
 }
-$('form').onsubmit = (e) => { e.preventDefault(); const m = $('msg').value.trim(); if (!m) return; chat($('name').value.trim() || '路人', m); $('msg').value = ''; };
-$('stop').onclick = reset;
-addEventListener('keydown', (e) => { if (e.key === 'Escape') reset(); });
+if (!LIVE_MODE) $('form').onsubmit = (e) => { e.preventDefault(); const m = $('msg').value.trim(); if (!m) return; chat($('name').value.trim() || '路人', m); $('msg').value = ''; };
+if (!LIVE_MODE) $('stop').onclick = reset;
+if (!LIVE_MODE) addEventListener('keydown', (e) => { if (e.key === 'Escape') reset(); });
 
 const names = Object.keys(A.img);
 let pending = names.length;
@@ -685,9 +749,10 @@ for (const n of names) {
     if (--pending) return;
     dotTex = texture(DOT);
     let last = performance.now();
-    window.LAB = { S, MOVES, chat, reset, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+    window.LAB = { live: liveApi, S, MOVES, chat, reset, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
     const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
+    window.dispatchEvent(new Event('lab-ready'));
   };
   IMG[n].src = A.img[n];
 }
