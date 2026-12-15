@@ -700,6 +700,7 @@ const liveCard = (() => {
   return c;
 })();
 // 螢幕上放什麼：有播放器的真實畫面就貼上去（最多每 50 毫秒更新一次），沒有就放節目名卡
+function liveCardMissing() { const c = document.createElement('canvas'); c.width = c.height = 4; return c; }
 function liveContent() {
   const real = document.documentElement.classList.contains('real-screen') && LIVE.screen && LIVE.screen.width > 2;
   if (!real) { if (!LIVE.idle) LIVE.idle = texture(liveCard); return LIVE.idle; }
@@ -742,17 +743,21 @@ if (!LIVE_MODE) addEventListener('keydown', (e) => { if (e.key === 'Escape') res
 
 const names = Object.keys(A.img);
 let pending = names.length;
+function start() {
+  dotTex = texture(DOT);
+  let last = performance.now();
+  window.LAB = { live: liveApi, S, MOVES, chat, reset, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+  const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  window.dispatchEvent(new Event('lab-ready'));
+}
 for (const n of names) {
   IMG[n] = new Image();
-  IMG[n].onload = () => {
-    TEX[n] = texture(IMG[n]);
-    if (--pending) return;
-    dotTex = texture(DOT);
-    let last = performance.now();
-    window.LAB = { live: liveApi, S, MOVES, chat, reset, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
-    const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
-    window.dispatchEvent(new Event('lab-ready'));
+  IMG[n].onload = () => { TEX[n] = texture(IMG[n]); if (!--pending) start(); };
+  // 簡報圖、別人作品截圖不進公開 repo（.gitignore）：直播模式缺了就用空圖頂著，螢幕內容本來就是播放器畫面
+  IMG[n].onerror = () => {
+    if (LIVE_MODE && /^(slide|game)/.test(n)) TEX[n] = texture(liveCardMissing()); else console.warn('試玩台：圖載入失敗', n);
+    if (!--pending) start();
   };
   IMG[n].src = A.img[n];
 }
