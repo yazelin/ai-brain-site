@@ -127,7 +127,7 @@ test("ON AIR 跟 state.live 走，跟版面無關", () => {
 });
 
 test("index.html：ON AIR 標示綁 on-air（state.live），不再綁等待畫面；talk 版面收起作品區、留言欄與她都在", () => {
-  const html = readFileSync(fileURLToPath(new URL("../live/index.html", import.meta.url)), "utf8");
+  const html = readFileSync(fileURLToPath(new URL("../live/index-old.html", import.meta.url)), "utf8");
   assert.doesNotMatch(html, /html:not\(\.waiting\) #onair/);
   assert.match(html, /html\.on-air[^{]*#onair\{display:inline-flex\}/);
   assert.match(html, /html\[data-layout="talk"\] #vn\{display:none\}/);

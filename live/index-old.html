@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-layout="vn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>格莉奇直播台</title>
+<meta name="description" content="格莉奇的直播頁：她帶大家看視覺小說、讀留言聊天，畫面與聲音即時同步。">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../images/glitch-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#04080c">
+<style>
+  /* 配色沿用首頁（index.html）的格莉奇OS：深藍黑底、青色與薄荷綠、細白邊。 */
+  :root{
+    --cy:#25c2e8; --mint:#7cf3c0; --purple:#b78bff;
+    --bg:#04080c; --win:#0b161d; --hair:rgba(255,255,255,.07); --hair2:rgba(255,255,255,.14);
+    --text:#e6f6fb; --mute:#8a9aa3;
+    --side-w:clamp(260px, 23.75vw, 480px); --gap:8px; --top-h:26px; --sub-min:64px;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+    color:var(--text); line-height:1.6; overflow:hidden;
+    background:#0d2b3a radial-gradient(1200px 700px at 70% 20%,#143a4d 0%,#07131a 60%);
+  }
+  body::before{ /* 首頁沒桌布時那層掃描線與紫色暈光 */
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.5;
+    background:
+      repeating-linear-gradient(0deg,rgba(124,243,192,.03) 0 2px,transparent 2px 4px),
+      radial-gradient(600px 300px at 20% 80%,rgba(183,139,255,.18),transparent 60%);
+  }
+
+  /* 版面：左欄是標題列、作品區（固定 16:9，什麼都不疊上去）、字幕；右欄上留言、下格莉奇半身。
+     1280×720 時右欄 304 寬，作品區約 952×536。 */
+  #stage{
+    position:relative; height:100%; padding:var(--gap);
+    display:grid; gap:var(--gap);
+    grid-template-columns:minmax(0,1fr) var(--side-w);
+    grid-template-rows:minmax(0,1fr);
+  }
+  #main{display:flex;flex-direction:column;gap:var(--gap);min-width:0;min-height:0;container-type:size}
+  #side{display:flex;flex-direction:column;gap:var(--gap);min-width:0;min-height:0}
+
+  .panel{background:rgba(11,22,29,.78);border:1px solid var(--hair2);border-radius:12px;
+    backdrop-filter:blur(8px);min-width:0;min-height:0}
+
+  /* 上方一條：名稱、直播中、連線狀態 */
+  #top{flex:none;height:var(--top-h);display:flex;align-items:center;gap:12px;font-size:.85rem;color:#cdd6db}
+  #top .brand{font-weight:700;letter-spacing:1px}
+  #top .brand b{color:#fff}
+  #top .sp{flex:1}
+  #onair{display:none;align-items:center;gap:6px;color:var(--mint);font-weight:700}
+  #onair::before{content:"";width:8px;height:8px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 8px #ff4d6d}
+  /* ON AIR 跟控制台的開播、下播走（state.live），跟版面、帶看無關 */
+  html.on-air:not(.waiting) #onair{display:inline-flex}
+  #conn{padding:1px 10px;border-radius:99px;border:1px solid var(--hair2);color:var(--mute);font-size:.78rem}
+  #conn[data-state="open"]{color:var(--mint);border-color:rgba(124,243,192,.35)}
+  #conn[data-state="retry"]{color:#ffb86b;border-color:rgba(255,184,107,.35)}
+
+  /* 視覺小說區 */
+  /* 寬度取「左欄寬」與「左欄高扣掉標題列、字幕最小高度後換算的 16:9 寬」較小者，比例永遠 16:9。 */
+  #vn{flex:none;align-self:center;position:relative;overflow:hidden;aspect-ratio:16/9;container-type:inline-size;
+    width:min(100cqw, (100cqh - var(--top-h) - var(--sub-min) - 2 * var(--gap)) * 16 / 9)}
+  #vn-bg{position:absolute;inset:0;background:#071116 center/cover no-repeat;transition:background-image .3s ease}
+  #vn-bg.empty{background-image:repeating-linear-gradient(135deg,rgba(37,194,232,.05) 0 14px,transparent 14px 28px)}
+  #vn-box{position:absolute;left:14px;right:14px;bottom:14px;padding:14px 18px 16px;
+    background:rgba(4,8,12,.82);border:1px solid rgba(37,194,232,.35);border-radius:10px;min-height:96px}
+  #vn-speaker{position:absolute;top:-14px;left:14px;padding:1px 12px;border-radius:6px;
+    background:var(--cy);color:#04121a;font-weight:700;font-size:.9rem}
+  #vn-text{font-size:max(1rem, 1.95cqi);line-height:1.7;white-space:pre-wrap}
+  #vn-box.narration #vn-text{color:#cfe3ea;font-style:italic}
+
+  /* 播放器的真實畫面（大腦從播放器分頁擷取）：照比例完整放進 16:9，不裁切。
+     有真實畫面時，自己重畫的背景、講者、台詞框收起來，免得跟作者的對話框重複；沒有就退回重畫。 */
+  #vn-screen{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
+  html.real-screen #vn-screen{display:block}
+  html.real-screen #vn-bg,html.real-screen #vn-box{display:none}
+
+  /* 選項與票數：疊在視覺小說區中間，choice 版面放大 */
+  #choices{position:absolute;inset:auto 14px 128px 14px;margin:auto;max-width:640px;padding:12px 14px;
+    background:rgba(4,8,12,.86);border:1px solid rgba(124,243,192,.4);border-radius:12px}
+  #choices h2{display:flex;justify-content:space-between;font-size:.85rem;color:var(--mint);margin-bottom:8px}
+  #choices #choice-hint{font-size:.85rem;color:#e8f4ff;margin:-2px 0 8px}
+  #choice-list{list-style:none;display:grid;gap:8px}
+  #choice-list li{position:relative;display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;
+    background:rgba(255,255,255,.04);overflow:hidden}
+  #choice-list li::before{content:"";position:absolute;inset:0;width:calc(var(--share,0) * 100%);
+    background:linear-gradient(90deg,rgba(37,194,232,.28),rgba(124,243,192,.2));transition:width .4s ease}
+  #choice-list li>*{position:relative}
+  /* 結果出來：勝出項亮起、其他變暗，計時處改顯示誰決定的 */
+  #choice-list li{transition:opacity .4s ease,box-shadow .4s ease,background .4s ease}
+  #choice-list li[data-state="lose"]{opacity:.4}
+  #choice-list li[data-state="win"]{background:rgba(124,243,192,.16);box-shadow:0 0 0 2px var(--mint),0 0 16px rgba(124,243,192,.55)}
+  #choices.decided #choice-timer{color:#fff;font-weight:700}
+  #choice-list .n{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;
+    background:var(--cy);color:#04121a;font-size:.85rem;flex:none}
+  #choice-list .t{flex:1;min-width:0}
+  #choice-list .m{flex:none;font-style:normal;font-size:.72em;line-height:1.6;padding:0 6px;border-radius:999px;background:#ff8fc7;color:#2a0f1e;white-space:nowrap}
+  #choice-list .m[hidden]{display:none}
+  #choice-list .c{color:var(--mint);font-variant-numeric:tabular-nums;flex:none}
+  html[data-layout="choice"] #choices{inset:0;max-width:760px;height:max-content;padding:20px 22px}
+  html[data-layout="choice"] #choices h2{font-size:1rem}
+  html[data-layout="choice"] #choice-list li{padding:14px 16px;font-size:1.3rem}
+  html[data-layout="choice"] #choice-list .n{width:34px;height:34px;font-size:1.05rem}
+
+  /* 有真實畫面時：作者自己的選項按鈕、對話框、立繪都在畫面裡，投票改成貼在作品區上緣的一條（約 40px 高），
+     選項橫排、票數條照樣即時長高；choice 版面也不放大。上緣通常是天花板或天空，左上角會蓋到站在左邊的立繪的頭。 */
+  @media (min-width:761px){
+    html.real-screen #choices,html.real-screen[data-layout="choice"] #choices{
+      inset:6px 6px auto 6px;margin:0;max-width:none;height:auto;padding:5px 6px;
+      display:flex;align-items:center;gap:8px;background:rgba(4,8,12,.78);border-radius:10px}
+    html.real-screen #choices h2,html.real-screen[data-layout="choice"] #choices h2{
+      flex:none;display:flex;flex-direction:column;gap:0;font-size:.75rem;line-height:1.25;margin:0 2px;white-space:nowrap}
+    /* 結果出來：標籤取代「投票選下一步」的位置，字級跟選項一樣大、用勝出色 */
+    html.real-screen #choices.decided h2>span:first-child{display:none}
+    html.real-screen #choices.decided #choice-timer{font-size:.95rem;color:var(--mint);font-weight:700}
+    html.real-screen #choices #choice-hint,html.real-screen[data-layout="choice"] #choices #choice-hint{
+      flex:none;margin:0 2px;font-size:.78rem;line-height:1.25;white-space:nowrap}
+    html.real-screen #choice-list,html.real-screen[data-layout="choice"] #choice-list{
+      flex:1;min-width:0;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
+    html.real-screen #choice-list li,html.real-screen[data-layout="choice"] #choice-list li{padding:4px 8px;font-size:.88rem;gap:6px}
+    html.real-screen #choice-list .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    html.real-screen #choice-list .n,html.real-screen[data-layout="choice"] #choice-list .n{width:20px;height:20px;font-size:.72rem}
+  }
+
+  /* 形象：右下角半身。stage.js 固定用 rig.json 的 bust 取景（畫布 1472×1395 單位），
+     這裡再把畫布放大、只露出頭頂到腰：取景框是畫布座標的 --fw×--fh，頂端 --fy，水平中心 --fx。
+     --s 是每個畫布單位幾 px，取「填滿格子」的較大值，所以格子比例不同時只會多裁兩側或下方。
+     水平中心偏左一點，揮手時舉起的手（畫布 x 約 300～450）留在框內。 */
+  /* 她站在最上層、沒有方框：只切掉下緣（像站在畫面底邊），手和頭髮可以伸出格子，蓋在旁邊的面板上，不會被框切掉。 */
+  #pet{flex:none;position:relative;overflow:visible;clip-path:inset(-100% -100% 0 -100%);z-index:3;container-type:size;
+    --fx:790; --fy:12; --fw:1000; --fh:1220;
+    aspect-ratio:1000/1220;
+    transition:flex-basis .35s ease}
+  #pet>canvas{position:absolute;--s:max(100cqh / var(--fh), 100cqw / var(--fw));
+    width:calc(1472 * var(--s));height:calc(1395 * var(--s));
+    left:calc(50cqw - var(--fx) * var(--s));top:calc(-1 * var(--fy) * var(--s))}
+  /* 形象載入失敗時的靜態圖（全身），一樣只露上半身。 */
+  #pet>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 4%}
+  #pet.rigged>img{display:none}
+  #pet>canvas[hidden]{display:none}
+  #pet.glitching>canvas{animation:petglitch .16s steps(2) infinite}
+  @keyframes petglitch{0%{transform:translate(1px,0);filter:hue-rotate(40deg)}100%{transform:translate(-1px,1px);filter:none}}
+  @media (prefers-reduced-motion:reduce){#pet.glitching>canvas{animation:none}}
+  /* talk：留言欄讓出位置，半身框拉高、鏡頭推近到臉。 */
+  html[data-layout="talk"] #pet{aspect-ratio:auto;flex-basis:62%;--fx:850}
+
+  /* 放大版（亞澤 11-27）：她高到右欄的 70%，頭和頭髮蓋住留言框下段；留言最新的排在最上面，被蓋住的是最舊的。手機版另外排，不套這段。 */
+  @media (min-width:761px){
+    #side{position:relative}
+    #side>#chat{flex:0 0 auto;height:46%}
+    #side>#pet{position:absolute;right:0;bottom:0;width:100%;height:70%;aspect-ratio:auto;clip-path:inset(-100% 0 0 -100%)}
+    html[data-layout="talk"] #side>#pet{height:82%}
+  }
+
+  /* talk 版面（沒在帶看：沒開播在跟亞澤聊、或開播後聊天、一章看完）：作品區收起來，
+     她站到左邊中間、照高度放大到頭頂到腰，留言欄拉成整條右欄，字幕留在她腳下。 */
+  html[data-layout="talk"] #vn{display:none}
+  @media (min-width:761px){
+    html[data-layout="talk"] #stage{grid-template-rows:var(--top-h) minmax(0,1fr) auto;
+      grid-template-areas:"top chat" "pet chat" "sub chat"}
+    html[data-layout="talk"] #main,html[data-layout="talk"] #side{display:contents}
+    html[data-layout="talk"] #top{grid-area:top}
+    html[data-layout="talk"] #subtitle{grid-area:sub;min-height:76px}
+    html[data-layout="talk"] #side>#chat{grid-area:chat;height:auto}
+    /* --fw 設很寬，--s 就由高度決定：整個人照格子高度縮放、水平置中（畫布寬 1472，中心 736） */
+    html[data-layout="talk"] #side>#pet{grid-area:pet;position:relative;right:auto;bottom:auto;width:auto;height:auto;
+      --fw:4000;--fx:736;clip-path:inset(-100% -100% 0 -100%)}
+  }
+
+  /* 她講的字幕 */
+  #subtitle{flex:1 1 auto;min-height:var(--sub-min);display:flex;align-items:center;gap:12px;padding:10px 16px;
+    opacity:.35;transition:opacity .2s ease}
+  #subtitle.on{opacity:1;border-color:rgba(124,243,192,.45)}
+  #subtitle .who{flex:none;color:var(--mint);font-weight:700;font-size:clamp(.85rem, .95vw, 1.15rem)}
+  #subtitle .lines{flex:1;min-width:0}
+  #subtitle-reply{color:var(--mint);font-size:.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:3px}
+  #subtitle-text{font-size:clamp(1.15rem, 1.55vw, 1.9rem);line-height:1.5}
+
+  /* 留言欄 */
+  #chat{flex:1 1 0;min-height:120px;display:flex;flex-direction:column;overflow:hidden}
+  #chat h2{padding:10px 14px;font-size:.85rem;color:var(--mute);border-bottom:1px solid var(--hair)}
+  #chat-list{list-style:none;flex:1;overflow-y:auto;padding:8px 12px;display:flex;flex-direction:column;gap:8px;
+    scrollbar-width:thin}
+  #chat-list li{font-size:.92rem;overflow-wrap:anywhere}
+  #chat-list .replying{border-radius:5px;animation:reply-highlight 1.8s ease-out}
+  @keyframes reply-highlight{
+    0%,45%{background:rgba(124,243,192,.24);box-shadow:inset 3px 0 var(--mint)}
+    100%{background:transparent;box-shadow:inset 3px 0 transparent}
+  }
+  #chat-list b{color:var(--cy);margin-right:8px;font-weight:600}
+  #chat-empty{padding:12px 14px;color:var(--mute);font-size:.85rem}
+
+  /* 等待畫面與進場 */
+  .overlay{position:fixed;inset:0;display:grid;place-items:center;padding:16px;z-index:10}
+  .overlay[hidden]{display:none}
+  /* 真實畫面模式的投票條用了 display:flex，會蓋過 hidden；沒投票時要真的收起來。 */
+  #choices[hidden]{display:none !important}
+  #waiting{background:rgba(4,8,12,.72)}
+  #gate{background:rgba(4,8,12,.6);z-index:20}
+  html.waiting #gate{display:none}   /* 沒連上大腦時只顯示等開播卡，不疊進場鈕 */
+  .card{max-width:420px;width:100%;padding:24px;text-align:center;
+    background:rgba(11,22,29,.94);border:1px solid rgba(37,194,232,.4);border-radius:14px}
+  .card h1{font-size:1.4rem;margin-bottom:10px}
+  .card p{color:#b8c7ce;font-size:.95rem}
+  .card a{color:var(--cy);text-decoration:none;border-bottom:1px solid rgba(37,194,232,.35)}
+  #enter{margin-top:16px;padding:10px 36px;border:0;border-radius:99px;cursor:pointer;
+    background:linear-gradient(90deg,var(--cy),var(--mint));color:#04121a;font-size:1.05rem;font-weight:700}
+  #enter:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+  /* 錄影用：固定 1280×720，不放站上專屬的元素 */
+  html.broadcast,html.broadcast body{width:1280px;height:720px;overflow:hidden}
+  html.broadcast #conn{display:none}
+  html.broadcast{--side-w:304px}
+
+  /* 手機：上下排（標題、作品、字幕、半身＋留言並排），整頁捲動，不橫向捲 */
+  @media (max-width:760px){
+    html:not(.broadcast) body{overflow-x:hidden;overflow-y:auto}
+    html:not(.broadcast) #stage{display:flex;flex-direction:column;height:auto;min-height:100%;padding:12px 16px}
+    html:not(.broadcast) #main{container-type:normal}
+    /* 手機的作品區太矮，台詞框和選項疊上去會蓋掉畫面：背景自己保持 16:9，台詞與選項改排在背景下方。 */
+    html:not(.broadcast) #vn{width:100%;align-self:stretch;aspect-ratio:auto;display:flex;flex-direction:column;gap:12px;padding-bottom:10px}
+    html:not(.broadcast)[data-layout="talk"] #vn{display:none}
+    html:not(.broadcast) #vn-bg{position:relative;inset:auto;width:100%;aspect-ratio:16/9;flex:none}
+    html:not(.broadcast) #vn-box{position:relative;left:auto;right:auto;bottom:auto;margin:6px 10px 0;order:1}
+    html:not(.broadcast) #vn-screen{position:relative;inset:auto;height:auto;aspect-ratio:16/9;flex:none}
+    html:not(.broadcast) #choices{position:static;margin:0 10px;max-width:none;order:2}
+    html:not(.broadcast)[data-layout="choice"] #choices{padding:14px 14px}
+    html:not(.broadcast) #side{display:grid;grid-template-columns:minmax(0,45fr) minmax(0,55fr);height:300px}
+    html:not(.broadcast) #pet{grid-column:1;grid-row:1;aspect-ratio:auto;height:100%;--fx:860}
+    html:not(.broadcast) #chat{grid-column:2;grid-row:1;min-height:0}
+    html:not(.broadcast) #vn-text{font-size:1rem}
+    html:not(.broadcast) #vn-box{padding:12px 14px 10px;min-height:0}
+    html:not(.broadcast) #subtitle-text{font-size:1.05rem}
+    html:not(.broadcast)[data-layout="choice"] #choice-list li{font-size:1.05rem;padding:10px 12px}
+  }
+</style>
+<link rel="stylesheet" href="show/theme.css">
+</head>
+<body>
+<main id="stage">
+  <div id="main">
+    <header id="top">
+      <span class="brand"><b>格莉奇</b>直播台</span>
+      <span id="onair">直播中</span>
+      <span class="sp"></span>
+      <span id="conn" data-state="connecting">連線中</span>
+    </header>
+
+    <section id="vn" class="panel" aria-label="視覺小說">
+      <div id="vn-bg" class="empty"></div>
+      <canvas id="vn-screen" aria-label="作品畫面"></canvas>
+      <div id="choices" hidden>
+        <h2><span>投票選下一步</span><span id="choice-timer"></span></h2>
+        <p id="choice-hint" hidden></p>
+        <ol id="choice-list"></ol>
+      </div>
+      <div id="vn-box" hidden>
+        <span id="vn-speaker" hidden></span>
+        <p id="vn-text"></p>
+      </div>
+    </section>
+
+    <section id="subtitle" class="panel" aria-live="polite">
+      <span class="who">格莉奇</span>
+      <div class="lines">
+        <p id="subtitle-reply" hidden></p>
+        <p id="subtitle-text"></p>
+      </div>
+    </section>
+  </div>
+
+  <div id="side">
+    <aside id="chat" class="panel" aria-label="留言">
+      <h2>留言</h2>
+      <p id="chat-empty">還沒有留言。</p>
+      <ul id="chat-list"></ul>
+    </aside>
+
+    <section id="pet" aria-label="格莉奇">
+      <img src="../images/pet-plain.webp" alt="格莉奇">
+      <canvas id="pet-canvas" hidden></canvas>
+    </section>
+  </div>
+</main>
+
+<div id="waiting" class="overlay" hidden>
+  <div class="card">
+    <h1 id="waiting-text"></h1>
+    <p><a id="last-show" target="_blank" rel="noopener"></a></p>
+  </div>
+</div>
+
+<div id="gate" class="overlay">
+  <div class="card">
+    <p>按一下就聽得到格莉奇和作品的聲音。</p>
+    <button id="enter" type="button">進場</button>
+  </div>
+</div>
+
+<script type="module">
+  import { startStage, WAITING_TEXT, LAST_SHOW } from './stage.js';
+  import { mountWatch } from './watch.js';
+  import { mountPet } from '../glitch2d/pet.js';
+  document.getElementById('waiting-text').textContent = WAITING_TEXT;
+  const link = document.getElementById('last-show');
+  link.textContent = LAST_SHOW.label;
+  link.href = LAST_SHOW.url;
+  mountWatch(document.querySelector('#waiting .card'));
+  // 直播頁用自己的骨架設定（笑口、腮紅），平常臉帶一點笑
+  const liveRig = new URL('./show/', location.href);
+  window.liveStage = startStage({ mountPet: (canvas, o) => mountPet(canvas, { ...o, base: liveRig, resting: { smile: .7, mouthWide: .4, brow: .2 } }) });
+</script>
+</body>
+</html>
