@@ -6,7 +6,7 @@
 
 /* cache:start — scripts/update_sw_hashes.py 產生，勿手改 */
 const SHELL_CACHE = 'glos-shell-3130798dca7e';
-const ASSET_CACHE = 'glos-assets-4211a58de28e';
+const ASSET_CACHE = 'glos-assets-91bdf0d4ad6d';
 /* cache:end */
 const KEEP = [SHELL_CACHE, ASSET_CACHE];
 const MATCH = { ignoreSearch: true, ignoreVary: true };
