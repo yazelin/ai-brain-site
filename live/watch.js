@@ -34,7 +34,7 @@ export async function mountWatch(card, { now = () => Date.now(), url = new URL('
     const src = embedUrl(cfg);
     if (!src) { box.innerHTML = link; return; }
     framed = true;
-    box.innerHTML = `<iframe src="${src}" title="格莉奇直播" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="width:min(86vw,640px);aspect-ratio:16/9;border:0;border-radius:10px;background:#000"></iframe>${link}`;
+    box.innerHTML = `<iframe src="${src}" title="格莉奇直播" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="width:min(86vw,640px);aspect-ratio:16/9;border:0;border-radius:10px;background:#000"></iframe>${link}`;
     card.style.maxWidth = 'min(92vw,680px)';
   }
   tick();
