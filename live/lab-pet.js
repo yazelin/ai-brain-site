@@ -5,6 +5,7 @@
    - html[data-layout] → 版面（talk＝聊天，vn／choice＝看劇情）
    - #vn-screen（播放器真實畫面）→ 投影螢幕上的內容 */
 const ASSET_DIR = new URL('./show/lab/assets/', import.meta.url);
+let emoteSeq = 0;
 const EXPR = { happy: 'wink', error: 'dizzy', sleep: 'sleepy', thinking: 'flat' };
 
 async function loadLab(petCanvas) {
@@ -125,6 +126,9 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
       else if (expr) L.face(expr, duration ? duration / 1000 : 3.5);
       else if (!id) LAB.S.expr = null;
       handle.onemote?.(id);
+      // 首頁用 onemote 讓畫布閃爍（glitching）。舊版角色會自己收尾，這邊沒人叫停就閃到下一次表情：時間到要自己通知結束
+      const mine = ++emoteSeq;
+      setTimeout(() => { if (emoteSeq === mine) handle.onemote?.(null); }, id === 'error' ? 1500 : (duration || 3500));
     },
     gaze(x) {
       L.gaze(x == null || Math.abs(x) < 0.3 ? null : x < 0 ? 'left' : 'right');
