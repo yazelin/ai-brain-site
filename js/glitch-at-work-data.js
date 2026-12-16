@@ -105,6 +105,7 @@ export function normalize(raw, { allowFull = true } = {}) {
     memory: {
       capacity: str(memory.capacity, 10) || '4KB',
       notes: int(memory.notes),
+      rest: obj(memory.rest),          // 沒掛在名單上的小紙條，依種類的張數：thread、self、work、event、other
       people: arr(memory.people).map((p) => {
         p = obj(p);
         return {
@@ -239,14 +240,27 @@ export function stepProgress(steps) {
   return { done, total: s.length, ratio: s.length ? done / s.length : 0 };
 }
 
-/* 記憶體使用量：每個人佔小紙條的比例（像活動監視器的「誰在吃記憶體」） */
+/* 記憶體使用量：每個人佔小紙條的比例（像活動監視器的「誰在吃記憶體」）
+   名單以外的小紙條不是「其他人」：是對話串、她自己、作品、事件的紀錄。
+   資料有 memory.rest 就照種類分開標；舊資料沒有，整段標「對話串與自己的紀錄」。 */
+export const REST_LABELS = [['thread', '對話串'], ['self', '她自己'], ['work', '作品'], ['event', '事件'], ['other', '其他紀錄']];
 export function memoryShares(memory) {
   const people = arr(memory?.people);
   const counted = people.reduce((a, p) => a + int(p.count), 0);
   const total = Math.max(int(memory?.notes), counted);
   const shares = people.map((p) => ({ who: p.who, count: int(p.count), ratio: total ? int(p.count) / total : 0 }));
-  const other = total - counted;
-  if (other > 0) shares.push({ who: '其他', count: other, ratio: other / total, other: true });
+  let rest = total - counted;
+  if (rest > 0) {
+    const kinds = obj(memory?.rest);
+    for (const [k, label] of REST_LABELS) {
+      const n = Math.min(int(kinds[k]), rest);
+      if (n > 0) { shares.push({ who: label, count: n, ratio: n / total, other: true }); rest -= n; }
+    }
+    if (rest > 0) {
+      const known = shares.some((s) => s.other);
+      shares.push({ who: known ? '其他紀錄' : '對話串與自己的紀錄', count: rest, ratio: rest / total, other: true });
+    }
+  }
   return { total, shares };
 }
 

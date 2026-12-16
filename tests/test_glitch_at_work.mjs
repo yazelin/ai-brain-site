@@ -92,7 +92,13 @@ test("七天長條與進度、記憶體佔比", () => {
   assert.deepEqual(stepProgress([{ done: true }, { done: false }]), { done: 1, total: 2, ratio: 0.5 });
   const ms = memoryShares(sample("public").memory);
   assert.equal(ms.total, 20);
-  assert.equal(ms.shares.at(-1).who, "其他"); // 10+6+3=19，剩 1 張歸其他
+  assert.equal(ms.shares.at(-1).who, "對話串與自己的紀錄"); // 10+6+3=19，剩 1 張；舊資料沒有分類，不再叫「其他」
+  const split = memoryShares({ notes: 20, people: [{ who: "A", count: 10 }, { who: "B", count: 6 }], rest: { thread: 2, self: 1, work: 1 } });
+  assert.deepEqual(split.shares.map((s) => [s.who, s.count]), [["A", 10], ["B", 6], ["對話串", 2], ["她自己", 1], ["作品", 1]]);
+  const over = memoryShares({ notes: 20, people: [{ who: "A", count: 16 }], rest: { thread: 3, work: 3 } }); // 分類加起來比剩下的多，不超過總數
+  assert.equal(over.shares.reduce((a, s) => a + s.count, 0), 20);
+  const short = memoryShares({ notes: 20, people: [{ who: "A", count: 10 }], rest: { thread: 4 } }); // 分類比剩下的少，餘數標其他紀錄
+  assert.deepEqual(short.shares.map((s) => [s.who, s.count]), [["A", 10], ["對話串", 4], ["其他紀錄", 6]]);
 });
 
 test("公開版不收紙條內文、私訊對象、作品來源", () => {
