@@ -330,7 +330,7 @@ const MOVES = {
   '打招呼'() {
     badge('嗨！', '#8cffbe'); say('嗨嗨！你來啦！', 1.6); S.hop = S.t;
     at(0.14, () => { pose('peace', 2.3); kick(2); });
-    focusLines(0.6, 0.14); popText('嗨～！', 700, 250, 120, '#ffe27a', 1.7, 0.16, -0.14, 'her'); popText('✦', 850, 150, 66, '#8ef0ff', 1.2, 0.28, 0.2, 'her'); popText('✦', 1215, 210, 50, '#ff8ad0', 1.1, 0.4, -0.2, 'her'); popText('★', 610, 390, 46, '#ff8ad0', 1.1, 0.5, 0.2, 'her');
+    focusLines(0.6, 0.14); if (S.layout === 'chat') popText('嗨～！', 700, 250, 120, '#ffe27a', 1.7, 0.16, -0.14, 'her'); popText('✦', 850, 150, 66, '#8ef0ff', 1.2, 0.28, 0.2, 'her'); popText('✦', 1215, 210, 50, '#ff8ad0', 1.1, 0.4, -0.2, 'her'); popText('★', 610, 390, 46, '#ff8ad0', 1.1, 0.5, 0.2, 'her');
     for (let i = 0; i < 10; i++) { const a = -Math.PI * (0.05 + i * 0.1), x = 1035 + Math.cos(a) * 190, y = 390 + Math.sin(a) * 210; fx(1, (g, u, left) => heart(g, x + Math.cos(a) * u * 90, y + Math.sin(a) * u * 90, 20 * back(u / 0.22), clamp(left / 0.4)), 0.18 + i * 0.02, 'her'); }
   },
   '很帥吧'() {                                                                        // MV：ERROR 連帽衫也很帥吧
@@ -487,15 +487,21 @@ function chatWindow(g) {
     g.fillStyle = '#3b3170'; g.font = '700 14px "Noto Sans TC",monospace'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('CHAT // 聊天室', x + 18, y + 15);
   } else panel(g, x, y, w, h, 'CHAT // 聊天室', '#66e8ff', 9, 9, false);
   if (LIVE_MODE && !window.LAB_PET) {                             // 招式冷卻寫在標題列，觀眾看得到什麼時候能叫
-    const wait = Math.ceil(25 - (S.t - LIVE.lastMove)), story = S.layout !== 'chat';
+    const wait = Math.ceil(moveCooldown() - (S.t - LIVE.lastMove));
     g.font = '700 13px "Noto Sans TC",sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle';
-    g.fillStyle = story || wait > 0 ? (L ? '#8a5a10' : '#ffd257') : (L ? '#0a7a4a' : '#8cffbe');
-    g.fillText(story ? '暫停叫招' : wait > 0 ? `招式充能 ${wait} 秒` : '招式可以叫了', x + w - 62, y + 15);
+    g.fillStyle = wait > 0 ? (L ? '#8a5a10' : '#ffd257') : (L ? '#0a7a4a' : '#8cffbe');
+    const narrow = w < 340;                                        // 看劇情版面的聊天室窄，字要短
+    g.fillText(wait > 0 ? `${narrow ? '' : '招式'}充能 ${wait} 秒` : narrow ? '可叫招' : '招式可以叫了', x + w - (narrow ? 50 : 62), y + 15);
+    const list = S.layout === 'chat'
+      ? [['鬼', '撞鬼'], ['是誰', '偵探模式'], ['黑洞', '黑洞先生出沒'], ['糖', '下糖果雨'], ['摸摸', '摸頭'], ['帥', '耍帥'], ['慌', '小格莉奇亂竄'], ['電', '被電到'], ['當機', '藍畫面']]
+      : [['摸摸', '摸頭'], ['可愛', '害羞給你看'], ['嗨', '跟你打招呼']];
+    const [word, what] = list[((Math.floor(S.t / 4) % list.length) + list.length) % list.length] ?? list[0];
+    g.textAlign = 'left'; g.fillStyle = L ? '#3b3170' : '#9ff7ff'; g.fillText(`▶ 打「${word}」→ ${what}`, x + 14, y + h - 14);
   }
   g.beginPath(); g.rect(x + 4, y + 27, w - 8, h - 32); g.clip(); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   g.font = `600 ${size}px "Noto Sans TC",sans-serif`;
   if (!CHAT.length) { g.fillStyle = L ? 'rgba(60,50,110,.55)' : 'rgba(190,230,255,.55)'; g.fillText('等第一則留言……', x + 14, y + 52); }
-  let bottom = y + h - 12;
+  let bottom = y + h - (LIVE_MODE && !window.LAB_PET ? 30 : 12);
   for (let i = CHAT.length - 1; i >= 0 && bottom > y + 30; i--) {
     const c = CHAT[i], lines = wrap(g, `${c.name}：${c.msg}`, w - 30), top = bottom - lines.length * lh, age = S.t - c.at, slide = (1 - smooth(age / 0.25)) * 40;
     if (c.move) { g.fillStyle = L ? 'rgba(255,190,40,.22)' : 'rgba(255,210,87,.16)'; g.fillRect(x + 8, top + 3 + slide, w - 16, lines.length * lh); g.fillStyle = '#ffd257'; g.fillRect(x + 8, top + 3 + slide, 3, lines.length * lh); }
@@ -719,11 +725,17 @@ function liveContent() {
   return LIVE.tex;
 }
 // 留言進來：加進聊天室視窗；聊天版面、距上次招式 25 秒以上、不是投票數字才演招式
+// 聊天時冷卻短；看故事時只開不擋畫面的小招、冷卻長
+const COOLDOWN = { chat: 10, story: 60 };
+const SMALL = ['摸頭', '被誇可愛', '打招呼'];
+function moveCooldown() { return S.layout === 'chat' ? COOLDOWN.chat : COOLDOWN.story; }
 function liveChat(name, msg, fresh = true) {
-  const hit = KEYS.find(([re]) => re.test(msg));
+  const hit = KEYS.find(([re, m]) => re.test(msg) && (S.layout === 'chat' || SMALL.includes(m)));
   CHAT.push({ name, msg: msg.slice(0, 40), move: hit && hit[1], at: S.t }); if (CHAT.length > 20) CHAT.shift();
-  if (!fresh || !hit || /^\s*\d+\s*$/.test(msg) || S.layout !== 'chat' || S.t - LIVE.lastMove < 25) return null;
-  LIVE.lastMove = S.t; reset(); MOVES[hit[1]](); return hit[1];
+  if (!fresh || !hit || /^\s*\d+\s*$/.test(msg) || S.t - LIVE.lastMove < moveCooldown()) return null;
+  LIVE.lastMove = S.t;
+  const talking = S.talk; reset(); if (talking && talking.live) S.talk = talking;   // 她正在講話時，招式不能把嘴型清掉
+  MOVES[hit[1]](); return hit[1];
 }
 const liveApi = {
   chat: liveChat, face, pose, reset, kick,
@@ -732,7 +744,7 @@ const liveApi = {
   setLevel: (v) => { LIVE.level = v; },
   talk: (on) => { if (on) S.talk = { until: Infinity, next: 0, live: true }; else if (S.talk && S.talk.live) { S.talk = null; S.mouth = 'closed'; } },
   gaze: (g) => { S.gaze = g; },
-  layout: (name) => { if (S.layout !== name) { reset(); S.layout = name; } },
+  layout: (name) => { if (S.layout !== name) { const talking = S.talk; reset(); if (talking && talking.live) S.talk = talking; S.layout = name; } },
   clearChat: () => { CHAT.length = 0; },
 };
 
