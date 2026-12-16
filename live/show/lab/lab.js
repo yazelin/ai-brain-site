@@ -725,6 +725,52 @@ function liveContent() {
   return LIVE.tex;
 }
 // 留言進來：加進聊天室視窗；聊天版面、距上次招式 25 秒以上、不是投票數字才演招式
+/* ---------- 招式音效（程式合成，不用素材檔）。看故事時不出聲，免得蓋到配音 ---------- */
+function sfxInto(ac, name) {
+  const out = ac.createGain(); out.gain.value = 1.4; out.connect(ac.destination);
+  const t0 = ac.currentTime + 0.02;
+  const env = (at0, dur, vol) => { const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t0 + at0); g.gain.exponentialRampToValueAtTime(vol, t0 + at0 + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at0 + dur); g.connect(out); return g; };
+  const tone = (at0, dur, f, to = f, vol = 0.3, type = 'sine') => { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t0 + at0); o.frequency.exponentialRampToValueAtTime(to, t0 + at0 + dur); o.connect(env(at0, dur, vol)); o.start(t0 + at0); o.stop(t0 + at0 + dur); };
+  const noise = (at0, dur, f, to = f, vol = 0.3, type = 'bandpass', q = 1) => {
+    const n = Math.ceil(ac.sampleRate * dur), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(), flt = ac.createBiquadFilter(); src.buffer = buf; flt.type = type; flt.Q.value = q; flt.frequency.setValueAtTime(f, t0 + at0); flt.frequency.exponentialRampToValueAtTime(to, t0 + at0 + dur);
+    src.connect(flt).connect(env(at0, dur, vol)); src.start(t0 + at0);
+  };
+  const click = (at0) => { noise(at0, 0.03, 2500, 2500, 0.9, 'bandpass', 2); tone(at0 + 0.035, 0.05, 180, 90, 0.5, 'square'); };   // 開關喀一聲
+  const run = (notes, gap, dur, vol = 0.25, type = 'triangle', at0 = 0) => notes.forEach((f, i) => tone(at0 + i * gap, dur, f, f, vol, type));
+  ({
+    '撞鬼': () => { tone(0.15, 0.2, 70, 45, 0.6); tone(0.45, 0.2, 70, 45, 0.6); click(1.1); click(1.73); [220, 233, 311, 622].forEach((f) => tone(1.77, 1.1, f, f * 0.94, 0.17, 'sawtooth')); noise(1.77, 0.5, 4000, 600, 0.35); },
+    '被電到': () => { for (let i = 0; i < 16; i++) { const at0 = i * 0.08 + Math.random() * 0.03; tone(at0, 0.06, 90 + Math.random() * 60, 120, 0.3, 'sawtooth'); noise(at0, 0.04, 5000, 3000, 0.45, 'highpass'); } },
+    '摸頭': () => { tone(0.05, 0.18, 620, 940, 0.3); tone(0.32, 0.22, 700, 1150, 0.3); },
+    '被誇可愛': () => run([660, 880, 1100, 1480], 0.09, 0.14, 0.25, 'sine'),
+    '打招呼': () => run([784, 1047], 0.16, 0.45, 0.3),
+    '很帥吧': () => { run([523, 659, 784, 1047, 1319], 0.07, 0.25); noise(0.35, 0.5, 7000, 9000, 0.12, 'highpass'); },
+    '糖果雨': () => { for (let i = 0; i < 18; i++) tone(i * 0.09 + Math.random() * 0.05, 0.12, [1047, 1175, 1319, 1568, 1760][Math.floor(Math.random() * 5)], 1000, 0.18, 'triangle'); },
+    '黑洞先生': () => { noise(0, 1.8, 3000, 80, 0.5, 'bandpass', 3); tone(0, 1.8, 300, 35, 0.35); },
+    '偵探模式': () => { run([196, 185], 0.35, 0.3, 0.3, 'sawtooth'); tone(0.75, 0.9, 147, 139, 0.3, 'sawtooth'); },
+    '當機': () => { run([440, 330], 0.14, 0.13, 0.25, 'square'); noise(0.34, 0.5, 900, 200, 0.3); },
+    '逼——嗶！': () => { for (let i = 0; i < 4; i++) tone(i * 0.28, 0.18, 1000, 1000, 0.22, 'square'); },
+    '運算過載': () => { for (let i = 0; i < 22; i++) tone(i * 0.06, 0.05, 300 + Math.random() * 1800, 300 + Math.random() * 1800, 0.14, 'square'); },
+    '記憶體溢位': () => { for (let i = 0; i < 9; i++) tone(i * 0.11, 0.08, 400 + i * 130, 400 + i * 130, 0.18, 'square'); noise(1.05, 0.35, 1500, 150, 0.6); },
+    '過熱': () => noise(0, 1.8, 6000, 2500, 0.28, 'highpass'),
+    '系統讀取中': () => { for (let i = 0; i < 8; i++) click(i * 0.28); },
+    '404': () => run([523, 415, 330, 247], 0.13, 0.16, 0.22, 'square'),
+    '小慌張': () => { for (let i = 0; i < 14; i++) tone(i * 0.08, 0.07, 700 + Math.random() * 700, 1400, 0.16, 'triangle'); },
+    '等一下': () => { tone(0, 0.3, 240, 80, 0.6); noise(0, 0.08, 900, 300, 0.5); },
+    '存起來': () => { tone(0, 0.09, 988, 988, 0.25, 'square'); tone(0.09, 0.5, 1319, 1319, 0.25, 'square'); },
+  })[name]?.();
+}
+// 這兩招用她的聲音（檔案只放本機，不進公開 repo）；她正在講話時不搶話
+const VOICED = { '摸頭': 'pat', '被誇可愛': 'cute' };
+const VOICE_DIR = document.currentScript?.src ? new URL('../voice/', document.currentScript.src).href : 'voice/';
+let sfxCtx = null;
+function sfx(name) {
+  if (window.LAB_PET || S.layout !== 'chat') return;
+  if (VOICED[name]) { if (!(S.talk && S.talk.live)) { const a = new Audio(`${VOICE_DIR}${VOICED[name]}.mp3`); a.volume = 0.85; a.play().catch(() => {}); } return; }
+  try { sfxCtx ||= new AudioContext(); sfxCtx.resume(); sfxInto(sfxCtx, name); } catch { }
+}
+window.LAB_SFX = sfxInto;
+for (const name of Object.keys(MOVES)) { const play = MOVES[name]; MOVES[name] = () => { play(); sfx(name); }; }
 // 聊天時冷卻短；看故事時只開不擋畫面的小招、冷卻長
 const COOLDOWN = { chat: 10, story: 60 };
 const SMALL = ['摸頭', '被誇可愛', '打招呼'];
