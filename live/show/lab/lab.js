@@ -727,7 +727,7 @@ function liveContent() {
 // 留言進來：加進聊天室視窗；聊天版面、距上次招式 25 秒以上、不是投票數字才演招式
 /* ---------- 招式音效（程式合成，不用素材檔）。看故事時不出聲，免得蓋到配音 ---------- */
 function sfxInto(ac, name) {
-  const out = ac.createGain(); out.gain.value = 1.4; out.connect(ac.destination);
+  const out = ac.createGain(); out.gain.value = 1.3; out.connect(ac.destination);
   const t0 = ac.currentTime + 0.02;
   const env = (at0, dur, vol) => { const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t0 + at0); g.gain.exponentialRampToValueAtTime(vol, t0 + at0 + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at0 + dur); g.connect(out); return g; };
   const tone = (at0, dur, f, to = f, vol = 0.3, type = 'sine') => { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t0 + at0); o.frequency.exponentialRampToValueAtTime(to, t0 + at0 + dur); o.connect(env(at0, dur, vol)); o.start(t0 + at0); o.stop(t0 + at0 + dur); };
