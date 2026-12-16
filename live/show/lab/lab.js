@@ -760,13 +760,17 @@ function sfxInto(ac, name) {
     '存起來': () => { tone(0, 0.09, 988, 988, 0.25, 'square'); tone(0.09, 0.5, 1319, 1319, 0.25, 'square'); },
   })[name]?.();
 }
-// 這兩招用她的聲音（檔案只放本機，不進公開 repo）；她正在講話時不搶話
-const VOICED = { '摸頭': 'pat', '被誇可愛': 'cute' };
+// 這三招用她的聲音（檔案只放本機，不進公開 repo）；她正在講話時不搶話
+const VOICED = { '摸頭': 'pat', '被誇可愛': 'cute', '糖果雨': 'candy' };
+let voiceNow = null;                                             // 她開口回話時要停掉的招式語音
 const VOICE_DIR = document.currentScript?.src ? new URL('../voice/', document.currentScript.src).href : 'voice/';
 let sfxCtx = null;
 function sfx(name) {
   if (window.LAB_PET || S.layout !== 'chat') return;
-  if (VOICED[name]) { if (!(S.talk && S.talk.live)) { const a = new Audio(`${VOICE_DIR}${VOICED[name]}.mp3`); a.volume = 0.85; a.play().catch(() => {}); } return; }
+  if (VOICED[name]) {
+    if (!(S.talk && S.talk.live)) { voiceNow?.pause(); voiceNow = new Audio(`${VOICE_DIR}${VOICED[name]}.mp3`); voiceNow.volume = 0.85; voiceNow.play().catch(() => {}); }
+    if (name !== '糖果雨') return;                                // 糖果雨的叮叮聲照播，墊在語音下面
+  }
   try { sfxCtx ||= new AudioContext(); sfxCtx.resume(); sfxInto(sfxCtx, name); } catch { }
 }
 window.LAB_SFX = sfxInto;
@@ -788,7 +792,7 @@ const liveApi = {
   move: (name) => { if (MOVES[name]) MOVES[name](); },     // 不先 reset，免得打斷正在講的話
   setScreen: (el) => { LIVE.screen = el; },
   setLevel: (v) => { LIVE.level = v; },
-  talk: (on) => { if (on) S.talk = { until: Infinity, next: 0, live: true }; else if (S.talk && S.talk.live) { S.talk = null; S.mouth = 'closed'; } },
+  talk: (on) => { if (on) voiceNow?.pause(); if (on) S.talk = { until: Infinity, next: 0, live: true }; else if (S.talk && S.talk.live) { S.talk = null; S.mouth = 'closed'; } },
   gaze: (g) => { S.gaze = g; },
   layout: (name) => { if (S.layout !== name) { const talking = S.talk; reset(); if (talking && talking.live) S.talk = talking; S.layout = name; } },
   clearChat: () => { CHAT.length = 0; },
