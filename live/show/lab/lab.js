@@ -746,7 +746,14 @@ function sfxInto(ac, name) {
     '打招呼': () => run([784, 1047], 0.16, 0.45, 0.3),
     '很帥吧': () => { run([523, 659, 784, 1047, 1319], 0.07, 0.25); noise(0.35, 0.5, 7000, 9000, 0.12, 'highpass'); },
     '糖果雨': () => { for (let i = 0; i < 18; i++) tone(i * 0.09 + Math.random() * 0.05, 0.12, [1047, 1175, 1319, 1568, 1760][Math.floor(Math.random() * 5)], 1000, 0.18, 'triangle'); },
-    '黑洞先生': () => { noise(0, 1.8, 3000, 80, 0.5, 'bandpass', 3); tone(0, 1.8, 300, 35, 0.35); },
+    '黑洞先生': () => {                                          // 咻——越吸越快、越來越大聲，最後啵一聲吞掉
+      const swell = ac.createGain(), end = t0 + 2.2; swell.gain.setValueAtTime(0.02, t0); swell.gain.exponentialRampToValueAtTime(1, end); swell.gain.linearRampToValueAtTime(0, end + 0.03); swell.connect(out);
+      const wob = ac.createOscillator(), depth = ac.createGain(), trem = ac.createGain(); wob.frequency.setValueAtTime(4, t0); wob.frequency.exponentialRampToValueAtTime(22, end); depth.gain.value = 0.45; trem.gain.value = 0.55; wob.connect(depth).connect(trem.gain); trem.connect(swell); wob.start(t0); wob.stop(end);
+      const n = Math.ceil(ac.sampleRate * 2.25), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource(), flt = ac.createBiquadFilter(); src.buffer = buf; flt.type = 'bandpass'; flt.Q.value = 5; flt.frequency.setValueAtTime(180, t0); flt.frequency.exponentialRampToValueAtTime(3800, end); src.connect(flt).connect(trem); src.start(t0); src.stop(end + 0.05);
+      const o = ac.createOscillator(), low = ac.createGain(); o.frequency.setValueAtTime(45, t0); o.frequency.exponentialRampToValueAtTime(420, end); low.gain.value = 0.3; o.connect(low).connect(trem); o.start(t0); o.stop(end);
+      tone(2.25, 0.18, 520, 60, 0.8);
+    },
     '偵探模式': () => { run([196, 185], 0.35, 0.3, 0.3, 'sawtooth'); tone(0.75, 0.9, 147, 139, 0.3, 'sawtooth'); },
     '當機': () => { run([440, 330], 0.14, 0.13, 0.25, 'square'); noise(0.34, 0.5, 900, 200, 0.3); },
     '逼——嗶！': () => { for (let i = 0; i < 4; i++) tone(i * 0.28, 0.18, 1000, 1000, 0.22, 'square'); },
