@@ -486,6 +486,12 @@ function chatWindow(g) {
     g.shadowColor = '#fff'; g.shadowBlur = 16; g.fillStyle = 'rgba(248,250,255,.93)'; chamfer(g, x, y, w, h, 16); g.fill(); g.shadowBlur = 0; g.strokeStyle = '#8cc8f0'; g.lineWidth = 2; g.stroke();
     g.fillStyle = '#3b3170'; g.font = '700 14px "Noto Sans TC",monospace'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('CHAT // 聊天室', x + 18, y + 15);
   } else panel(g, x, y, w, h, 'CHAT // 聊天室', '#66e8ff', 9, 9, false);
+  if (LIVE_MODE && !window.LAB_PET) {                             // 招式冷卻寫在標題列，觀眾看得到什麼時候能叫
+    const wait = Math.ceil(25 - (S.t - LIVE.lastMove)), story = S.layout !== 'chat';
+    g.font = '700 13px "Noto Sans TC",sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.fillStyle = story || wait > 0 ? (L ? '#8a5a10' : '#ffd257') : (L ? '#0a7a4a' : '#8cffbe');
+    g.fillText(story ? '暫停叫招' : wait > 0 ? `招式充能 ${wait} 秒` : '招式可以叫了', x + w - 62, y + 15);
+  }
   g.beginPath(); g.rect(x + 4, y + 27, w - 8, h - 32); g.clip(); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   g.font = `600 ${size}px "Noto Sans TC",sans-serif`;
   if (!CHAT.length) { g.fillStyle = L ? 'rgba(60,50,110,.55)' : 'rgba(190,230,255,.55)'; g.fillText('等第一則留言……', x + 14, y + 52); }

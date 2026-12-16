@@ -20,6 +20,7 @@ export const PROMOS = [
   // Larch：他們官網的米白、墨綠與小幽靈標誌
   { kind: 'larch', qr: 'qr-larch.svg', art: 'brand-larch.webp', main: 'Larch', sub: '掃碼註冊\n各得 50 松果幣', note: '推廣連結・沒有贊助' },
   { kind: 'glitch', qr: 'qr-glitch.svg', art: 'brand-glitch.webp', main: '訂閱\n格莉奇' },
+  { kind: 'tips', main: '聊天時間打打看', sub: '鬼・糖・黑洞・摸摸\n格莉奇會有反應' },
 ];
 const PROMO_MS = 8000;
 
@@ -39,6 +40,9 @@ const CSS = `
 .promo-glitch{background:#3b1f7a;border-color:#ff8fc7;color:#fff}
 .promo-glitch .art{flex:1;min-width:0;height:100%;object-fit:cover;object-position:right center;border-radius:6px}
 .promo-glitch{position:relative}
+.promo-tips{background:#122a3a;border-color:#7cf3c0;color:#fff;justify-content:center;text-align:center;min-height:98px}
+.promo-tips b{font-size:1.15rem;color:#7cf3c0}
+.promo-tips span{font-size:1rem;font-weight:700}
 .promo-glitch div{position:absolute;left:121px;bottom:13px;text-shadow:0 0 4px #2a0f4e,0 0 8px #2a0f4e}
 .promo-glitch b{font-size:.95rem;line-height:1.3;white-space:pre-line}
 .promo-glitch span{display:none}
@@ -104,7 +108,7 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
   const card = (p) => {
     const c = Object.assign(doc.createElement('div'), { className: `promo promo-${p.kind}` });
     const img = (cls, src, alt) => Object.assign(doc.createElement('img'), { className: cls, src: base + src, alt });
-    c.append(img('qr', p.qr, p.main), img('art', p.art, p.kind === 'work' ? p.main : ''));
+    if (p.qr) c.append(img('qr', p.qr, p.main), img('art', p.art, p.kind === 'work' ? p.main : ''));
     if (p.kind !== 'work') {
       const text = doc.createElement('div');
       for (const [tag, v] of [['b', p.main], ['span', p.sub], ['small', p.note]]) if (v) text.append(Object.assign(doc.createElement(tag), { textContent: v }));
