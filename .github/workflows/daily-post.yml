@@ -13,6 +13,10 @@ on:
         description: '只同步到 Larch，不產新日記'
         type: boolean
         default: false
+      republish:
+        description: '今天已上架過也重新上架市集版（當天重寫日記後用）'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -61,6 +65,7 @@ jobs:
           LARCH_AGENT_KEY: ${{ secrets.LARCH_AGENT_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_WEB_BASE_URL: ${{ secrets.GEMINI_WEB_BASE_URL }}
+          LARCH_REPUBLISH: ${{ github.event.inputs.republish == 'true' && '1' || '0' }}
         run: |
           set -e
           git config user.name "github-actions[bot]"

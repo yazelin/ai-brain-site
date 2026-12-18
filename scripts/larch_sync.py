@@ -379,8 +379,10 @@ def main():
     if url:
         print(f"分享連結：{url}", flush=True)
     # 市集版是上架當下的快照，白板有變才重新上架，一天最多一次
-    if cfg.get("publish") and todo:
-        if published_today(api, pid, today):
+    # LARCH_REPUBLISH=1：當天重寫日記後手動重新上架（12-18：凌晨已用舊那篇上架，白板更新了市集快照還是舊的）
+    republish = os.environ.get("LARCH_REPUBLISH") == "1"
+    if cfg.get("publish") and (todo or republish):
+        if published_today(api, pid, today) and not republish:
             print("市集版今天已經更新過，不再上架", flush=True)
         else:
             body = publish_body(boards, posts, today, (ROOT / "larch" / "listing.md").read_text("utf-8").strip())
