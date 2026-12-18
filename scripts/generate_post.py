@@ -68,7 +68,7 @@ TEXT_PROMPT = (
     persona.VOICE + "\n\n"
     "今天的靈感：{inspiration}\n{source_guidance}\n"
     "你的角度：{angle}\n"
-    "最近粉絲留言：{comments}\n\n"
+    "{comments}\n"
     "寫一篇今天的日記（繁體中文，第一人稱，大約 250 到 400 字，分 2-4 段，分段用 \\n\\n）。"
     "寫出你覺得新奇或有趣的地方、當時的反應和聯想，用具體的細節帶出格莉奇的個性。"
     "粉絲留言和主題相關時，可以順便回應。"
@@ -99,6 +99,19 @@ LARCH_GUIDANCE = (
     "其他人一律用匿名稱呼，公開對話用自己的話轉述。新增好友以數量帶過。"
     "用轉述裡有根據的細節寫那天的經歷。"
 )
+
+
+# 12-18：沒有題材時她寫成「新聞版面空蕩蕩、留言區安靜、無聊的待機日」。給具體方向，也不准寫資料來源空了。
+ORIGINAL_GUIDANCE = (
+    "今天沒有指定題材。從你自己的日常挑一件具體的小事寫，例如畫畫、糖果、陽光、黑洞先生或你的 4KB 記憶體。"
+    "寫你做了什麼、看到什麼。新聞、留言、通知這些來源的狀態不寫進日記，也不寫成沒事做、待機或無聊的一天。"
+)
+
+
+def guidance_for(inspiration, larch_source=""):
+    if larch_source:
+        return LARCH_GUIDANCE
+    return ORIGINAL_GUIDANCE if inspiration == "original" else ""
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -146,19 +159,33 @@ def ask(model, prompt, json_mode=True, search=False):
     return r.text or ""
 
 
+def news_from_lines(raw):
+    """模型沒照 JSON 回、改用條列時，收條列的每一行（12-18 兩次都回了內容卻解析不出新聞）。"""
+    items = []
+    for line in (raw or "").splitlines():
+        m = re.match(r"^\s*(?:[-*•‧・]|\d+[.、)）])\s*(.+)$", line)
+        text = m and m.group(1).strip().strip('"').strip("，,")
+        if text and len(text) >= 15:
+            items.append(text)
+    return items
+
+
 def fetch_news():
     print("Stage 1: 看今日新聞…", flush=True)
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             raw = ask("gemini-2.5-flash", NEWS_PROMPT, json_mode=False, search=True)
             data = parse_json(raw, ["news"])
-            if isinstance(data.get("news"), list) and data["news"]:
-                for i, n in enumerate(data["news"][:6], 1):
+            news = data.get("news") if isinstance(data.get("news"), list) else news_from_lines(raw)
+            news = [n for n in news if isinstance(n, str) and n.strip()]
+            if news:
+                for i, n in enumerate(news[:6], 1):
                     print(f"  新聞 {i}: {n[:80]}", flush=True)
-                return data["news"][:6]
+                return news[:6]
+            print(f"  新聞回應解析不出新聞（第 {attempt + 1} 次，{len(raw or '')} 字），重試…", flush=True)
         except Exception as e:
             print(f"  新聞抓取失敗({e})，重試…", flush=True)
-            time.sleep(3)
+        time.sleep(3)
     print("  新聞抓不到，走「original」靈感。", flush=True)
     return []
 
@@ -320,7 +347,7 @@ def load_larch_activity(posts, today=None):
 
 def pick_inspiration(news, comments=None, recent=None, larch=None):
     print("Stage 2: 依個性挑靈感…", flush=True)
-    news_block = "\n".join(f"- {n}" for n in news) if news else "(今天沒抓到新聞，純憑想像)"
+    news_block = "\n".join(f"- {n}" for n in news) if news else "（今天沒有新聞可選）"
     comments = comments or []
     cmt_block = comment_prompt_block(comments, with_keys=True)
     recent_block = "\n".join(f"- {r}" for r in recent) if recent else "(還沒有發過文)"
@@ -372,6 +399,11 @@ def pick_inspiration(news, comments=None, recent=None, larch=None):
             inspiration = news[0] if news else "original"
     if source_type == "news" and inspiration not in news:
         inspiration = news[0] if news else "original"
+    if inspiration == "original" and larch and not comment_source:
+        # 12-18：新聞抓不到時，有那天的經歷就寫經歷，不讓她憑空寫「今天沒事」。
+        source_type = "larch"
+        inspiration = "\n".join(larch_texts)
+        larch_source = larch_date
     angle = data.get("angle", "")
     scene = data.get("scene", "格莉奇坐在螢幕前，天線亂動，畫面出現像素 glitch 方塊。")
     if larch_source:
@@ -392,11 +424,11 @@ def pick_inspiration(news, comments=None, recent=None, larch=None):
 
 def gen_text_post(inspiration, angle, comment_source="", larch_source=""):
     print("Stage 3a: 寫文字日記…", flush=True)
-    cmt_block = f"- {comment_source}" if comment_source else "(沒有尚未回覆的粉絲留言)"
+    cmt_block = f"最近粉絲留言：- {comment_source}\n" if comment_source else ""
     data = parse_json(
         ask("gemini-2.5-flash", TEXT_PROMPT.format(
             inspiration=inspiration, angle=angle, comments=cmt_block,
-            source_guidance=LARCH_GUIDANCE if larch_source else "")),
+            source_guidance=guidance_for(inspiration, larch_source))),
         ["title", "body"])
     return {"type": "text", "title": data["title"], "body": data["body"]}
 
@@ -415,7 +447,7 @@ def gen_image_post(inspiration, scene, stickers=None, larch_source=""):
         cap = parse_json(
             ask("gemini-2.5-flash", CAPTION_PROMPT.format(
                 scene=scene, inspiration=inspiration,
-                source_guidance=LARCH_GUIDANCE if larch_source else "")),
+                source_guidance=guidance_for(inspiration, larch_source))),
             ["title", "body"])
         if str(cap.get("body", "")).strip():
             return {"type": "image", "title": cap.get("title") or "今日插畫",

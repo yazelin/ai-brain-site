@@ -363,3 +363,35 @@ class DiaryPromptTests(unittest.TestCase):
             post = generate_post.gen_image_post("新聞", "場景")
         self.assertEqual(post["body"], "今天畫了黑洞。")
         self.assertEqual(post["title"], "黑洞好可愛")
+
+
+class EmptySourceTests(unittest.TestCase):
+    """12-18：新聞、留言、經歷全空時，她寫成「新聞版面空蕩蕩、無聊的待機日」。"""
+
+    def test_news_from_bullet_lines(self):
+        raw = "以下是今天的新聞：\n1. 日本京都（Kyoto, Japan）的寺廟點亮了上千盞燈籠迎接冬至。\n- 太短\n* 巴西里約（Rio, Brazil）海灘舉辦沙雕大賽，作品高達三公尺。"
+        self.assertEqual(len(generate_post.news_from_lines(raw)), 2)
+
+    def test_fetch_news_accepts_bullets_and_retries(self):
+        replies = ["", "- 日本京都（Kyoto, Japan）的寺廟點亮了上千盞燈籠迎接冬至。"]
+        with mock.patch.object(generate_post, "ask", side_effect=replies), \
+             mock.patch.object(generate_post.time, "sleep"):
+            self.assertEqual(len(generate_post.fetch_news()), 1)
+
+    def test_no_news_uses_larch_activity(self):
+        larch = ("2026-12-17", ["我在茶館下了 2 局五子棋，贏 2 局。"], False)
+        reply = json.dumps({"inspiration": "original", "source_type": "news", "comment_key": "", "scene": "x"})
+        with mock.patch.object(generate_post, "ask", return_value=reply):
+            out = generate_post.pick_inspiration([], [], [], larch)
+        self.assertEqual(out[0], "我在茶館下了 2 局五子棋，贏 2 局。")
+        self.assertEqual(out[6], "2026-12-17")
+
+    def test_original_gets_concrete_guidance_and_no_empty_comment_line(self):
+        g = generate_post.guidance_for("original")
+        self.assertIn("不寫成沒事做", g)
+        self.assertEqual(generate_post.guidance_for("某則新聞"), "")
+        self.assertEqual(generate_post.guidance_for("original", "2026-12-17"), generate_post.LARCH_GUIDANCE)
+        with mock.patch.object(generate_post, "ask", return_value=json.dumps({"title": "t", "body": "b"})) as ask:
+            generate_post.gen_text_post("original", "")
+        prompt = ask.call_args[0][1]
+        self.assertNotIn("留言", prompt.split("寫一篇今天的日記")[0].split("今天的靈感")[1].replace(generate_post.ORIGINAL_GUIDANCE, ""))
