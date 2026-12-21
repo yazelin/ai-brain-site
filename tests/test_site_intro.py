@@ -26,6 +26,8 @@ class SiteIntro(unittest.TestCase):
 
     def test_rules(self):
         self.assertTrue(pull.valid(TEXT))
+        self.assertTrue(pull.valid(TEXT.replace("開機", "第一次開機")))
+        self.assertFalse(pull.valid(TEXT + "第一屆"))
         for word in ["格莉奇", "AI", "4KB", "2026 年 8 月 5 日"]:
             self.assertFalse(pull.valid(TEXT.replace(word, "")))
         for bad in ["3", "３", "三部", "第五屆", "七個人", "週一", "週日", "星期天", "正在準備",
@@ -69,45 +71,43 @@ class SiteIntro(unittest.TestCase):
         self.assertEqual(load(self.root)["siteIntroAudioHash"], digest(TEXT))
         self.assertEqual(self.audio.read_bytes(), b"mp3")
 
+    def proposal(self, audio):
+        return io.BytesIO(json.dumps({"text": TEXT, "hash": digest(TEXT), "audio": audio}).encode())
 
-class VoiceTimer(unittest.TestCase):
-    def test_timer(self):
-        import os
-        import shutil
-        import subprocess
+    @patch("urllib.request.urlopen")
+    def test_pair_and_skip(self, fetch):
+        name = f"site-intro-{digest(TEXT)}.mp3"
+        fetch.side_effect = [self.proposal(name), io.BytesIO(b"ID3test"), self.proposal(name)]
+        pull.main(self.root)
+        self.assertTrue(fetch.call_args.args[0].endswith("/" + name))
+        self.assertEqual(self.audio.read_bytes(), b"ID3test")
+        self.assertEqual(load(self.root)["siteIntroAudioHash"], digest(TEXT))
+        self.assertIn(TEXT, self.page.read_text())
+        pull.main(self.root)
+        self.assertEqual(fetch.call_count, 3)
 
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            scripts = root / "scripts"
-            scripts.mkdir()
-            name = "voice_intro_if_stale.sh"
-            shutil.copy(gen.ROOT / "scripts" / name, scripts)
-            # 指令全部替身，不接觸本機服務或遠端倉庫。
-            commands = {
-                "git": 'case "$1" in branch) echo main;; rev-parse) echo abc;; esac',
-                "systemctl": 'case "$2" in is-active) exit "$ACTIVE";; start) exit "$START";; esac',
-                "curl": 'exit "$HEALTH"',
-                "sleep": "exit 0",
-            }
-            for command, body in commands.items():
-                path = root / command
-                path.write_text(f'#!/bin/sh\necho "{command} $*" >> calls\n{body}\n')
-                path.chmod(0o755)
-            for script in ["gen_site_intro.py", "update_sw_hashes.py"]:
-                (scripts / script).write_text(f'with open("calls", "a") as f: print("{script}", file=f)')
+    @patch("urllib.request.urlopen")
+    def test_late_audio(self, fetch):
+        fetch.side_effect = [self.proposal(None), self.proposal(f"site-intro-{digest(TEXT)}.mp3"),
+                             io.BytesIO(b"\xff\xfbframe")]
+        pull.main(self.root)
+        self.assertEqual(self.audio.read_bytes(), b"old")
+        self.assertNotEqual(load(self.root)["siteIntroAudioHash"], digest(TEXT))
+        before = self.page.stat().st_ino
+        pull.main(self.root)
+        self.assertEqual(self.page.stat().st_ino, before)
+        self.assertEqual(self.audio.read_bytes(), b"\xff\xfbframe")
+        self.assertEqual(load(self.root)["siteIntroAudioHash"], digest(TEXT))
 
-            def run(audio="舊", active="1", start="0", health="0"):
-                (root / "persona.json").write_text(json.dumps({"siteIntroHash": "新", "siteIntroAudioHash": audio}))
-                (root / "calls").write_text("")
-                env = dict(os.environ, PATH=folder + ":" + os.environ["PATH"], ACTIVE=active, START=start, HEALTH=health)
-                subprocess.run(["bash", scripts / name], env=env, check=True, timeout=10)
-                return (root / "calls").read_text()
-
-            self.assertNotIn("systemctl", run(audio="新"))
-            self.assertNotIn("git push", run(start="1"))
-            self.assertNotIn("git push", run(health="1"))
-            self.assertNotIn("--user start", run(active="0"))
-            calls = run()
-            self.assertIn("--user start", calls)
-            self.assertIn("gen_site_intro.py\nupdate_sw_hashes.py\ngit commit", calls)
-            self.assertTrue(calls.endswith("git push\n"))
+    @patch("urllib.request.urlopen")
+    def test_bad_audio_preserves_pair(self, fetch):
+        name = f"site-intro-{digest(TEXT)}.mp3"
+        for bad in ["../" + name, "site-intro-000000000000.mp3", ""]:
+            fetch.side_effect = [self.proposal(bad)]
+            pull.main(self.root)
+        for bad in [OSError(), io.BytesIO(b"ID3" + bytes(pull.MAX_AUDIO)), io.BytesIO(b"\xff\xdf")]:
+            fetch.side_effect = [self.proposal(name), bad]
+            pull.main(self.root)
+        self.assertEqual(self.audio.read_bytes(), b"old")
+        self.assertEqual(load(self.root)["siteIntro"], "舊稿")
+        self.assertIn("舊稿", self.page.read_text())

@@ -27,7 +27,7 @@
 | 心情日記 | 依月份與文字／插畫篩選；GitHub Actions 每天從世界新聞與 Giscus 留言取得靈感，自動累積新文章 |
 | 格莉奇工作中 | 看 glitch-agent 的即時狀態：上線／休眠、電量（電池樣式）、今天做了什麼與最近 7 天長條圖、玩過的作品、作品製作進度、4KB 記憶體用量、Larch API 巡檢。訪客看公開版；亞澤用狀態台同一組帳密登入後看完整版（處理紀錄、私訊、完整小紙條、作品日誌）。視窗開著才每 60 秒重抓 |
 | 角色內容 | 完整角色設定、18 張 LINE 貼圖（格莉奇與黑洞先生各 9 張）、4KB 記憶體狀態與 Giscus 討論區 |
-| 自我介紹配音 | 「關於我」視窗裡格莉奇與黑洞先生各有一段自介，按一下就聽得到，逐字稿同時顯示。格莉奇是網站版（現實中的她）：文字在 `persona.json` 的 `siteIntro`，用 `scripts/gen_site_intro.py` 以她自己的聲音（聲音來源：王免，AI 合成）配音並寫回逐字稿。黑洞先生的音檔與逐字稿來自 [glitch-vn](https://github.com/yazelin/glitch-vn)（`tools/gen_intro.py`），用 `scripts/sync_intro.py` 同步過來 |
+| 自我介紹配音 | 「關於我」視窗裡格莉奇與黑洞先生各有一段自介，按一下就聽得到，逐字稿同時顯示。格莉奇是網站版（現實中的她）：文字在 `persona.json` 的 `siteIntro`，由她在 .11 以自己的聲音（聲音來源：王免，AI 合成）配音並寫回逐字稿。黑洞先生的音檔與逐字稿來自 [glitch-vn](https://github.com/yazelin/glitch-vn)（`tools/gen_intro.py`），用 `scripts/sync_intro.py` 同步過來 |
 | 個人化 | 分頁設定中心可完整查看聊天紀錄與記憶摘要，並獨立管理桌布、桌寵與系統資訊 |
 | PWA／離線 | 桌面提供「安裝 App」入口；Android／桌面可叫出原生安裝提示，iOS 提供加入主畫面步驟。Service Worker 快取 app shell、專屬單曲與已載入資產，離線仍可開機、聽歌並查看本機聊天歷史 |
 
@@ -120,7 +120,7 @@ python3 -m http.server 8000
 
 ### 角色自介配音
 
-音檔跟逐字稿都在 glitch-vn 那邊生（那裡才有配音管線），這裡只是消費端：
+格莉奇的自介由每日工作流程同步，詳見下方「格莉奇自己維護首頁自介」。黑洞先生的配音與逐字稿來自 glitch-vn，可用以下指令同步。
 
 ```bash
 python3 scripts/sync_intro.py        # 複製音檔 + 回填 index.html 的 SAID
@@ -363,12 +363,16 @@ npx wrangler deploy
 
 ## 格莉奇自己維護首頁自介
 
-每天的日記工作流程另跑 `scripts/pull_site_intro.py`，從 `https://ching-tech.ddns.net/glitch/public/site-intro.json` 讀取公開提議。可用 `SITE_INTRO_URL` 改來源。抓不到、驗證失敗或內容相同時保留原稿。同步失敗不影響日記。工作流程直接跑 `scripts/update_sw_hashes.py` 更新快取，內建權杖推送不會再觸發另一個推送工作流程。
+每天的日記工作流程另跑 `scripts/pull_site_intro.py`，從 `https://ching-tech.ddns.net/glitch/public/site-intro.json` 讀取公開提議。可用 `SITE_INTRO_URL` 改來源。抓不到或驗證失敗時保留原稿與配音。同步失敗不影響日記。工作流程直接跑 `scripts/update_sw_hashes.py` 更新快取，內建權杖推送不會再觸發另一個推送工作流程。
 
-文字唯一來源是 `persona.json` 的 `siteIntro`。`scripts/site_intro.py` 負責同步逐字稿與文字摘要。摘要取文字的 `SHA-256` 前十二碼。只有 `siteIntroHash` 與 `siteIntroAudioHash` 相同、逐字稿也吻合時，首頁才開放播放。配音由 `python3 scripts/gen_site_intro.py --if-stale` 更新，使用本機語音服務和 FFmpeg。
+文字唯一來源是 `persona.json` 的 `siteIntro`。`scripts/site_intro.py` 負責同步逐字稿與文字摘要。摘要取文字的 `SHA-256` 前十二碼。只有 `siteIntroHash` 與 `siteIntroAudioHash` 相同、逐字稿也吻合時，首頁才開放播放。
+
+格莉奇在 .11 用 CPU 語音服務逐段配音。若公開稿的 `audio` 為 `null`，網站先更新文字與逐字稿，保留原音檔與舊摘要，播放鈕會隱藏。格莉奇在後續輪次自行補配音，不必等到下週，也不依賴亞澤的電腦。
+
+有配音時，網站從公開稿同一目錄下載 `site-intro-<hash>.mp3`，確認檔名符合文字摘要、大小不超過 5 MB、開頭為 ID3 或 MP3 框頭，再一起更新文字、`audio/intro-glitch.mp3` 和配音摘要。文字未變且配音落後時，只補音檔與配音摘要。
 
 `scripts/site-intro-rules.json` 與代理端同名規則須同步修改。網站驗證需要 `opencc-python-reimplemented` 和 `regex`。代理端用私人名單檢查朋友名字。網站另讀 Actions Secret `SITE_INTRO_NAMES`，每行一個名字，未設定時只有代理端能檢查私人名單。執行 `python3 -m unittest discover -s tests -v` 測試同步及配音，用已安裝 Playwright 的環境執行 `node tests/say_test.mjs` 驗證播放。
 
-### 亞澤電腦的補配音範本
+### 手動配音備案
 
-`deploy/voice-intro.service` 與 `deploy/voice-intro.timer` 是使用者服務範本，預設使用 `~/ai-brain-site` 的乾淨主分支，需可向網站遠端推送。台北時間每天二十三點半執行 `scripts/voice_intro_if_stale.sh`。先快轉同步，版本不同才檢查 `glitch-tts-8010`、按需啟動並等待健康檢查。服務未就緒時不推送，下次再試。成功後連同快取提交配音，閒置關閉仍由原服務處理。
+需要手動配音時，先備妥支援整篇自介的本機語音服務與 FFmpeg。預設端點是 `http://127.0.0.1:8010/api/tts`，可用 `TTS_URL` 更改。執行 `python3 scripts/gen_site_intro.py --if-stale` 後，再執行 `python3 scripts/update_sw_hashes.py` 更新離線快取。

@@ -26,4 +26,8 @@ def save(root, persona):
     if count != 1:
         raise ValueError("找不到唯一的自介段落")
     idx.write_text(page, encoding="utf-8")
+    save_persona(root, persona)
+
+
+def save_persona(root, persona):
     (root / "persona.json").write_text(json.dumps(persona, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
