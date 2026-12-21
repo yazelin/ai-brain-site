@@ -948,7 +948,10 @@
       player.onerror = (e) => {
         const code = player.error ? player.error.code : 'unknown';
         updateMsg(`❌ WAV 載入失敗 (code: ${code})，改試 MP3...`, true);
-        player.src = 'audio/intro-glitch.mp3';
+        const intro = document.querySelector('[data-say="glitch"]');
+        if (!intro?.dataset.audio) return updateMsg('自介配音尚未同步。', true);
+        player.onerror = null;
+        player.src = intro.dataset.audio;
         player.play().catch(() => {});
       };
 

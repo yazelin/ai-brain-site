@@ -1,0 +1,8 @@
+[Unit]
+Description=格莉奇首頁自介補配音
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/ai-brain-site
+ExecStart=%h/ai-brain-site/scripts/voice_intro_if_stale.sh
+TimeoutStartSec=20min

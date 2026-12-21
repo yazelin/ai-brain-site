@@ -1,0 +1,9 @@
+[Unit]
+Description=每天台北時間二十三點半檢查格莉奇自介配音
+
+[Timer]
+OnCalendar=*-*-* 23:30:00 Asia/Taipei
+Persistent=true
+
+[Install]
+WantedBy=timers.target

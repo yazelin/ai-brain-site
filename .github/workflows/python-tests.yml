@@ -27,6 +27,6 @@ jobs:
         with:
           python-version: '3.12'
       - name: 裝相依
-        run: pip install --quiet Pillow
+        run: pip install --quiet Pillow opencc-python-reimplemented regex
       - name: 執行測試
         run: python -m unittest discover -s tests -v

@@ -360,3 +360,15 @@ npx wrangler deploy
 ---
 
 作者：[GitHub](https://github.com/yazelin) | [Facebook](https://www.facebook.com/yaze.lin.gm) | [Buy Me a Coffee](https://buymeacoffee.com/yazelin)
+
+## 格莉奇自己維護首頁自介
+
+每天的日記工作流程另跑 `scripts/pull_site_intro.py`，從 `https://ching-tech.ddns.net/glitch/public/site-intro.json` 讀取公開提議。可用 `SITE_INTRO_URL` 改來源。抓不到、驗證失敗或內容相同時保留原稿。同步失敗不影響日記。工作流程直接跑 `scripts/update_sw_hashes.py` 更新快取，內建權杖推送不會再觸發另一個推送工作流程。
+
+文字唯一來源是 `persona.json` 的 `siteIntro`。`scripts/site_intro.py` 負責同步逐字稿與文字摘要。摘要取文字的 `SHA-256` 前十二碼。只有 `siteIntroHash` 與 `siteIntroAudioHash` 相同、逐字稿也吻合時，首頁才開放播放。配音由 `python3 scripts/gen_site_intro.py --if-stale` 更新，使用本機語音服務和 FFmpeg。
+
+`scripts/site-intro-rules.json` 與代理端同名規則須同步修改。網站驗證需要 `opencc-python-reimplemented` 和 `regex`。代理端用私人名單檢查朋友名字。網站另讀 Actions Secret `SITE_INTRO_NAMES`，每行一個名字，未設定時只有代理端能檢查私人名單。執行 `python3 -m unittest discover -s tests -v` 測試同步及配音，用已安裝 Playwright 的環境執行 `node tests/say_test.mjs` 驗證播放。
+
+### 亞澤電腦的補配音範本
+
+`deploy/voice-intro.service` 與 `deploy/voice-intro.timer` 是使用者服務範本，預設使用 `~/ai-brain-site` 的乾淨主分支，需可向網站遠端推送。台北時間每天二十三點半執行 `scripts/voice_intro_if_stale.sh`。先快轉同步，版本不同才檢查 `glitch-tts-8010`、按需啟動並等待健康檢查。服務未就緒時不推送，下次再試。成功後連同快取提交配音，閒置關閉仍由原服務處理。

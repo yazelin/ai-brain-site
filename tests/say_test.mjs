@@ -2,7 +2,7 @@ import http from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { chromium } from 'playwright';
-const ROOT = '/home/ct/ai-brain-site';
+const ROOT = new URL('../', import.meta.url).pathname;
 const MIME = { '.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json',
   '.webmanifest':'application/manifest+json','.webp':'image/webp','.png':'image/png',
   '.svg':'image/svg+xml','.mp3':'audio/mpeg','.css':'text/css','.jpg':'image/jpeg' };
@@ -19,7 +19,8 @@ const U=`http://127.0.0.1:${srv.address().port}/`;
 const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
 const p=await b.newPage();
 const errs=[]; p.on('pageerror',e=>errs.push(e.message));
-const say=(ok,n,d)=>console.log(`${ok?'PASS':'FAIL'}  ${n}  — ${d}`);
+const say=(ok,n,d)=>{if(!ok) process.exitCode=1; console.log(`${ok?'PASS':'FAIL'}  ${n}  — ${d}`);};
+await p.route('**/*', route => route.request().url().startsWith(U) ? route.continue() : route.abort());
 await p.goto(U,{waitUntil:'load'});
 /* **開機動畫跑完，桌面版會自己 open('about')。**（index.html 的 boot 尾巴）
    所以這裡不要去點圖示——那會把已經開好的視窗 toggle 關掉，
@@ -56,4 +57,19 @@ for(const s of btns){
   say(d>1,`${s} 真的解得出來`,d>0?d.toFixed(1)+'s':'解不出來');
 }
 say(errs.length===0,'沒有 JS 例外',errs.join(' ')||'零');
+// 網站已換稿但還沒配音時，只留下逐字稿。
+const stale = await b.newPage();
+const persona = JSON.parse(readFileSync(join(ROOT, 'persona.json')));
+persona.siteIntroAudioHash = '舊版';
+await stale.route('**/*', route => {
+  const url = route.request().url();
+  if (url === U + 'persona.json') return route.fulfill({json: persona});
+  return url.startsWith(U) ? route.continue() : route.abort();
+});
+await stale.goto(U);
+await stale.evaluate(() => window.PERSONA_READY);
+await stale.waitForSelector('#w-about.open');
+const button = stale.locator('[data-say="glitch"]');
+say(await button.isDisabled() && await button.isHidden() && await stale.isVisible('#said-glitch'),
+    '配音過期時停用並隱藏按鈕，保留逐字稿', '版本不同');
 await b.close(); srv.close();

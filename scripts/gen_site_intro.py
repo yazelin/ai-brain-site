@@ -10,29 +10,50 @@
 
 TTS_URL 可改服務位址（預設 http://127.0.0.1:8010/api/tts）。
 """
-import html, json, os, pathlib, re, subprocess, sys, tempfile, urllib.request
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import urllib.request
 
-HERE = pathlib.Path(__file__).resolve().parent.parent
+if __package__:
+    from .site_intro import ROOT, digest, load, save
+else:
+    from site_intro import ROOT, digest, load, save
+
 URL = os.environ.get("TTS_URL", "http://127.0.0.1:8010/api/tts")
 
-text = json.loads((HERE / "persona.json").read_text(encoding="utf-8"))["siteIntro"].strip()
 
-req = urllib.request.Request(URL, json.dumps({"text": text}).encode(), {"content-type": "application/json"})
-try:
-    wav = urllib.request.urlopen(req, timeout=600).read()
-except Exception as e:
-    sys.exit(f"語音服務沒有回應（{URL}）：{e}")
+def generate(root, if_stale=False):
+    persona = load(root)
+    text = persona["siteIntro"]
+    version = digest(text)
+    out = root / "audio/intro-glitch.mp3"
+    if if_stale and persona.get("siteIntroAudioHash") == version and out.is_file():
+        return
+    req = urllib.request.Request(URL, json.dumps({"text": text}).encode(), {"content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=600) as response:
+            wav = response.read()
+    except OSError as e:
+        sys.exit(f"語音服務沒有回應（{URL}）：{e}")
 
-out = HERE / "audio/intro-glitch.mp3"
-with tempfile.NamedTemporaryFile(suffix=".wav") as w:
-    w.write(wav); w.flush()
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", w.name, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-                    "-ar", "44100", "-ac", "1", "-b:a", "96k", str(out)], check=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as folder:
+        tmp = Path(folder) / out.name
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "pipe:0", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+                        "-ar", "44100", "-ac", "1", "-b:a", "96k", str(tmp)], input=wav, check=True)
+        if not tmp.stat().st_size or load(root) != persona:
+            sys.exit("配音為空或人設已變動，下次再試。")
+        tmp.replace(out)
+    persona["siteIntroAudioHash"] = version
+    save(root, persona)
+    print("已更新自介配音與逐字稿。")
 
-idx = HERE / "index.html"
-s = idx.read_text(encoding="utf-8")
-s, n = re.subn(r'(<p class="said" id="said-glitch">)[^<]*(</p>)', lambda m: m[1] + html.escape(text, quote=False) + m[2], s)
-if n != 1:
-    sys.exit("index.html 找不到 said-glitch 段落")
-idx.write_text(s, encoding="utf-8")
-print(f"{out.relative_to(HERE)}  {out.stat().st_size // 1024} KB；index.html 逐字稿已更新")
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--if-stale", action="store_true", help="配音已同步就跳過")
+    generate(ROOT, parser.parse_args().if_stale)
