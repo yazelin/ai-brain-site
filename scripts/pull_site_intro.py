@@ -29,7 +29,7 @@ def valid(text, names=()):
         return False
     if any(len(name) > 1 and "亞澤" not in name and name in text for name in names):
         return False
-    return OpenCC("s2t").convert(text) == text
+    return OpenCC("s2tw").convert(text) == text
 
 
 MAX_AUDIO = 5 * 1024 * 1024
