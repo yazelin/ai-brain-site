@@ -2,7 +2,7 @@
 const W = 1280, H = 720, $ = (id) => document.getElementById(id);
 /* 直播模式（live/lab.html 設 window.LAB_LIVE）：不建操控面板、不讀瀏覽器存的螢幕位置，由 lab-pet.js 接大腦的事件。 */
 const LIVE_MODE = !!window.LAB_LIVE || !!window.LAB_PET;
-const LIVE = { screen: null, tex: null, idle: null, level: 0, upAt: 0, lastMove: -99 };
+const LIVE = { screen: null, tex: null, idle: null, level: 0, upAt: 0, lastMove: -99, cueAt: -99 };
 const PET_ONLY = !!window.LAB_PET;   // 首頁桌寵：只畫角色、背景透明（live/lab-pet.js 設定 window.LAB_PET）
 const gl = $(window.LAB_CANVAS || 'c').getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true });
 const A = ASSETS, IMG = {}, TEX = {};
@@ -1542,6 +1542,8 @@ const CUES = {
 };
 function cue(name) {
   if (!Object.hasOwn(CUES, name)) return false;
+  if (waitingMove || playingMove) cancelMoves();
+  LIVE.cueAt = S.t;
   prop({ book, flat: book, two: book, card, panic: card }[name] || null); S.pose = null; CUES[name](); return true;
 }
 const XMAS = ['禮物一：給最聰明的 AI', '帽子變烤雞', '禮物二：黑洞先生送的', '戴到黑洞先生的帽子', '禮物三：給明年的我', '帽子材質遺失', '帽子變聖誕樹'];
@@ -1580,7 +1582,7 @@ function liveChat(name, msg, fresh = true, report = () => {}) {
   }
   const hit = KEYS.find(([re, m]) => re.test(msg) && (chatMode() || SMALL.includes(m)));
   CHAT.push({ name, msg: msg.slice(0, 40), move: hit && hit[1], at: S.t }); if (CHAT.length > 20) CHAT.shift();
-  if (!fresh || !hit || /^\s*\d+\s*$/.test(msg) || S.t - LIVE.lastMove < moveCooldown() || waitingMove || playingMove) {
+  if (!fresh || !hit || /^\s*\d+\s*$/.test(msg) || S.t - LIVE.lastMove < moveCooldown() || S.t - LIVE.cueAt < 6 || waitingMove || playingMove) {   // 橋段演到一半，留言裡的字不觸發招式
     report('skip'); return null;
   }
   return performMove(hit[1], report);
