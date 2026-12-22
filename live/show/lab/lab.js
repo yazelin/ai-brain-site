@@ -1347,6 +1347,17 @@ const liveCard = (() => {
   g.shadowBlur = 0; g.fillStyle = '#bdf6ff'; g.font = '500 38px "Noto Sans TC",sans-serif'; g.fillText('陪你看視覺小說', W / 2, H / 2 + 56);
   return c;
 })();
+function xmasCard() {
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0d1838'); bg.addColorStop(1, '#4a1030'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 90; i++) { g.beginPath(); g.arc((i * 197) % W, (i * 331) % H, 1.5 + (i % 4), 0, 7); g.fill(); }
+  g.strokeStyle = '#2f6b4a'; g.lineWidth = 5; g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, 48 + Math.abs(Math.sin(x / W * Math.PI * 5)) * 46); g.stroke();
+  for (let i = 0; i < 26; i++) { const x = (i + 0.5) * W / 26, y = 62 + Math.abs(Math.sin(x / W * Math.PI * 5)) * 46, k = ['#ffd35a', '#ff6f7e', '#8cffbe', '#66e8ff'][i % 4]; g.fillStyle = g.shadowColor = k; g.shadowBlur = 26; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill(); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.shadowColor = '#ff5470'; g.shadowBlur = 30;
+  g.font = '800 104px "Noto Sans TC",sans-serif'; g.fillText('格莉奇 聖誕特別版', W / 2, H / 2 - 20);
+  g.shadowBlur = 0; g.fillStyle = '#ffe3a8'; g.font = '600 46px "Noto Sans TC",sans-serif'; g.fillText('今晚玩 Larch 第五屆挑戰的作品', W / 2, H / 2 + 84);
+  return c;
+}
 // 螢幕上放什麼：有播放器的真實畫面就貼上去（最多每 50 毫秒更新一次），沒有就放節目名卡
 function liveCardMissing() { const c = document.createElement('canvas'); c.width = c.height = 4; return c; }
 function liveContent() {
@@ -1362,6 +1373,13 @@ function liveContent() {
     }
   }
   const real = document.documentElement.classList.contains('real-screen') && LIVE.screen && LIVE.screen.width > 2;
+  // 聖誕場：第一部作品開始前播放器是整片空白，改放聖誕標題；進到作品版面滿 3 秒才換成真畫面，之後不再擋
+  if (S.outfit === 'xmas' && !LIVE.opened) {
+    const inWork = real && document.documentElement.dataset.layout === 'vn';
+    if (!inWork) LIVE.workAt = 0; else LIVE.workAt ||= performance.now();
+    if (inWork && performance.now() - LIVE.workAt > 3000) LIVE.opened = true;
+    else return LIVE.xmas ||= texture(xmasCard());
+  }
   if (!real) { if (!LIVE.idle) LIVE.idle = texture(liveCard); return LIVE.idle; }
   if (!LIVE.tex) LIVE.tex = gl.createTexture();
   const now = performance.now();
