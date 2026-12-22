@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_c1c234a55dc9fe7236558eff",
+ "prompt": "Edit reference image 1, a head-only layer. Add the camel-tan gentleman fedora hat with a dark band from reference image 2, slightly too big for her, tilted on her head. It sits between the two antennas, on top of the hair and above the bangs, about as wide as the space between the antennas and no taller than one third of her head height. Both antennas stay fully visible in the same place, the ahoge curls out in front of it, the bangs and hair clips stay visible. A thin string of tiny warm gold and pink fairy lights is wound around the lower stem of each antenna. The face, eyes, mouth and hair stay exactly as in image 1, no neck and no clothing. Same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges.",
+ "refs": [
+  "layer_head.png",
+  "hole_idle_in.png"
+ ]
+}

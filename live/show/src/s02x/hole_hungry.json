@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_a8d733745f24851b8fa222b6",
+ "prompt": "Edit reference image 1. Add only one thing: a cosy chunky-knit red scarf with white stripes and white fringe wrapped around his neck, one end hanging down his chest. Everything else stays exactly as in image 1: face, eyes, hat, suit, every tentacle leg with the same number, shape and position, same pose, size, framing, line art and colours, on the flat solid pure green #00FF00 background with clean edges.",
+ "refs": [
+  "hole_hungry_in.png"
+ ]
+}

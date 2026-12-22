@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_d082487c598dfc4332284a7e",
+ "prompt": "Edit reference image 1, a head-only layer. Add a small bushy blue-teal Christmas tree growing from the top of her head, with red, gold and pink baubles and a big gold star on its tip, dusted with white snow; the tree is icy blue-teal, never green. It sits between the two antennas, on top of the hair and above the bangs, about as wide as the space between the antennas and no taller than one third of her head height. Both antennas stay fully visible in the same place, the ahoge curls out in front of it, the bangs and hair clips stay visible. A thin string of tiny warm gold and pink fairy lights is wound around the lower stem of each antenna. The face, eyes, mouth and hair stay exactly as in image 1, no neck and no clothing. Same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges.",
+ "refs": [
+  "layer_head.png"
+ ]
+}

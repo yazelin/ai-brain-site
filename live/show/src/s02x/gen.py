@@ -23,12 +23,22 @@ POSES = {'cheer': '', 'peace': '', 'head': '',
          'hold': 'Replace the glowing cube in her hands with a small wrapped Christmas gift box, white paper with a red ribbon bow, held in both hands at the same place; remove the glow on her face. '}
 for k, extra in POSES.items():
     P['pose_' + k] = ([f'pose/{k}.png', 'X/full.png'], "Edit reference image 1. Dress her in the same Christmas hoodie, Santa hat and antenna fairy lights as in reference image 2. " + OUTFIT + HAT + extra + "Her pose, both arms, hands, fingers, facial expression, eyes and mouth stay exactly as in image 1. " + KEEP)
+# 帽子當機時頭上會變成的東西：都從沒戴帽子的頭部層改，臉跟頭髮不動
+GAG = {'chicken': 'a whole golden-brown roast Christmas chicken sitting on top of her head like a hat, drumsticks sticking up with little white paper frills, glossy and plump',
+       'tree': 'a small bushy blue-teal Christmas tree growing from the top of her head, with red, gold and pink baubles and a big gold star on its tip, dusted with white snow; the tree is icy blue-teal, never green',
+       'fedora': 'the camel-tan gentleman fedora hat with a dark band from reference image 2, slightly too big for her, tilted on her head',
+       'missing': "a Santa hat whose texture failed to load: the same hat shape but covered entirely in a flat magenta and black checkerboard, with a few loose square pixels floating off its edge"}
+for k, what in GAG.items():
+    P['head_' + k] = (['layer_head.png'] + (['X/hole_idle_in.png'] if k == 'fedora' else []), f"Edit reference image 1, a head-only layer. Add {what}. It sits between the two antennas, on top of the hair and above the bangs, about as wide as the space between the antennas and no taller than one third of her head height. Both antennas stay fully visible in the same place, the ahoge curls out in front of it, the bangs and hair clips stay visible. "
+                      "A thin string of tiny warm gold and pink fairy lights is wound around the lower stem of each antenna. The face, eyes, mouth and hair stay exactly as in image 1, no neck and no clothing. Same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges.")
+for k in ('hole_idle', 'hole_hungry'):
+    P[k] = ([f'X/{k}_in.png'], "Edit reference image 1. Add only one thing: a cosy chunky-knit red scarf with white stripes and white fringe wrapped around his neck, one end hanging down his chest. Everything else stays exactly as in image 1: face, eyes, hat, suit, every tentacle leg with the same number, shape and position, same pose, size, framing, line art and colours, on the flat solid pure green #00FF00 background with clean edges.")
 def gen(k):
     refs, prompt = P[k]
     refs = [r[2:] if r.startswith('X/') else SRC + r for r in refs]
     tag = Q._queue()
     try:
-        job = Q.call('POST', '/v1/images/jobs', {'prompt': prompt, 'size': '1536x1024', 'quality': 'high', 'count': 1, 'reference_images_base64': [b64(r) for r in refs]})['id']
+        job = Q.call('POST', '/v1/images/jobs', {'prompt': prompt, 'size': '1024x1536' if k.startswith('hole') else '1536x1024', 'quality': 'high', 'count': 1, **({'reference_images_base64': [b64(r) for r in refs]} if refs else {})})['id']
         t = time.time()
         while time.time() - t < 900:
             time.sleep(8); st = Q.call('GET', f'/v1/images/jobs/{job}')
@@ -40,4 +50,4 @@ def gen(k):
         print(k, '逾時', job)
     finally: Q._done(tag)
 if __name__ == '__main__':
-    with ThreadPoolExecutor(3) as ex: list(ex.map(gen, sys.argv[1:]))
+    with ThreadPoolExecutor(4) as ex: list(ex.map(gen, sys.argv[1:]))

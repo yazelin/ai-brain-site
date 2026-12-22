@@ -82,7 +82,7 @@ const at = (sec, fn) => {
   timeline.push({ t: S.t + sec, fn: job ? () => during(job, fn) : fn });
 };
 function reset() {
-  FX = []; timeline = []; Object.assign(S, { expr: null, pose: null, talk: null, solo: 0, shake: 0, glitch: 0, tint: [1, 1, 1], add: [0, 0, 0], dark: 0, spot: 0, gaze: null });
+  FX = []; timeline = []; Object.assign(S, { hat: null, expr: null, pose: null, talk: null, solo: 0, shake: 0, glitch: 0, tint: [1, 1, 1], add: [0, 0, 0], dark: 0, spot: 0, gaze: null });
   badge('ERROR', '#ff4a4a'); $('bubble').hidden = true;
 }
 function badge(text, color = '#8cffbe') { S.badge = [text, color]; S.badgeAt = S.t; }
@@ -462,7 +462,7 @@ const HOLE_HEADX = { hole_idle: 0.476, hole_hungry: 0.421 };   // 立繪頭部�
 // 黑洞先生用正式立繪，不自己畫臉。12-22 亞澤：臉、表情、手可以換，腳一律 6 隻（pet-blackhole-full 是 10 隻，不用）。(x, y) 是他的臉；講話用上下跳和輕微放大代替嘴型。
 function drawHole(g, x, y, s, a, bust = false) {
   if (a <= 0.01) return;
-  const talking = S.t < HOLE.talkUntil, n = S.t < HOLE.eatUntil ? 'hole_hungry' : 'hole_idle', im = IMG[n];
+  const talking = S.t < HOLE.talkUntil, n = S.t < HOLE.eatUntil ? 'hole_hungry' : 'hole_idle', im = (S.outfit && IMG[`${n}_${S.outfit}`]) || IMG[n];
   if (!im || !im.naturalWidth) return;
   const h = 430 * s, w = h * im.naturalWidth / im.naturalHeight, beat = talking ? Math.abs(Math.sin(S.t * 9)) : 0;
   g.save(); g.globalAlpha = a; g.translate(x, y + Math.sin(S.t * 1.6) * 6 - beat * 6); g.scale(1 + beat * 0.03, 1 + beat * 0.03);
@@ -1125,7 +1125,8 @@ function body(x, y) {                                           // 呼吸、左�
 }
 // 換裝：assets 有「名字_造型」的圖就換，沒有就用平常的。姿勢圖連頭帶衣服畫死，沒有該造型的姿勢就改用表情代替，免得演到一半變裝
 const POSE_FACE = { think: 'flat', point: 'smug', cheeks: 'shy', peace: 'wink', head: 'shock', detective: 'smug', arms: 'pout', cheer: 'star', cool: 'smug', panic: 'shock', wait: 'surprise', hold: 'star' };
-const worn = (name) => (S.outfit && TEX[`${name}_${S.outfit}`] ? `${name}_${S.outfit}` : name);
+const worn = (name) => (name === 'head' && S.hat && TEX['head_' + S.hat]) ? 'head_' + S.hat : wornBase(name);
+const wornBase = (name) => (S.outfit && TEX[`${name}_${S.outfit}`] ? `${name}_${S.outfit}` : name);
 const CORD_LOOK = { '': { hole: '#c9b4e6', line: '#3e1e6e', cord: '#7044b2' }, xmas: { hole: '#e9dfe6', line: '#7a5a66', cord: '#fff6f4', pom: true } };
 const FLAKES = Array.from({ length: 70 }, (_, i) => [rnd(0, W), rnd(0, H), rnd(1.2, 4.2), rnd(0, 6.28), i % 3]);
 function snowfall(g) {                                          // 飄雪：越大片越近、掉得越快；她臉前面不放大片的
@@ -1249,7 +1250,7 @@ function frame(dt) {
   camWorld = false;
   // 她
   const look = { add: S.add, tint: S.room === 'new' ? S.tint.map((v, i) => v * LIGHT.her[i]) : S.tint };
-  const poseImg = S.pose && worn('pose_' + S.pose), noPose = S.outfit && poseImg === 'pose_' + S.pose;
+  const poseImg = S.pose && worn('pose_' + S.pose), noPose = S.hat || (S.outfit && poseImg === 'pose_' + S.pose);
   const expr = noPose ? S.expr || POSE_FACE[S.pose] : S.expr;
   if (S.pose && !noPose) draw(TEX[poseImg], A.at[poseImg], { move: (x, y) => body(x, y), n: 20, ...look });
   else {
@@ -1429,6 +1430,78 @@ function sfx(name) {
   }
   try { sfxCtx ||= new AudioContext(); sfxCtx.resume(); sfxInto(sfxCtx, name); } catch { }
 }
+/* ---------- 聖誕：帽子當機、拆禮物 ---------- */
+// 帽子會變成別的東西，她一開始不知道。直播時台詞由大腦講，可以只用 LAB.hat('chicken') 換帽子
+function setHat(name) { S.hat = name || null; S.glitch = 0.5; S.shake = Math.max(S.shake, 0.35); kick(1.4); }
+function hatBack(sec, line) { at(sec, () => { setHat(null); badge('HO HO H', '#ffd35a'); face('wink', 1.6); say(line, 1.8); }); }
+Object.assign(MOVES, {
+  '帽子變烤雞'() {
+    setHat('chicken'); badge('更新完成', '#8cffbe'); S.expr = null; say('聖誕帽更新完成！很適合我吧？', 2.4);
+    at(3, () => { face('flat'); steam(1010, 170, 4); say('……怎麼有香味？', 1.8); });
+    at(5.4, () => { face('shock', 2.6); S.hop = S.t; S.shake = 0.9; badge('是雞', '#ff8a3a'); const [x, y] = HP(1010, 120); popText('是雞！', x, y, 72, '#ffd35a', 1.8, 0, -0.08); say('我頭上有雞！！', 2); });
+    hatBack(8.4, '修好了。……有點餓。');
+  },
+  '帽子變聖誕樹'() {
+    setHat('tree'); badge('收訊滿格', '#8cffbe'); face('star', 2.6); say('咦，收訊變好了欸！', 2.2);
+    at(3, () => { face('surprise', 2); S.gaze = 'up'; say('……我是不是長高了？', 2); });
+    at(5.4, () => { S.gaze = null; face('shy', 2.6); badge('不要澆水', '#66e8ff'); say('不要掛東西在我頭上啦！', 2.2); kick(2.4); });
+    hatBack(8.4, '好了，砍掉了。');
+  },
+  '戴到黑洞先生的帽子'() {
+    setHat('fedora'); badge('沉穩', '#ffd35a'); face('smug', 3); say('我覺得，我今天特別沉穩。', 2.6); HOLE.showUntil = S.t + 9;
+    at(3.2, () => holeSay('那頂是我的備用帽。', 2.4));
+    at(5.8, () => { face('surprise', 2); badge('ERROR', '#ff4a4a'); say('……難怪有點大。', 1.8); });
+    hatBack(8.2, '還你！');
+  },
+  '帽子材質遺失'() {
+    setHat('missing'); badge('hat.png', '#ff54ff'); S.expr = null; say('你們看，我的帽子！', 1.8);
+    at(2.6, () => { face('flat'); say('……看不到？', 1.6); });
+    at(4.8, () => { face('dizzy', 2.4); S.glitch = 1; badge('找不到檔案', '#ff4a4a'); say('那我現在戴的是什麼？', 2.2); });
+    hatBack(7.8, '重新整理一下就好了。');
+  },
+});
+function gift(open) {                                           // 捧著盒子搖一搖，再拆開
+  setHat(null); pose('hold'); badge('禮物', '#ff9ad8');
+  for (const t of [0.5, 0.9, 1.3]) at(t, () => { S.hop = S.t; });
+  at(2, () => { S.pose = null; S.glitch = 0.4; const [x, y] = HP(1030, 470); popText('打開！', x, y, 60, '#ffd35a', 0.9); open(); });
+}
+Object.assign(MOVES, {
+  '禮物一：給最聰明的 AI'() {
+    say('上面寫，給最聰明的 AI。', 1.8);
+    gift(() => {
+      face('star', 2.2); say('那就是我啦！', 1.6);
+      fx(6.4, (g, u, left) => { g.save(); g.globalAlpha = fade(u, left); const x = 560, y = 330, k = back(clamp(u / 0.3)); g.translate(x, y); g.rotate(-0.07); g.scale(k, k);
+        g.fillStyle = '#ffd35a'; g.strokeStyle = '#2a1648'; g.lineWidth = 6; g.beginPath(); g.roundRect(-125, -165, 250, 330, 14); g.fill(); g.stroke(); g.fillStyle = '#ff6f7e'; g.fillRect(-125, -165, 26, 330);
+        txt(g, '小學生', 12, -92, 46, '#fff'); txt(g, '數學', 12, -34, 58, '#fff'); txt(g, '1 + 1 = ?', 12, 72, 40, '#fff', '#2a1648', 7); g.restore(); }, 1.7);
+      at(2.6, () => { face('flat'); badge('……', '#9ff7ff'); say('……送錯人了，對吧？', 2); });
+      at(5.2, () => { face('smug', 2.4); badge('2', '#8cffbe'); say('而且答案是二。', 1.8); });
+    });
+  },
+  '禮物二：黑洞先生送的'() {
+    say('這盒是黑洞先生送的！', 1.8); HOLE.showUntil = S.t + 12;
+    gift(() => {
+      face('surprise'); say('……空的？', 1.4);
+      at(2, () => holeSay('本來有蛋糕。', 2));
+      at(4, () => { face('flat'); badge('本來？', '#ffd35a'); say('本來？', 1.2); });
+      at(5.8, () => { holeSay('很好吃，謝謝你。', 2.2); });
+      at(8, () => { face('angry', 2.2); S.shake = 0.8; say('那是我的禮物！！', 2); });
+    });
+  },
+  '禮物三：給明年的我'() {
+    say('最後一盒，是我送我自己的。', 2);
+    gift(() => {
+      face('star', 1.8); say('裡面有一張卡片！', 1.6);
+      fx(6.6, (g, u, left) => { g.save(); g.globalAlpha = fade(u, left); g.translate(560, 320); g.rotate(0.04); const k = back(clamp(u / 0.3)); g.scale(k, k); g.fillStyle = '#fffaf0'; g.strokeStyle = '#d8384f'; g.lineWidth = 8; g.beginPath(); g.roundRect(-220, -110, 440, 220, 14); g.fill(); g.stroke();
+        txt(g, '給明年的我：', 0, -46, 34, '#d8384f', '#fffaf0', 2); txt(g, '這盒去年就拆過了。', 0, 24, 38, '#3a1d66', '#fffaf0', 2); g.restore(); }, 1.8);
+      at(5, () => { pose('head', 3); badge('ERROR', '#ff4a4a'); S.shake = 0.9; say('那我去年拆到什麼！！', 2.2); });
+    });
+  },
+});
+const XMAS = ['禮物一：給最聰明的 AI', '帽子變烤雞', '禮物二：黑洞先生送的', '戴到黑洞先生的帽子', '禮物三：給明年的我', '帽子材質遺失', '帽子變聖誕樹'];
+MOVES['聖誕橋段（整段）'] = () => {                               // 每拆一盒，帽子就壞一次
+  const LEN = [11, 11, 13.5, 11, 11.5, 10.5, 11]; let t = 0;
+  XMAS.forEach((n, i) => { at(t, () => MOVES[n]()); t += LEN[i]; });
+};
 window.LAB_SFX = sfxInto;
 for (const name of Object.keys(MOVES)) { const play = MOVES[name]; MOVES[name] = () => { play(); sfx(name); }; }
 // 聊天時冷卻短；看故事時只開不擋畫面的小招、冷卻長
@@ -1513,8 +1586,10 @@ const liveApi = {
 };
 
 /* ---------- 啟動 ---------- */
+const XMAS_ALL = ['聖誕橋段（整段）', ...XMAS];
 const BUTTONS = {
-  招式: Object.keys(MOVES).filter((k) => !NEW_SMALL.includes(k) && !NEW_BIG.includes(k)).map((k) => [k, () => { reset(); MOVES[k](); }]),
+  聖誕: [...XMAS_ALL.map((k) => [k, () => { reset(); S.outfit = 'xmas'; MOVES[k](); }]), ['穿聖誕裝', () => { reset(); S.outfit = 'xmas'; }], ['換回平常', () => { reset(); S.outfit = ''; }]],
+  招式: Object.keys(MOVES).filter((k) => !NEW_SMALL.includes(k) && !NEW_BIG.includes(k) && !XMAS_ALL.includes(k)).map((k) => [k, () => { reset(); MOVES[k](); }]),
   表情: Object.entries({ shy: '臉紅', surprise: '驚訝', dizzy: '眼睛轉圈', pout: '鼓臉', cry: '快哭', angry: '小生氣', smug: '得意', star: '星星眼', flat: '無言', wink: '眨單眼', sleepy: '愛睏', shock: '被電' }).map(([k, n]) => [n, () => { reset(); face(k, 4); }]),
   姿勢: Object.entries({ think: '想事情', point: '指鏡頭', cheeks: '捧臉', peace: '比 V', head: '抱頭', detective: '偵探', arms: '抱胸', cheer: '歡呼', cool: '指自己', panic: '硬撐', wait: '伸手擋', hold: '捧著光' }).map(([k, n]) => [n, () => { reset(); pose(k, 4); }]),
 };
@@ -1552,12 +1627,12 @@ if (!LIVE_MODE) {
   }
 }
 
-const names = Object.keys(A.img).filter((n) => !PET_ONLY || (/^(body|head|expr_|eyes_|mouth_|pose_)/.test(n) && !/_xmas$/.test(n)));   // 桌寵只載角色的圖
+const names = Object.keys(A.img).filter((n) => !PET_ONLY || (/^(body|head|expr_|eyes_|mouth_|pose_)/.test(n) && !/_xmas$|^head_/.test(n)));   // 桌寵只載角色的圖
 let pending = names.length;
 function start() {
   dotTex = texture(DOT);
   let last = performance.now();
-  window.LAB = { live: liveApi, outfit: (name = '') => { S.outfit = name; }, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+  window.LAB = { live: liveApi, outfit: (name = '') => { S.outfit = name; }, hat: setHat, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
   const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   window.dispatchEvent(new Event('lab-ready'));

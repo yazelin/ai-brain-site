@@ -32,4 +32,20 @@ for name, im in (('body', put_badge(align('body', BODY_A, False), 0.5)), ('head'
                  *((f'pose_{k}', align(f'pose_{k}', HEAD_A if k == 'hold' else FULL_A, False)) for k in ('cheer', 'peace', 'hold', 'head'))):
     w = warp(im); ys, xs = np.nonzero(w[..., 3] > 4); x0, y0 = max(0, xs.min() - 2), max(0, ys.min() - 2); c = w[y0:ys.max() + 3, x0:xs.max() + 3]
     k = f'{name}_xmas'; cv2.imwrite(f'{OUT}/{k}.webp', c, [cv2.IMWRITE_WEBP_QUALITY, 92]); A['img'][k] = f'{k}.webp'; A['at'][k] = [int(x0), int(y0), c.shape[1], c.shape[0]]; print(k, A['at'][k], '平常', A['at'].get(name))
+# 當機時的帽子：只換頭
+for k in ('chicken', 'tree', 'fedora', 'missing'):
+    w = warp(degreen(align(f'head_{k}', HEAD_A, True), 520 + P)); ys, xs = np.nonzero(w[..., 3] > 4); x0, y0 = max(0, xs.min() - 2), max(0, ys.min() - 2); c = w[y0:ys.max() + 3, x0:xs.max() + 3]
+    n = f'head_{k}'; cv2.imwrite(f'{OUT}/{n}.webp', c, [cv2.IMWRITE_WEBP_QUALITY, 92]); A['img'][n] = f'{n}.webp'; A['at'][n] = [int(x0), int(y0), c.shape[1], c.shape[0]]; print(n, A['at'][n])
+# 黑洞先生：正式立繪的像素全部保留，只疊上圍巾那一塊
+for n in ('hole_idle', 'hole_hungry'):
+    o = cv2.imread(f'{OUT}/{n}.webp', cv2.IMREAD_UNCHANGED); h, w_ = o.shape[:2]; k = min(900 / w_, 1400 / h); rw, rh = round(w_ * k), round(h * k); x, y = (1024 - rw) // 2, 1480 - rh
+    a0, a1 = (cv2.resize(cv2.imread(f'{X}/{f}.png'), (1024, 1536)) for f in (f'{n}_in', n))
+    d = cv2.GaussianBlur(np.abs(a1.astype(np.float32) - a0).max(2), (0, 0), 2) > 45; d[:y + int(rh * .17)] = False; d[y + int(rh * .56):] = False
+    cnt, lab, st, _ = cv2.connectedComponentsWithStats(d.astype(np.uint8)); m = (lab == 1 + np.argmax(st[1:, 4])).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((25, 25))); m = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.2)
+    key = rgba(a1); al = m * key[..., 3] / 255
+    cut = lambda z: cv2.resize(z[y:y + rh, x:x + rw], (w_, h), interpolation=cv2.INTER_AREA)
+    al, col = cut(al)[..., None], cut(key[..., :3]).astype(np.float32); oa = o[..., 3:] / 255.0; na = al + oa * (1 - al)
+    rgb = (col * al + o[..., :3] * oa * (1 - al)) / np.maximum(na, 1e-4)
+    cv2.imwrite(f'{OUT}/{n}_xmas.webp', np.dstack([rgb, na * 255]).clip(0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 92]); A['img'][n + '_xmas'] = f'{n}_xmas.webp'; A['at'][n + '_xmas'] = A['at'].get(n, [0, 0, w_, h]); print(n, '圍巾佔', round(float(al.mean()), 3))
 json.dump(A, open(f'{OUT}/assets.json', 'w'))
