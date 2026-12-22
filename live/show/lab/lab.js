@@ -39,7 +39,7 @@ function grid(nx, ny) {
 function draw(tex, rect, { move, n = 1, m = n, tint = [1, 1, 1], alpha = 1, add = [0, 0, 0], additive = false } = {}) {
   const [x, y, w, h] = rect, data = new Float32Array((n + 1) * (m + 1) * 4); let k = 0;
   for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
-    const px = x + (w * i) / n, py = y + (h * j) / m, q = move ? move(px, py) : [px, py];
+    const px = x + (w * i) / n, py = y + (h * j) / m, q0 = move ? move(px, py) : [px, py], q = camWorld ? camMap(q0[0], q0[1]) : q0;
     data[k++] = q[0]; data[k++] = q[1]; data[k++] = i / n; data[k++] = j / m;
   }
   gl.blendFunc(gl.ONE, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
@@ -361,6 +361,605 @@ const MOVES = {
   },
 };
 
+/* ========== 12-22 加：鏡頭、新版面（新聞台、大頭特寫、和黑洞先生同框）、小招、觀眾特效、新大招、Larch 邀請卡 ========== */
+/* ---------- 鏡頭：世界座標 → 畫面座標，只有縮放和平移 ---------- */
+const CAM = { z: 1, fx: 640, fy: 360, tx: 640, ty: 360 };
+let camWorld = false;                                            // true 時 draw() 會把頂點套上鏡頭（房間、投影螢幕、聊天室、黑洞先生）
+let camPunch = null;                                             // 招式用的短暫推近：{ z, until }
+const camMap = (x, y) => [CAM.tx + (x - CAM.fx) * CAM.z, CAM.ty + (y - CAM.fy) * CAM.z];
+const camCanvas = (g) => { g.translate(CAM.tx, CAM.ty); g.scale(CAM.z, CAM.z); g.translate(-CAM.fx, -CAM.fy); };
+const punch = (z = 1.3, dur = 0.9) => { camPunch = { z, until: S.t + dur }; };
+const BIG_LAYOUTS = new Set(['story', 'game', 'web', 'ghost', 'news']);   // 螢幕放大、她縮到右下角的版面
+const NO_SCREEN = new Set(['closeup', 'duo']);                  // 不畫投影螢幕的版面
+function herRaw(x, y) {                                          // 她身上一點在畫面上的位置（不含呼吸、鏡頭）
+  const k = smooth(S.lk), z = 1 + (big.her - 1) * k, ax = 1272 - 215 * big.her;
+  return [1025 + (ax - 1025) * k + (x - 1025) * z, 722 + 2 * k + (y - 722) * z];
+}
+const HP = (x, y) => headMove(x, y);                             // 頭上一點現在在畫面哪裡（含晃動與鏡頭）
+const HZ = () => (1 + (big.her - 1) * smooth(S.lk)) * CAM.z;      // 她現在的縮放倍率
+function updateCam(dt) {
+  let z = 1, fx = 640, fy = 360, tx = 640, ty = 360;
+  if (!PET_ONLY) {
+    const close = S.layout === 'closeup';
+    if (close) { [fx, fy] = herRaw(1040, 372); z = 1.5; tx = 700; ty = 330; }
+    if (camPunch && S.t < camPunch.until) {
+      if (!close) { [fx, fy] = herRaw(1040, 400); tx = fx; ty = fy; }
+      z *= camPunch.z;
+    }
+    if (!close && z > 1) { tx = clamp(tx, W - (W - fx) * z, fx * z); ty = clamp(ty, H - (H - fy) * z, fy * z); }   // 房間圖的邊不能露出來
+  }
+  const k = 1 - Math.exp(-dt * 11);
+  CAM.z += (z - CAM.z) * k; CAM.fx += (fx - CAM.fx) * k; CAM.fy += (fy - CAM.fy) * k; CAM.tx += (tx - CAM.tx) * k; CAM.ty += (ty - CAM.ty) * k;
+}
+
+/* ---------- 共用小畫法 ---------- */
+// 漫畫擬聲大字：白邊＋深色外框，彈出後會抖
+function bigWord(s, x, y, size, color, dur = 1.2, delay = 0, rot = -0.12, { shake = 4, where = 'front' } = {}) {
+  fx(dur, (g, u, left) => {
+    const k = back(u / 0.22), j = u < 0.5 ? shake : shake * 0.3;
+    g.save(); g.translate(x + rnd(-j, j), y + rnd(-j, j)); g.rotate(rot); g.scale(k, k); g.globalAlpha = clamp(left / 0.25);
+    txt(g, s, 0, 0, size, '#fff', '#1b0f36', Math.max(10, size * 0.2)); txt(g, s, 0, 0, size, color, '#fff', Math.max(4, size * 0.07));
+    g.restore();
+  }, delay, where);
+}
+function star5(g, x, y, r, col, rot = 0) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = 3; g.strokeStyle = '#4a2a10'; g.stroke(); g.restore();
+}
+function puff(g, x, y, r, a, col = '#e8e4f0') { g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.arc(x + r * 0.7, y + r * 0.2, r * 0.7, 0, 7); g.arc(x - r * 0.7, y + r * 0.25, r * 0.65, 0, 7); g.fill(); g.globalAlpha = 1; }
+// 頭上的煙：從頭上某點冒出來（跟著頭動）
+function smokeAt(hx, hy, dur, delay = 0, col = '#ddd8e8', n = 7) {
+  fx(dur, (g, u, left) => {
+    const [x, y] = HP(hx, hy), z = HZ();
+    for (let i = 0; i < n; i++) { const p = (u * 1.1 + i / n) % 1; puff(g, x + Math.sin(i * 2.1 + u * 4) * 22 * p * z, y - p * 120 * z, (8 + p * 22) * z, (1 - p) * 0.8 * fade(u, left), col); }
+  }, delay);
+}
+// 腫包＋繞頭轉的星星
+function bonkFx(delay = 0, dur = 2.4) {
+  fx(dur, (g, u, left) => {
+    const [bx, by] = HP(1062, 168), z = HZ(), r = 30 * back((u - 0.02) / 0.25) * z, a = clamp(left / 0.3);
+    if (r > 0) {
+      g.globalAlpha = a; g.fillStyle = '#ffb3c0'; g.strokeStyle = '#7a2440'; g.lineWidth = 4;
+      g.beginPath(); g.ellipse(bx, by - r * 0.55, r, r * 0.85, 0, 0, 7); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(bx, by - r * 0.85 - 2, r * 0.6, r * 0.4, 0, 0, 7); g.fillStyle = '#ffd6de'; g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(bx - r * 0.35, by - r * 0.95, r * 0.18, r * 0.12, -0.5, 0, 7); g.fill();
+    }
+    const [cx, cy] = HP(1035, 190);
+    for (let i = 0; i < 4; i++) { const t = u * 5 + (i * Math.PI) / 2, sx = cx + Math.cos(t) * 150 * z, sy = cy + Math.sin(t) * 34 * z, behind = Math.sin(t) < 0; g.globalAlpha = a * (behind ? 0.55 : 1); star5(g, sx, sy, (behind ? 13 : 19) * z, i % 2 ? '#ffe27a' : '#fff6a8', u * 6 + i); }
+    g.globalAlpha = 1;
+  }, delay);
+}
+// 怒氣符號（四段弧）
+function vein(g, x, y, s, a) {
+  if (s <= 0) return;
+  g.save(); g.translate(x, y); g.scale(s, s); g.globalAlpha = a; g.lineCap = 'round';
+  for (const [w, c] of [[17, '#fff'], [10, '#ff2d55']]) { g.strokeStyle = c; g.lineWidth = w; for (let k = 0; k < 4; k++) { g.save(); g.rotate((k * Math.PI) / 2); g.beginPath(); g.moveTo(9, -32); g.quadraticCurveTo(11, -11, 32, -9); g.stroke(); g.restore(); } }
+  g.restore();
+}
+function vignette(g, col, a) {
+  const rg = g.createRadialGradient(W / 2, H / 2, 260, W / 2, H / 2, 820); rg.addColorStop(0, rgba(col, 0)); rg.addColorStop(1, rgba(col, a)); g.fillStyle = rg; g.fillRect(0, 0, W, H);
+}
+
+/* ---------- 黑洞先生（canvas 畫，不用圖）：金色軟呢帽、藍紫星雲、半闔眼的紳士室友 ---------- */
+const HOLE = { vis: 0, x: 400, y: 288, s: 1.2, line: '', lineUntil: 0, talkUntil: 0, eatUntil: 0, showUntil: 0, blink: 0, nextBlink: 3, nextIdle: 8 };
+const HOLE_DOTS = Array.from({ length: 22 }, (_, i) => [((i * 137) % 100) / 100, ((i * 61) % 100) / 100, 1.2 + (i % 4)]);
+const DASH = [18, 26], NODASH = [];
+function holeSay(text, sec = 2.4) { HOLE.line = text; HOLE.lineUntil = S.t + sec; HOLE.talkUntil = S.t + Math.min(sec, 0.25 + text.length * 0.12); }
+function holeDisk(g, R, front) {
+  g.save(); g.rotate(-0.16);
+  for (let i = 0; i < 5; i++) {
+    const rx = R * (1.5 + i * 0.12), ry = R * (0.32 + i * 0.03);
+    g.strokeStyle = `hsla(${258 + i * 14 + 10 * Math.sin(S.t * 2 + i)},95%,${62 - i * 5}%,${0.85 - i * 0.1})`; g.lineWidth = 9 - i;
+    g.setLineDash(i % 2 ? DASH : NODASH); g.lineDashOffset = -S.t * (60 + i * 25);
+    g.beginPath(); g.ellipse(0, 0, rx, ry, 0, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2); g.stroke();
+  }
+  g.setLineDash(NODASH); g.restore();
+}
+function drawHole(g, x, y, s, a) {
+  if (a <= 0.01) return;
+  const R = 92, talking = S.t < HOLE.talkUntil, eating = S.t < HOLE.eatUntil, bd = S.t - HOLE.blink;
+  g.save(); g.translate(x, y + Math.sin(S.t * 1.6) * 8); g.scale(s, s); g.globalAlpha = a;
+  holeDisk(g, R, false);
+  g.shadowColor = '#9a7bff'; g.shadowBlur = 26;
+  const bg = g.createRadialGradient(-24, -30, 8, 0, 0, R); bg.addColorStop(0, '#4b3a9a'); bg.addColorStop(0.45, '#1d1050'); bg.addColorStop(1, '#07031a');
+  g.fillStyle = bg; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.shadowBlur = 0;
+  g.save(); g.beginPath(); g.arc(0, 0, R - 2, 0, 7); g.clip();            // 星雲斑點慢慢轉
+  for (const [px, py, r] of HOLE_DOTS) { const an = px * 6.283 + S.t * 0.25, rr = py * R; g.fillStyle = r > 3 ? 'rgba(255,170,240,.55)' : 'rgba(170,220,255,.8)'; g.beginPath(); g.arc(Math.cos(an) * rr, Math.sin(an) * rr * 0.9, r, 0, 7); g.fill(); }
+  const neb = g.createRadialGradient(30, 30, 4, 30, 30, 70); neb.addColorStop(0, 'rgba(120,90,255,.35)'); neb.addColorStop(1, 'rgba(120,90,255,0)'); g.fillStyle = neb; g.fillRect(-R, -R, 2 * R, 2 * R);
+  g.restore();
+  g.lineWidth = 3; g.strokeStyle = '#b9a2ff'; g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke();
+  // 眼睛：半闔眼，眼珠看向格莉奇（右邊）
+  const lid = eating ? 0.2 : bd < 0.14 ? 1 : 0.5;                   // 吃東西時眼睛睜開一點
+  for (const ex of [-32, 30]) {
+    g.save(); g.translate(ex, 4);
+    g.beginPath(); g.ellipse(0, 0, 18, 15, 0, 0, 7); g.save(); g.clip();
+    g.fillStyle = '#fff'; g.fillRect(-20, -16, 40, 32);
+    g.fillStyle = '#1a1036'; g.beginPath(); g.arc(6, 4, 9, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(9, 1, 3, 0, 7); g.fill();
+    g.fillStyle = '#2a1a62'; g.fillRect(-20, -16, 40, 30 * lid + 1);
+    g.restore();
+    g.strokeStyle = '#e8dcff'; g.lineWidth = 3.5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-19, -15 + 30 * lid); g.quadraticCurveTo(0, -12 + 30 * lid, 19, -15 + 30 * lid); g.stroke();
+    g.restore();
+  }
+  g.fillStyle = 'rgba(255,130,190,.45)'; for (const bx of [-56, 54]) { g.beginPath(); g.ellipse(bx, 32, 14, 7, 0, 0, 7); g.fill(); }
+  g.fillStyle = '#05020c'; g.strokeStyle = '#e8dcff'; g.lineWidth = 2.5;     // 嘴
+  if (eating) { const r = 24 + 4 * Math.sin(S.t * 18); g.beginPath(); g.ellipse(0, 46, r, r * 0.8, 0, 0, 7); g.fill(); g.stroke(); g.strokeStyle = 'rgba(160,120,255,.8)'; g.beginPath(); g.arc(0, 46, r * 0.5, S.t * 9, S.t * 9 + 4); g.stroke(); }
+  else if (talking && Math.floor(S.t * 9) % 2) { g.beginPath(); g.ellipse(0, 44, 11, 8, 0, 0, 7); g.fill(); g.stroke(); }
+  else { g.beginPath(); g.moveTo(-12, 40); g.quadraticCurveTo(-6, 47, 0, 41); g.quadraticCurveTo(6, 47, 12, 40); g.stroke(); }
+  // 金色軟呢帽
+  g.save(); g.translate(8, -R + 10); g.rotate(-0.14);
+  const hat = g.createLinearGradient(0, -60, 0, 10); hat.addColorStop(0, '#ffe58a'); hat.addColorStop(1, '#c8901e');
+  g.fillStyle = hat; g.strokeStyle = '#5a3a10'; g.lineWidth = 3.5;
+  g.beginPath(); g.ellipse(0, 0, 78, 15, 0, 0, 7); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(-46, -2); g.bezierCurveTo(-50, -40, -40, -58, -14, -56); g.quadraticCurveTo(0, -46, 14, -56); g.bezierCurveTo(40, -58, 50, -40, 46, -2); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#5a3a10'; g.fillRect(-46, -16, 92, 12); g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(-36, -50, 8, 30);
+  g.restore();
+  holeDisk(g, R, true);
+  g.restore();
+}
+function holeBubble(g, x, y) {
+  if (S.t > HOLE.lineUntil || !HOLE.line) return;
+  const a = clamp((HOLE.lineUntil - S.t) / 0.3) * clamp(HOLE.vis);
+  g.save(); g.globalAlpha = a; g.font = '700 24px "Noto Sans TC",sans-serif';
+  const lines = wrap(g, HOLE.line, 330); let mw = 0; for (const l of lines) mw = Math.max(mw, g.measureText(l).width);
+  const w = mw + 40, h = lines.length * 32 + 24, bx = clamp(x - w / 2, 10, W - w - 10), by = Math.max(8, y - h);
+  g.fillStyle = 'rgba(30,18,70,.94)'; g.strokeStyle = '#ffd35a'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(bx, by, w, h, 14); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(x - 14, by + h - 1); g.lineTo(x - 4, by + h + 18); g.lineTo(x + 14, by + h - 1); g.fill();
+  g.fillStyle = '#fff4d6'; g.textAlign = 'left'; g.textBaseline = 'top'; lines.forEach((l, i) => g.fillText(l, bx + 20, by + 13 + i * 32));
+  g.restore();
+}
+function holeLayer(g) {                                          // 畫在 BACK（她後面）
+  const want = S.layout === 'duo' || S.t < HOLE.showUntil ? 1 : 0;
+  HOLE.vis += (want - HOLE.vis) * 0.12; if (HOLE.vis < 0.01) return;
+  if (S.t > HOLE.nextBlink) { HOLE.blink = S.t; HOLE.nextBlink = S.t + rnd(2.5, 5); }
+  if (!LIVE_MODE && S.layout === 'duo' && S.t > HOLE.nextIdle) {   // 同框時偶爾自己講一句（直播時由大腦決定）
+    if (S.t > HOLE.lineUntil + 2 && !timeline.length) holeSay(['今天也有忘掉的東西嗎？我不急。', '我在消化，請小聲一點。', '帽子歪了嗎？……沒有就好。', '你剛剛那句很好笑，我會記得。'][Math.floor(S.t / 13) % 4], 3);
+    HOLE.nextIdle = S.t + rnd(11, 16);
+  }
+  const duo = S.layout === 'duo', x = duo ? HOLE.x : 300 - (1 - HOLE.vis) * 420, y = duo ? HOLE.y : 330, s = duo ? HOLE.s : 1.05;
+  drawHole(g, x, y, s, clamp(HOLE.vis * 1.4));
+  if (duo) { g.save(); g.globalAlpha = HOLE.vis; g.fillStyle = 'rgba(30,18,70,.85)'; g.strokeStyle = '#ffd35a'; g.lineWidth = 2; g.beginPath(); g.roundRect(x - 62, y + 140, 124, 34, 17); g.fill(); g.stroke(); txt(g, '黑洞先生', x, y + 157, 19, '#ffe58a', '#1b0f36', 4); g.restore(); }
+  holeBubble(g, x + 30, y - 160 * s);
+}
+
+/* ---------- 新聞播報台 ---------- */
+const NEWS = {
+  list: [
+    { k: '快訊', h: '格莉奇記憶體又滿了', s: '專家：可能是早餐吃了太多位元組', icon: 'chip' },
+    { k: '獨家', h: '黑洞先生昨晚只吃點心', s: '本人表示：只吃已經被忘掉的，很有禮貌', icon: 'hole' },
+    { k: '氣象', h: '今晚八成會下糖果雨', s: '氣象局：請攜帶大一點的袋子', icon: 'candy' },
+    { k: '社會', h: 'AI 主播破案，兇手是自己', s: '警方：已結案，嫌犯表示自己很可愛', icon: 'chip' },
+  ],
+  i: 0, at: -9, custom: null, canvas: null, tex: null, drawn: null, tickerText: '', tickerW: 0, tickerKey: '', clock: '', clockAt: -9,
+};
+function newsNow() { return NEWS.custom || NEWS.list[NEWS.i % NEWS.list.length]; }
+function setNews(h, s = '', k = '快訊', icon = 'chip') { NEWS.custom = h ? { k, h, s, icon } : null; NEWS.at = S.t; }
+function newsTex() {                                             // 投影螢幕上的新聞圖卡，標題換了才重畫
+  const n = newsNow(); if (NEWS.drawn === n && NEWS.tex) return NEWS.tex;
+  if (!NEWS.canvas) { NEWS.canvas = document.createElement('canvas'); NEWS.canvas.width = W; NEWS.canvas.height = H; }
+  const g = NEWS.canvas.getContext('2d'), bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0e1f52'); bg.addColorStop(1, '#30105a');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(120,200,255,.12)'; g.lineWidth = 2; for (let x = 0; x < W; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  g.fillStyle = '#e8294f'; g.fillRect(0, 40, W, 120); txt(g, 'BREAKING NEWS ・ ' + n.k, W / 2, 100, 64, '#fff', '#7a0020', 8);
+  if (n.icon === 'hole') drawHole(g, 290, 450, 1.45, 1);
+  else if (n.icon === 'candy') { for (let i = 0; i < 7; i++) { g.save(); g.translate(150 + (i % 3) * 140, 330 + Math.floor(i / 3) * 120); g.rotate(i); g.fillStyle = ['#ff8ad0', '#8ef0ff', '#ffe27a', '#b79bff'][i % 4]; g.strokeStyle = '#4a1840'; g.lineWidth = 5; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 22, 0); g.lineTo(sd * 52, -22); g.lineTo(sd * 52, 22); g.closePath(); g.fill(); g.stroke(); } g.beginPath(); g.arc(0, 0, 30, 0, 7); g.fill(); g.stroke(); g.restore(); } }
+  else { g.fillStyle = '#8ef0ff'; for (let i = 0; i < 5; i++) { g.fillRect(80, 290 + i * 64, 40, 10); g.fillRect(460, 290 + i * 64, 40, 10); } g.fillStyle = '#1e3a7a'; g.strokeStyle = '#8ef0ff'; g.lineWidth = 8; g.beginPath(); g.roundRect(120, 260, 340, 340, 30); g.fill(); g.stroke(); txt(g, '4KB', 290, 430, 110, '#8ef0ff', '#0e1f52', 10); }
+  g.font = '900 86px "Noto Sans TC",sans-serif'; const lines = n.h.split(/(?<=，)/).flatMap((part) => wrap(g, part, 640)).slice(0, 3);   // 有逗號就在逗號後換行
+  g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  lines.forEach((l, i) => { g.lineWidth = 10; g.strokeStyle = '#1b0f36'; g.strokeText(l, 570, 300 + i * 110); g.fillStyle = '#fff'; g.fillText(l, 570, 300 + i * 110); });
+  g.font = '700 40px "Noto Sans TC",sans-serif'; g.fillStyle = '#ffe27a'; wrap(g, n.s, 640).slice(0, 2).forEach((l, i) => g.fillText(l, 570, 300 + lines.length * 110 + i * 52));
+  NEWS.tex = texture(NEWS.canvas, NEWS.tex || undefined); NEWS.drawn = n; return NEWS.tex;
+}
+function newsDesk(g) {                                           // 她前面的主播桌（跟著鏡頭）
+  g.save(); camCanvas(g);
+  const top = g.createLinearGradient(0, 626, 0, 656); top.addColorStop(0, '#eaf4ff'); top.addColorStop(1, '#9fb8e8');
+  g.fillStyle = top; g.beginPath(); g.moveTo(720, 628); g.lineTo(1290, 628); g.lineTo(1310, 656); g.lineTo(700, 656); g.closePath(); g.fill();
+  const fr = g.createLinearGradient(0, 656, 0, 730); fr.addColorStop(0, '#1b2f78'); fr.addColorStop(1, '#0c143a');
+  g.fillStyle = fr; g.fillRect(700, 656, 610, 80);
+  g.shadowColor = '#5fe8ff'; g.shadowBlur = 14; g.fillStyle = '#5fe8ff'; g.fillRect(700, 656, 610, 4); g.shadowBlur = 0;
+  g.fillStyle = '#e8294f'; g.beginPath(); g.roundRect(880, 664, 94, 14, 4); g.fill();
+  txt(g, 'GNN', 927, 671, 13, '#fff', '#7a0020', 2); g.textAlign = 'left'; g.font = '700 14px "Noto Sans TC",sans-serif'; g.fillStyle = '#cfe6ff'; g.fillText('格莉奇新聞網', 984, 671);
+  g.restore();
+}
+function newsHud(g) {                                            // 下標題、跑馬燈、台標（不跟鏡頭）
+  const n = newsNow(), since = S.t - NEWS.at;
+  if (!NEWS.custom && since > 9) { NEWS.i++; NEWS.at = S.t; }
+  const sl = 1 - smooth(since / 0.45);
+  g.save(); g.translate(-800 * sl, 0);
+  g.fillStyle = '#e8294f'; g.beginPath(); g.moveTo(34, 548); g.lineTo(178, 548); g.lineTo(162, 610); g.lineTo(34, 610); g.closePath(); g.fill();
+  txt(g, n.k, 100, 579, 34, '#fff', '#7a0020', 5);
+  g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.moveTo(172, 548); g.lineTo(800, 548); g.lineTo(784, 610); g.lineTo(156, 610); g.closePath(); g.fill();
+  g.font = '900 36px "Noto Sans TC",sans-serif'; const hs = Math.min(36, Math.floor((590 / Math.max(1, g.measureText(n.h).width)) * 36));
+  g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `900 ${hs}px "Noto Sans TC",sans-serif`; g.fillStyle = '#16123a'; g.fillText(n.h, 188, 580);
+  g.fillStyle = 'rgba(12,20,58,.94)'; g.fillRect(34, 610, 740, 40); g.font = '700 22px "Noto Sans TC",sans-serif'; g.fillStyle = '#ffe27a'; g.fillText(n.s, 50, 631);
+  g.restore();
+  // 跑馬燈：觀眾留言＋假新聞
+  const key = CHAT.length + ':' + (CHAT.length ? CHAT[CHAT.length - 1].at : 0);
+  g.font = '700 22px "Noto Sans TC",sans-serif';
+  if (key !== NEWS.tickerKey) {
+    NEWS.tickerKey = key;
+    const msgs = CHAT.slice(-6).map((c) => `${c.name}：${c.msg}`);
+    NEWS.tickerText = [...msgs, '本台記者格莉奇為您報導', '明日預報：晴時多雲偶陣糖', '黑洞先生提醒：忘掉的東西不要亂丟'].join('　◆　');
+    NEWS.tickerW = g.measureText(NEWS.tickerText).width;
+  }
+  g.fillStyle = 'rgba(8,12,40,.95)'; g.fillRect(0, 682, W, 38); g.fillStyle = '#ffd257'; g.fillRect(0, 682, 150, 38);
+  g.save(); g.beginPath(); g.rect(150, 682, W - 150, 38); g.clip(); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#eaf6ff';
+  const off = (S.t * 110) % (NEWS.tickerW + W - 150); g.fillText(NEWS.tickerText, W - off, 701); g.restore();
+  txt(g, '最新留言', 75, 701, 22, '#1b0f36', '#ffd257', 1);
+  // 台標＋時鐘
+  if (S.t - NEWS.clockAt > 1) { const d = new Date(); NEWS.clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; NEWS.clockAt = S.t; }
+  g.fillStyle = '#e8294f'; g.beginPath(); g.roundRect(24, 18, 96, 36, 6); g.fill();
+  g.fillStyle = Math.sin(S.t * 5) > 0 ? '#fff' : '#ffb0bc'; g.beginPath(); g.arc(44, 36, 7, 0, 7); g.fill(); txt(g, 'LIVE', 82, 37, 20, '#fff', '#7a0020', 3);
+  g.fillStyle = 'rgba(12,20,58,.88)'; g.beginPath(); g.roundRect(124, 18, 270, 36, 6); g.fill();
+  g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '700 20px "Noto Sans TC",sans-serif'; g.fillStyle = '#cfe6ff'; g.fillText(`GNN 格莉奇新聞台　${NEWS.clock}`, 138, 37);
+}
+
+/* ---------- 大頭特寫：漫畫反應背景，顏色跟著表情 ---------- */
+const MOOD = { angry: ['#ff6a7a', '#5a0a1e'], cry: ['#7aa4ff', '#0e1a4a'], shy: ['#ffb0e0', '#5a1040'], shock: ['#f4f4ff', '#3a3a5a'], dizzy: ['#c9b0ff', '#2a1458'], star: ['#ffe9a0', '#6a3a00'], smug: ['#a8ffd0', '#0a3a2a'] };
+function closeupBack(g, a) {
+  const [c0, c1] = MOOD[S.expr] || ['#d4bcff', '#2a1458'], [cx, cy] = camMap(...herRaw(1040, 380));
+  g.save(); g.globalAlpha = a;
+  const rg = g.createRadialGradient(cx, cy, 40, cx, cy, 900); rg.addColorStop(0, c0); rg.addColorStop(1, c1); g.fillStyle = rg; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,255,255,.13)'; const rot = S.t * 0.15;          // 轉動的放射光
+  for (let i = 0; i < 18; i++) { const an = rot + (i * Math.PI) / 9; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(an) * 1600, cy + Math.sin(an) * 1600); g.lineTo(cx + Math.cos(an + 0.14) * 1600, cy + Math.sin(an + 0.14) * 1600); g.closePath(); g.fill(); }
+  g.fillStyle = 'rgba(20,8,40,.16)';                                        // 網點
+  for (let y = 18; y < H; y += 36) for (let x = 18 + ((y / 36) % 2) * 18; x < 520; x += 36) { const r = 7 * (1 - x / 520); if (r > 0.6) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }
+  g.restore();
+}
+function closeupHud(g, a) {
+  g.save(); g.globalAlpha = a; g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineCap = 'square';
+  for (const [x, y, dx, dy] of [[30, 30, 1, 1], [W - 30, 30, -1, 1], [30, H - 30, 1, -1], [W - 30, H - 30, -1, -1]]) { g.beginPath(); g.moveTo(x + dx * 60, y); g.lineTo(x, y); g.lineTo(x, y + dy * 60); g.stroke(); }
+  g.fillStyle = '#ff3355'; if (Math.sin(S.t * 4) > -0.3) { g.beginPath(); g.arc(62, 62, 10, 0, 7); g.fill(); }
+  txt(g, 'REC', 106, 63, 24, '#fff', '#1b0f36', 4); txt(g, '大頭特寫', W - 110, 63, 24, '#fff', '#1b0f36', 5);
+  const c = CHAT[CHAT.length - 1];                                          // 她在反應的那則留言
+  if (c && S.t - c.at < 20) {
+    g.font = '700 26px "Noto Sans TC",sans-serif'; const lines = wrap(g, `${c.name}：${c.msg}`, 330).slice(0, 3), k = back((S.t - c.at) / 0.3);
+    g.translate(60, 110); g.rotate(-0.04); g.scale(k, k);
+    g.fillStyle = 'rgba(255,255,255,.95)'; g.strokeStyle = '#1b0f36'; g.lineWidth = 4; g.beginPath(); g.roundRect(0, 0, 370, lines.length * 36 + 30, 16); g.fill(); g.stroke();
+    g.fillStyle = '#1b0f36'; g.textAlign = 'left'; g.textBaseline = 'top'; lines.forEach((l, i) => g.fillText(l, 18, 16 + i * 36));
+  }
+  g.restore();
+}
+
+/* ---------- Larch 邀請卡（格莉奇是 Larch 合作宣傳大使）：幾秒後自動收起，不常駐 ---------- */
+const LARCH_URL = 'https://larch.ink/?invite=hrpi7cvc';
+// 上面網址的 QR（版本 3、M 級糾錯，由 segno 產生）：29 列，每列 29 個模組，十六進位、右邊補 0
+const LARCH_QR = ['fe7a73f8', '8278c208', 'ba1b5ae8', 'ba2c3ae8', 'ba3802e8', '82d93a08', 'feaaabf8', '006dd800', '96d29500', '78a54e48', '738e9370', '54643c30', 'da52fa58', 'd83e3c00', '3aaecd78', 'ccf8ef50', 'aa9cc510', '2c56cf48', 'a2822198', '38f2db18', '87589fa0', '0092f8b8', 'fe38ea90', '82f298f8', 'ba204f88', 'baecfbf0', 'ba2268e8', '82795b10', 'feef4b50'].map((h) => parseInt(h, 16));
+function drawQR(g, x, y, cell) {                                 // 白底含 4 格留白，模組對齊整數像素，掃得到
+  const n = 29, q = 4; g.fillStyle = '#fff'; g.fillRect(x, y, (n + 2 * q) * cell, (n + 2 * q) * cell); g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if ((LARCH_QR[r] >>> (31 - c)) & 1) g.fillRect(x + (q + c) * cell, y + (q + r) * cell, cell, cell);
+}
+function larchCard(sec = 9) {
+  const dur = clamp(sec, 3, 20);
+  fx(dur, (g, u, left) => {
+    const k = u < 0.35 ? back(u / 0.35) : 1, out = smooth(left / 0.35), x = 40, y = 96, w = 800, h = 340;
+    g.save(); g.translate(x + w / 2, y + h / 2); g.scale(k * out, k * out); g.translate(-x - w / 2, -y - h / 2);   // 只縮放、不旋轉，QR 才掃得到
+    g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 24; g.fillStyle = '#fffaf0'; g.beginPath(); g.roundRect(x, y, w, h, 22); g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = '#3c8a4a'; g.lineWidth = 6; g.stroke();
+    g.fillStyle = '#3c8a4a'; g.beginPath(); g.roundRect(x, y, w, 62, [22, 22, 0, 0]); g.fill();
+    g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = '900 32px "Noto Sans TC",sans-serif'; g.fillText('Larch 邀請　格莉奇是宣傳大使', x + 26, y + 32);
+    g.fillStyle = '#1b2a1e'; g.font = '700 30px "Noto Sans TC",sans-serif'; g.fillText('用格莉奇的邀請連結', x + 28, y + 106); g.fillText('新註冊 Larch，送', x + 28, y + 148);
+    g.font = '900 42px "Noto Sans TC",sans-serif'; g.fillStyle = '#d2541c'; g.fillText('50 松果幣＋7 天 Pro', x + 28, y + 200);
+    g.font = '700 22px "Noto Sans TC",sans-serif'; g.fillStyle = '#6a6a6a'; g.fillText('已有帳號不適用', x + 30, y + 246);
+    g.font = '700 26px ui-monospace,"Noto Sans TC",monospace'; g.fillStyle = '#1b2a1e'; g.fillText('larch.ink/?invite=hrpi7cvc', x + 28, y + 296);
+    drawQR(g, x + w - 7 * 37 - 22, y + 74, 7);                     // 37 格 × 7 像素 = 259
+    g.restore();
+  });
+}
+
+/* ---------- 觀眾特效：粒子池固定 160 顆，每幀不配置新物件 ---------- */
+const VP = Array.from({ length: 160 }, () => ({ on: false, kind: '', x: 0, y: 0, vx: 0, vy: 0, r: 0, vr: 0, s: 0, t: 0, life: 0, ch: '', c: '', hx: 0, hy: 0, n: 0 }));
+function vp(kind, x, y, vx, vy, life, s, ch = '', c = '#fff') {
+  for (const p of VP) if (!p.on) { p.on = true; p.kind = kind; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = life; p.t = 0; p.s = s; p.ch = ch; p.c = c; p.r = rnd(-0.4, 0.4); p.vr = rnd(-3, 3); p.n = 0; return p; }
+  return null;                                                   // 池滿就不放，不會越積越多
+}
+const THROWN = [];                                               // 飛行中的投擲物（最多 8 個）
+const ITEMS = {
+  tomato: { name: '番茄', word: '噗啾！', col: '#ff3b3b', face: 'cry', line: '……我的臉變成番茄醬口味了。' },
+  egg: { name: '雞蛋', word: '啪！', col: '#ffe07a', face: 'shock', line: '蛋、蛋黃流進天線了啦！' },
+  slipper: { name: '拖鞋', word: '咚！', col: '#5ab0ff', face: 'dizzy', line: '是誰！拖鞋不是這樣用的！' },
+  flower: { name: '花', word: '欸嘿', col: '#ff8ad0', face: 'shy', line: '送、送我的嗎……謝謝。' },
+  candy: { name: '糖果', word: '好吃！', col: '#ffd257', face: 'star', line: '接住了！這顆是我的！' },
+};
+function drawItem(g, item, x, y, s, rot) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s); g.lineWidth = 4; g.strokeStyle = '#3a1030';
+  if (item === 'tomato') { g.fillStyle = '#ff3b3b'; g.beginPath(); g.arc(0, 0, 26, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#3cc860'; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(Math.cos(i * 1.26) * 9, -24 + Math.sin(i * 1.26) * 5, 9, 4, i * 1.26, 0, 7); g.fill(); } g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(-9, -8, 6, 0, 7); g.fill(); }
+  else if (item === 'egg') { g.fillStyle = '#fffaf0'; g.beginPath(); g.ellipse(0, 0, 20, 26, 0, 0, 7); g.fill(); g.stroke(); }
+  else if (item === 'slipper') { g.fillStyle = '#5ab0ff'; g.beginPath(); g.roundRect(-18, -34, 36, 68, 18); g.fill(); g.stroke(); g.strokeStyle = '#ff5f7e'; g.lineWidth = 7; g.beginPath(); g.moveTo(-16, -8); g.lineTo(0, -22); g.lineTo(16, -8); g.stroke(); }
+  else if (item === 'flower') { g.strokeStyle = '#3cc860'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 8); g.lineTo(0, 44); g.stroke(); g.strokeStyle = '#3a1030'; g.lineWidth = 3; for (let i = 0; i < 5; i++) { g.fillStyle = '#ff8ad0'; g.beginPath(); g.ellipse(Math.cos(i * 1.26) * 15, Math.sin(i * 1.26) * 15, 12, 9, i * 1.26, 0, 7); g.fill(); g.stroke(); } g.fillStyle = '#ffe27a'; g.beginPath(); g.arc(0, 0, 9, 0, 7); g.fill(); g.stroke(); }
+  else { g.fillStyle = '#ffd257'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 12, 0); g.lineTo(sd * 30, -14); g.lineTo(sd * 30, 14); g.closePath(); g.fill(); g.stroke(); } g.beginPath(); g.arc(0, 0, 17, 0, 7); g.fill(); g.stroke(); }
+  g.restore();
+}
+function hitReact(item) {
+  const it = ITEMS[item], [x, y] = HP(1040, 330);
+  face(it.face, 1.8); kick(item === 'flower' || item === 'candy' ? 0.8 : 2.2); badge(item === 'flower' ? '♡' : '!?', it.col);
+  if (item !== 'flower' && item !== 'candy') { S.shake = 0.35; S.hop = S.t; }
+  bigWord(it.word, x - 190, y - 130, 70, it.col, 1.2, 0, -0.15);
+  for (let i = 0; i < 14; i++) { const a = rnd(0, 6.283), v = rnd(160, 420); vp(item === 'flower' ? 'heart' : item === 'candy' ? 'spark' : 'drop', x, y, Math.cos(a) * v, Math.sin(a) * v - 120, rnd(0.6, 1.1), rnd(8, 16), '', it.col); }
+  if (item === 'tomato' || item === 'egg') { const p = vp('splat', 0, 0, 0, 0, 2.2, 1, '', it.col); if (p) { p.hx = rnd(1000, 1070); p.hy = rnd(340, 390); } }
+  if (item === 'slipper') bonkFx(0, 2);
+  at(0.9, () => say(it.line, 1.8));
+}
+function vpStep(dt) {
+  for (const p of VP) {
+    if (!p.on) continue; p.t += dt; if (p.t >= p.life) { p.on = false; continue; }
+    if (p.kind === 'splat') continue;
+    if (p.kind === 'heart') { p.vy -= 40 * dt; p.x += (p.vx + Math.sin(p.t * 4 + p.r * 9) * 40) * dt; p.y += p.vy * dt; continue; }
+    p.vy += (p.kind === 'emoji' ? 60 : 900) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+    if (p.kind === 'emoji') { p.vy = Math.min(p.vy, 330); p.x += Math.sin(p.t * 2 + p.vr) * 30 * dt; }
+    if (p.kind === 'coin' && p.y > 690 - (p.n % 5) * 6) { p.y = 690 - (p.n % 5) * 6; p.vy *= -0.42; p.vx *= 0.6; if (Math.abs(p.vy) < 40) { p.vy = 0; p.vx = 0; } }
+  }
+  for (let i = THROWN.length - 1; i >= 0; i--) {
+    const o = THROWN[i]; o.t += dt;
+    if (!o.hit && o.t >= o.dur) { o.hit = true; hitReact(o.item); }
+    if (o.t > o.dur + 0.9) THROWN.splice(i, 1);
+  }
+}
+function vpDraw(g) {
+  for (const p of VP) {
+    if (!p.on) continue; const a = clamp((p.life - p.t) / 0.35);
+    if (p.kind === 'emoji') { g.save(); g.globalAlpha = a; g.translate(p.x, p.y); g.rotate(p.r * 0.3); g.font = `${Math.round(p.s)}px "Noto Color Emoji","Apple Color Emoji",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(p.ch, 0, 0); g.restore(); }
+    else if (p.kind === 'coin') {
+      const w = Math.abs(Math.cos(p.t * 9 + p.vr)) * p.s; g.globalAlpha = a;
+      g.fillStyle = '#b07a12'; g.beginPath(); g.ellipse(p.x, p.y, Math.max(2, w), p.s, 0, 0, 7); g.fill();
+      g.fillStyle = '#ffd84a'; g.beginPath(); g.ellipse(p.x - 1, p.y - 1, Math.max(1, w * 0.84), p.s * 0.84, 0, 0, 7); g.fill();
+      if (w > p.s * 0.5) { g.fillStyle = '#b07a12'; g.font = `900 ${Math.round(p.s * 1.1)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('G', p.x - 1, p.y); }
+      g.globalAlpha = 1;
+    }
+    else if (p.kind === 'heart') heart(g, p.x, p.y, p.s * 2, a, p.c);
+    else if (p.kind === 'spark') { g.globalAlpha = a; star5(g, p.x, p.y, p.s, p.c, p.r); g.globalAlpha = 1; }
+    else if (p.kind === 'drop') { g.globalAlpha = a; g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.s * 0.8, 0, 7); g.fill(); g.globalAlpha = 1; }
+    else if (p.kind === 'splat') {
+      const [x, y] = HP(p.hx, p.hy), z = HZ() * Math.max(0.05, back(p.t / 0.15)); g.globalAlpha = a * 0.92; g.fillStyle = p.c;
+      g.beginPath(); for (let i = 0; i < 12; i++) { const an = (i / 12) * 6.283, r = (i % 2 ? 24 : 40) * z; g.lineTo(x + Math.cos(an) * r, y + Math.sin(an) * r * 0.85); } g.closePath(); g.fill();
+      for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(x - 20 * z + i * 20 * z, y + (30 + p.t * 30 * (1 + i)) * z, 6 * z, 10 * z, 0, 0, 7); g.fill(); }
+      if (p.c === '#ffe07a') { g.fillStyle = '#ffae00'; g.beginPath(); g.arc(x, y, 14 * z, 0, 7); g.fill(); }
+      g.globalAlpha = 1;
+    }
+  }
+  for (const o of THROWN) {
+    const [tx, ty] = HP(1040, 330), u = clamp(o.t / o.dur), x = o.sx + (tx - o.sx) * u, y = o.sy + (ty - o.sy) * u - Math.sin(u * Math.PI) * 260;
+    if (!o.hit) drawItem(g, o.item, x, y, 1.3, o.t * 12);
+    if (o.t < o.dur + 0.6) { g.globalAlpha = clamp((o.dur + 0.6 - o.t) / 0.3); txt(g, `${o.name} 丟了${ITEMS[o.item].name}！`, clamp(o.sx, 180, W - 180), 640, 28, '#fff', '#1b0f36', 6); g.globalAlpha = 1; }
+  }
+}
+// 以後接聊天室：LAB.viewerFx(種類, { name, n, chars, item })，種類：emoji_rain、coins、hearts、throw。回傳 true 表示有演
+function viewerFx(kind, o = {}) {
+  const name = String(o.name || '觀眾').slice(0, 10);
+  if (kind === 'emoji_rain') {
+    const chars = o.chars?.length ? o.chars : ['😂', '💖', '👏', '✨', '🍬', '🤣'], n = Math.min(80, o.n || 36);
+    for (let i = 0; i < n; i++) if (!vp('emoji', rnd(20, W - 20), rnd(-300, -30), rnd(-20, 20), rnd(60, 160), rnd(3.4, 4.6), rnd(36, 60), chars[i % chars.length])) break;
+    popText(`${name} 下了表情雨`, 640, 96, 34, '#ffe27a', 1.8); at(0.9, () => { if (!S.expr && !S.pose) face('star', 1.4); });
+    return true;
+  }
+  if (kind === 'coins') {
+    const n = Math.min(60, o.n || 30);
+    for (let i = 0; i < n; i++) { const p = vp('coin', rnd(560, 1260), rnd(-320, -20), rnd(-60, 60), rnd(0, 120), rnd(3.2, 4.2), rnd(13, 19)); if (!p) break; p.n = i; }
+    popText(`${name} 送了 ${n} 枚金幣`, 640, 96, 34, '#ffd84a', 1.8);
+    at(0.6, () => { face('star', 2); kick(1.5); S.hop = S.t; badge('$$$', '#ffd84a'); say('金、金幣！是給我的嗎！', 1.6); const [x, y] = HP(870, 250); bigWord(`+${n}`, x, y, 70, '#ffd84a', 1.4, 0, -0.12); });
+    return true;
+  }
+  if (kind === 'hearts') {
+    const n = Math.min(40, o.n || 24);
+    for (let i = 0; i < n; i++) { const [x] = HP(rnd(820, 1260), 600); if (!vp('heart', x, rnd(700, 860), rnd(-30, 30), rnd(-260, -160), rnd(2.2, 3.2), rnd(10, 18), '', ['#ff7ab8', '#ff9ad8', '#ff5f7e'][i % 3])) break; }
+    popText(`${name} 送了愛心`, 640, 96, 34, '#ff9ad8', 1.6); at(0.5, () => face('shy', 1.6));
+    return true;
+  }
+  if (kind === 'throw') {
+    const item = ITEMS[o.item] ? o.item : 'tomato'; if (THROWN.length >= 8) return false;
+    const big = BIG_LAYOUTS.has(S.layout);
+    THROWN.push({ item, name, t: 0, dur: 0.75, sx: big ? rnd(600, 820) : rnd(160, 520), sy: 760, hit: false });
+    return true;
+  }
+  return false;
+}
+
+/* ---------- 新招式：小招（1～3 秒）＋大招 ---------- */
+const NEW_SMALL = ['被敲頭', '打噴嚏', '天線冒煙', '臉紅冒煙', '偷笑', '翻白眼', '瀑布淚', '冒青筋', '震驚', '爆笑', '轟！登場'];
+const NEW_BIG = ['黑洞先生吃記憶', '情緒雲霄飛車', '超級變身', 'Larch 邀請'];
+Object.assign(MOVES, {
+  '被敲頭'() {
+    badge('咚！', '#ff8a3a');
+    fx(0.75, (g, u, left) => {                                   // 玩具槌從左上揮下來
+      const [bx, by] = HP(1062, 178), z = HZ(), sw = u < 0.17 ? -1.5 + 1.5 * (u / 0.17) ** 2 : -Math.sin((u - 0.17) * 9) * 0.25 * Math.exp(-(u - 0.17) * 5);
+      g.save(); g.globalAlpha = clamp(left / 0.2); g.translate(bx - 210 * z, by - 30 * z); g.rotate(sw); g.scale(z, z);
+      g.fillStyle = '#c98a4a'; g.strokeStyle = '#4a2410'; g.lineWidth = 4; g.beginPath(); g.roundRect(0, -8, 190, 16, 8); g.fill(); g.stroke();
+      g.fillStyle = '#ff4a5a'; g.beginPath(); g.roundRect(170, -46, 64, 92, 18); g.fill(); g.stroke(); g.fillStyle = '#ffe27a'; g.fillRect(172, -30, 60, 12); g.fillRect(172, 18, 60, 12);
+      g.restore();
+    });
+    at(0.17, () => { face('dizzy', 2.2); S.shake = 0.4; S.hop = S.t; kick(2.6); S.head.v += 30; });
+    bigWord('咚！', 800, 170, 100, '#ff8a3a', 1.1, 0.17, -0.2, { where: 'her' }); bonkFx(0.17);
+    at(1.2, () => say('……剛剛有人敲我嗎？我好像多了一個 KB。', 2));
+  },
+  '打噴嚏'() {
+    face('surprise', 1); badge('哈…', '#9ff7ff');
+    bigWord('哈……', 830, 260, 48, '#9ff7ff', 0.5, 0, -0.1, { shake: 1, where: 'her' }); bigWord('哈……！', 800, 200, 64, '#9ff7ff', 0.5, 0.45, -0.14, { shake: 2, where: 'her' });
+    at(0.3, () => { S.head.v -= 25; }); at(0.7, () => { S.head.v -= 35; });
+    at(0.95, () => { face('shock', 1.1); S.hop = S.t; S.shake = 0.6; S.glitch = 0.7; kick(3); badge('ACHOO', '#ff4a4a'); punch(1.18, 0.5); });
+    bigWord('哈啾——！！', 560, 200, 110, '#ffe27a', 1.4, 0.95, -0.1, { shake: 8 });
+    fx(1.3, (g, u, left) => {                                    // 噴出來的位元碎片
+      const [mx, my] = HP(1040, 470), z = HZ();
+      g.globalAlpha = clamp(left / 0.4);
+      for (let i = 0; i < 26; i++) { const a = Math.PI + (i / 26 - 0.5) * 1.3, d = (u * (500 + (i * 37) % 260)) * z, px = mx + Math.cos(a) * d, py = my + Math.sin(a) * d + u * u * 160; if (i % 4) { g.fillStyle = ['#8ef0ff', '#ff8ad0', '#fff'][i % 3]; g.fillRect(px, py, 10 * z, 10 * z); } else txt(g, i % 8 ? '0' : '1', px, py, 22 * z, '#8ef0ff', '#1b0f36', 3); }
+      g.globalAlpha = 1;
+    }, 0.95);
+    at(2.1, () => { face('flat', 1.4); say('……剛剛噴出去的是我的快取。', 1.8); });
+  },
+  '天線冒煙'() {
+    face('dizzy', 2.6); badge('訊號 0', '#ff8a3a'); kick(4); S.zap = S.t + 0.4; S.glitch = 0.4;
+    smokeAt(858, 205, 2.6, 0.1, '#6e6880'); smokeAt(1166, 195, 2.6, 0.2, '#6e6880');
+    fx(0.9, (g, u) => { for (const [hx, hy] of [[858, 215], [1166, 203]]) { const [x, y] = HP(hx, hy); for (let i = 0; i < 6; i++) { const a = i + u * 30; g.strokeStyle = '#ffe27a'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 40, y + Math.sin(a) * 40); g.stroke(); } } });
+    bigWord('噗咻——', 720, 160, 64, '#ddd8e8', 1.6, 0.2, -0.15, { where: 'her' });
+    fx(2.2, (g, u, left) => { const [x, y] = HP(1180, 150); g.globalAlpha = fade(u, left); g.fillStyle = 'rgba(20,12,50,.85)'; g.fillRect(x - 6, y - 70, 92, 54); for (let i = 0; i < 4; i++) { g.fillStyle = i ? '#4a4070' : '#ff4a4a'; g.fillRect(x + 6 + i * 18, y - 30 - i * 8, 12, 10 + i * 8); } txt(g, '✕', x + 70, y - 58, 26, '#ff4a4a', '#fff', 4); g.globalAlpha = 1; }, 0.3);
+    at(1.4, () => say('收訊……不良……請、請再說一次……', 1.8));
+  },
+  '臉紅冒煙'() {
+    face('shy', 2.8); badge('///', '#ff9ad8'); kick(1); S.add = [0.16, 0.0, 0.03]; at(2.6, () => (S.add = [0, 0, 0]));
+    smokeAt(1000, 170, 2.6, 0.2, '#fff'); smokeAt(1080, 165, 2.6, 0.35, '#fff');
+    bigWord('噗咻～～', 780, 170, 70, '#ff8ad0', 2, 0.3, -0.12, { where: 'her' });
+    fx(2.4, (g, u, left) => { for (const [hx, hy] of [[950, 445], [1130, 445]]) { const [x, y] = HP(hx, hy), z = HZ(); g.globalAlpha = fade(u, left) * (0.75 + 0.25 * Math.sin(u * 12)); g.strokeStyle = '#ff3d7f'; g.lineWidth = 5 * z; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(x - 22 * z + i * 16 * z, y + 12 * z); g.lineTo(x - 12 * z + i * 16 * z, y - 12 * z); g.stroke(); } } g.globalAlpha = 1; });
+    at(1.2, () => say('才、才沒有臉紅！是散熱風扇壞了！', 2));
+  },
+  '偷笑'() {
+    face('smug', 2.6); badge('嘻嘻', '#8cffbe');
+    [['噗', 880, 400, 44], ['嘻嘻', 830, 310, 54], ['呵呵呵', 770, 220, 62]].forEach(([s, x, y, sz], i) => bigWord(s, x, y, sz, '#8cffbe', 1.8 - i * 0.3, 0.2 + i * 0.4, -0.15 + i * 0.05, { shake: 2, where: 'her' }));
+    for (let i = 0; i < 7; i++) at(0.2 + i * 0.28, () => { S.head.v += i % 2 ? 14 : -14; S.ant.v += 30; });
+    for (let i = 0; i < 5; i++) popText('✧', rnd(1150, 1240), rnd(200, 380), 40, '#ffe27a', 0.9, 0.3 + i * 0.3, 0.2, 'her');
+    at(1.6, () => say('沒事，我只是想到你剛剛打錯字。', 1.8));
+  },
+  '翻白眼'() {
+    S.expr = null; S.pose = null; S.gaze = 'up'; at(2.4, () => { if (S.gaze === 'up') S.gaze = null; }); badge('……', '#9ff7ff'); S.head.v -= 18;
+    fx(2.4, (g, u, left) => {                                    // 頭上一圈轉動箭頭＋陰影直線
+      const [x, y] = HP(1040, 300), z = HZ(), a = fade(u, left), r = 40 * z, cy = y - 200 * z, a0 = -0.6 + u * 4;
+      g.globalAlpha = a; g.strokeStyle = '#fff'; g.lineWidth = 7 * z; g.beginPath(); g.arc(x, cy, r, a0, a0 + 4.2); g.stroke();
+      const e = a0 + 4.2, tx = x + Math.cos(e) * r, ty = cy + Math.sin(e) * r; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(tx + Math.cos(e) * 14 * z, ty + Math.sin(e) * 14 * z); g.lineTo(tx - Math.cos(e) * 14 * z, ty - Math.sin(e) * 14 * z); g.lineTo(tx - Math.sin(e) * 18 * z, ty + Math.cos(e) * 18 * z); g.fill();
+      g.strokeStyle = 'rgba(40,30,90,.5)'; g.lineWidth = 4 * z; for (let i = 0; i < 9; i++) { const lx = x - 120 * z + i * 30 * z; g.beginPath(); g.moveTo(lx, y - 100 * z); g.lineTo(lx, y - 100 * z + (40 + ((i * 37) % 50)) * z * smooth(u / 0.6)); g.stroke(); }
+      g.globalAlpha = 1;
+    });
+    bigWord('嘖。', 820, 300, 76, '#9ff7ff', 1.4, 0.5, -0.1, { shake: 0, where: 'her' });
+    at(1, () => say('……喔。好喔。隨便你。', 1.6));
+  },
+  '瀑布淚'() {
+    face('cry', 3); badge('嗚哇', '#5a8cff'); kick(1);
+    fx(3, (g, u, left) => {
+      const a = fade(u, left, 0.3, 0.5), z = HZ();
+      g.fillStyle = `rgba(40,70,160,${0.18 * a})`; g.fillRect(0, 0, W, H);
+      for (const [hx, dir] of [[975, -1], [1105, 1]]) {
+        const [ex, ey] = HP(hx, 420), L = Math.min(1, u / 0.35) * (H - ey + 30);
+        const grd = g.createLinearGradient(ex, ey, ex, ey + L); grd.addColorStop(0, 'rgba(200,245,255,.95)'); grd.addColorStop(1, 'rgba(110,200,255,.4)');
+        g.globalAlpha = a; g.strokeStyle = grd; g.lineCap = 'round'; g.lineWidth = 30 * z;
+        g.beginPath(); g.moveTo(ex, ey); g.bezierCurveTo(ex + dir * 70 * z, ey + L * 0.2, ex + dir * 130 * z, ey + L * 0.55, ex + dir * 150 * z + Math.sin(u * 20) * 6, ey + L); g.stroke();
+        g.fillStyle = '#e0faff'; for (let k = 0; k < 5; k++) { const q = (u * 1.6 + k / 5) % 1; g.beginPath(); g.ellipse(ex + dir * (60 + q * 90) * z, ey + q * L, 8 * z, 12 * z, 0, 0, 7); g.fill(); }
+        if (u > 0.35) for (let k = 0; k < 6; k++) { const q = (u * 2.5 + k / 6) % 1, sx = ex + dir * 150 * z; g.globalAlpha = a * (1 - q); g.beginPath(); g.arc(sx + (k - 2.5) * 22 * q * 3, H - 10 - Math.sin(q * Math.PI) * 60, 7, 0, 7); g.fill(); }
+      }
+      g.globalAlpha = 1;
+    });
+    bigWord('嗚哇啊啊啊——', 500, 150, 76, '#8ec0ff', 2.6, 0.3, -0.06, { shake: 5 });
+    at(1.4, () => say('嗚嗚……我的存檔……被我自己蓋掉了……', 2.2));
+  },
+  '冒青筋'() {
+    face('angry', 2.8); badge('怒', '#ff2d55'); S.shake = 0.5; kick(2.5); S.add = [0.1, 0, 0]; at(2.6, () => (S.add = [0, 0, 0]));
+    fx(2.8, (g, u, left) => {
+      const a = fade(u, left); vignette(g, '#ff1e3c', 0.5 * a);
+      const z = HZ(), p = 1 + 0.2 * Math.sin(u * 14);
+      vein(g, ...HP(1150, 230), 1.25 * z * p * back(u / 0.2), a); vein(g, ...HP(900, 260), 0.8 * z * (2.2 - p) * back((u - 0.25) / 0.2), a);
+    });
+    smokeAt(905, 300, 2.6, 0.3, '#fff'); smokeAt(1170, 290, 2.6, 0.4, '#fff');
+    bigWord('蛤？！', 740, 210, 110, '#ff2d55', 1.6, 0.1, -0.16, { shake: 9, where: 'her' });
+    at(1.3, () => say('誰把我的糖果換成苦瓜的！', 1.8));
+  },
+  '震驚'() {
+    face('shock', 2); badge('！？', '#fff'); S.shake = 0.8; kick(3); S.add = [0.22, 0.22, 0.28]; at(1.6, () => (S.add = [0, 0, 0])); punch(1.35, 1.4); focusLines(1.2);
+    fx(0.35, (g, u) => { g.fillStyle = `rgba(255,255,255,${0.95 * (1 - u / 0.35)})`; g.fillRect(0, 0, W, H); });
+    fx(1.4, (g, u, left) => {                                    // 背後劈下兩道閃電
+      g.globalAlpha = fade(u, left, 0.05, 0.4) * (Math.floor(u * 14) % 3 ? 1 : 0.4); g.lineJoin = 'miter';
+      for (const [x0, s] of [[700, 1], [1250, -1]]) { g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + s * 40, 140); g.lineTo(x0 - s * 10, 150); g.lineTo(x0 + s * 50, 330); g.strokeStyle = '#2a1a5a'; g.lineWidth = 18; g.stroke(); g.strokeStyle = '#fffbd0'; g.lineWidth = 8; g.stroke(); }
+      g.globalAlpha = 1;
+    });
+    bigWord('！？', 560, 260, 170, '#ff5f7e', 1.6, 0.05, -0.1, { shake: 10 });
+    at(1.5, () => say('……你、你剛剛說什麼？', 1.4));
+  },
+  '爆笑'() {
+    badge('XDDD', '#ffe27a'); S.expr = null; S.pose = null; S.gaze = 'happy'; at(2.8, () => { if (S.gaze === 'happy') S.gaze = null; });
+    if (!S.talk) S.talk = { until: S.t + 2.6, next: 0 };          // 嘴巴一直開合＝哈哈大笑
+    for (let i = 0; i < 6; i++) at(i * 0.42, () => { S.hop = S.t; kick(1.2); });
+    for (let i = 0; i < 9; i++) bigWord('哈', i % 2 ? 1200 + (i % 3) * 18 : 800 - (i % 3) * 20, 440 - (i >> 1) * 72, 64 + (i % 3) * 14, i % 2 ? '#ffe27a' : '#ff8ad0', 1, i * 0.25, i % 2 ? 0.25 : -0.25, { shake: 2, where: 'her' });
+    for (let i = 0; i < 6; i++) { const d = i % 2 ? 1 : -1; fx(0.8, (g, u, left) => { const [x, y] = HP(1040 + d * 70, 410), z = HZ(); g.globalAlpha = clamp(left / 0.3); g.fillStyle = '#bfefff'; g.beginPath(); g.arc(x + d * u * 120 * z, y - Math.sin(u * 3) * 50 * z + u * u * 120 * z, 7 * z, 0, 7); g.fill(); g.globalAlpha = 1; }, 0.3 + i * 0.35); }
+    at(2.6, () => say('哈哈哈……等等，我在笑什麼？', 1.6));
+  },
+  '轟！登場'() {
+    pose('cool', 2.6); badge('登場', '#ffe27a'); S.hop = S.t; kick(2); punch(1.22, 1.2); S.shake = 0.4;
+    fx(1.6, (g, u, left) => {                                    // 漫畫速度線
+      g.globalAlpha = fade(u, left, 0.1, 0.4) * 0.8; g.fillStyle = '#fff';
+      for (let i = 0; i < 40; i++) { const y = (i * 53) % H, l = 200 + (i * 71) % 300, x = ((i * 97 + u * 2400) % (W + l)) - l; g.fillRect(x, y, l, 3 + (i % 3)); }
+      g.globalAlpha = 1;
+    });
+    bigWord('轟', 300, 300, 220, '#ff5f7e', 1.8, 0.05, -0.12, { shake: 10 }); bigWord('！', 480, 300, 220, '#ffe27a', 1.7, 0.15, 0.1, { shake: 10 });
+    for (const [x, y, sz, d] of [[860, 160, 60, 0.3], [1220, 230, 50, 0.4], [880, 480, 44, 0.5]]) popText('✦', x, y, sz, '#ffe27a', 1, d, 0.2, 'her');
+    at(0.4, () => say('格莉奇，參上！', 1.4));
+  },
+
+  /* ----- 大招 ----- */
+  '黑洞先生吃記憶'() {
+    badge('晚餐時間', '#ffd35a'); HOLE.showUntil = S.t + 8.6; face('flat', 2.2);
+    at(0.3, () => holeSay('晚安。今天有什麼已經忘掉的東西嗎？', 2.2));
+    const CARDS = ['昨天的晚餐', '密碼第 3 碼', '作業放哪了', '剛剛要講的話'];
+    const holeAt = () => (S.layout === 'duo' ? [HOLE.x, HOLE.y + 50] : [300, 380]);
+    CARDS.forEach((s, i) => {                                    // 她先忘（卡片變灰），他才吃；還記得的那張搶回來
+      const last = i === CARDS.length - 1, tx = 600 + (i % 2) * 150, ty = 150 + i * 80;
+      fx(last ? 6.6 : 4.6 - i * 0.2, (g, u, left) => {
+        const [hx, hy] = HP(1040, 200), [bx, by] = holeAt(), out = smooth(u / 0.6);
+        let x = hx + (tx - hx) * out, y = hy + (ty - hy) * out + Math.sin(u * 3 + i) * 8, sc = 0.4 + 0.6 * out, rot = Math.sin(u * 2 + i) * 0.06;
+        const grey = u > 1.3 + i * 0.1 && !last, eat = u - (2.3 + i * 0.05);
+        if (!last && eat > 0) { const q = smooth(eat / 0.9); x += (bx - x) * q; y += (by - y) * q; sc *= 1 - q; rot += q * 8; }
+        if (last && u > 4.4) { const q = smooth((u - 4.4) / 0.8), [hx2, hy2] = HP(1040, 330); x += (hx2 - x) * q; y += (hy2 - y) * q; sc *= 1 - q * 0.8; }
+        if (sc <= 0.02) return;
+        g.save(); g.translate(x, y); g.rotate(rot); g.scale(sc, sc); g.globalAlpha = clamp(left / 0.3);
+        g.fillStyle = grey ? '#8a8698' : '#fffaf0'; g.strokeStyle = grey ? '#4a4660' : '#66e8ff'; g.lineWidth = 4; g.beginPath(); g.roundRect(-100, -32, 200, 64, 10); g.fill(); g.stroke();
+        txt(g, s, 0, 1, 26, grey ? '#e0dcea' : '#1b0f36', grey ? '#4a4660' : '#fff', 3);
+        if (grey) { g.rotate(-0.2); g.strokeStyle = '#ff4a4a'; g.lineWidth = 3; g.strokeRect(20, -48, 88, 32); txt(g, '已忘記', 64, -32, 20, '#ff4a4a', '#fff', 3); }
+        g.restore();
+      }, 0.8 + i * 0.25);
+    });
+    at(2.3, () => { face('surprise', 1.2); say('欸？我剛剛……要講什麼？', 1.6); });
+    at(3.1, () => { HOLE.eatUntil = S.t + 1.7; holeSay('那麼，失禮了。', 1.6); });
+    fx(1.8, (g, u, left) => {                                    // 吸入的漩渦
+      const [bx, by] = holeAt(); g.globalAlpha = fade(u, left);
+      for (let i = 0; i < 24; i++) { const p = (u * 0.8 + i / 24) % 1, a = i * 2.4 + p * 6, r = (1 - p) * 320; g.fillStyle = ['#8ef0ff', '#ff8ad0', '#b79bff', '#ffe27a'][i % 4]; g.fillRect(bx + Math.cos(a) * r, by + Math.sin(a) * r * 0.6, 22 * (1 - p) + 4, 6); }
+      g.globalAlpha = 1;
+    }, 3.1);
+    at(3.6, () => { pose('panic', 1.6); badge('不要啊', '#ff4a4a'); S.shake = 0.3; });
+    at(5.2, () => { pose('hold', 1.6); say('這個我還記得！不准吃！', 1.6); kick(1.5); });
+    at(5.9, () => { holeSay('嗝。', 1.2); S.shake = 0.25; });
+    fx(1.2, (g, u, left) => { const [bx, by] = holeAt(); g.globalAlpha = fade(u, left); g.strokeStyle = '#d8ccff'; g.lineWidth = 6; g.beginPath(); g.ellipse(bx + 60 + u * 80, by - 40 - u * 60, 20 + u * 40, 10 + u * 18, -0.3, 0, 7); g.stroke(); g.globalAlpha = 1; }, 5.9);
+    at(6, () => { const [x, y] = S.layout === 'duo' ? [HOLE.x + 170, HOLE.y - 60] : [470, 250]; bigWord('嗝～', x, y, 80, '#ffd35a', 1.3, 0, 0.12); });
+    at(7.1, () => { face('pout', 1.6); holeSay('很美味的晚餐。謝謝招待。', 2); say('那是我昨天的晚餐記憶欸！', 1.6); });
+  },
+  '情緒雲霄飛車'() {
+    badge('情緒載入', '#ffe27a'); say('今天的心情……全部播一遍給你們看！', 1.4);
+    const BEATS = [['喜', 'star', '#ffe27a'], ['怒', 'angry', '#ff4a5a'], ['哀', 'cry', '#5a8cff'], ['樂', 'wink', '#ff8ad0'], ['驚', 'shock', '#ffffff'], ['羞', 'shy', '#ff9ad8']];
+    BEATS.forEach(([w, e, c], i) => {
+      const t0 = 0.6 + i * 0.72;
+      at(t0, () => { face(e, 0.75); kick(2); S.hop = S.t; punch(i % 2 ? 1.12 : 1.22, 0.6); S.shake = 0.25; badge(w, c); });
+      fx(0.72, (g, u) => { g.fillStyle = rgba(c, 0.3 * (1 - u / 0.72)); g.fillRect(0, 0, W, H); if (e === 'angry') vignette(g, '#ff1e3c', 0.5); if (e === 'cry') { g.strokeStyle = 'rgba(180,220,255,.6)'; g.lineWidth = 3; for (let k = 0; k < 30; k++) { const x = (k * 47) % W, y = ((k * 91 + u * 1400) % (H + 60)) - 60; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 6, y + 40); g.stroke(); } } }, t0);
+      bigWord(w, i % 2 ? 560 : 360, 300 + (i % 3) * 30, 230, c, 0.72, t0, i % 2 ? 0.14 : -0.14, { shake: 7 });
+    });
+    for (let i = 0; i < 10; i++) popText('✦', rnd(800, 1250), rnd(150, 500), 44, '#ffe27a', 0.6, 0.6 + rnd(0, 0.5), 0.2, 'her');
+    at(5.1, () => { face('flat', 2.6); badge('穩定', '#8cffbe'); say('……以上。我的情緒非常穩定。', 2); });
+    stamp('系統自評', '情緒很穩定', 5.4);
+  },
+  '超級變身'() {
+    badge('EVOLVE', '#ffe27a'); say('看好了，這是我的最終型態——', 1.6); pose('cheer', 2.8);
+    fx(2.6, (g, u, left) => {                                    // 彩虹光柱＋擴散光環
+      const [x] = HP(1035, 400), a = fade(u, left, 0.3, 0.2), z = HZ();
+      g.fillStyle = `rgba(6,2,20,${0.55 * a})`; g.fillRect(0, 0, W, H);
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 6; i++) { g.fillStyle = `hsla(${(u * 300 + i * 60) % 360},100%,60%,${0.22 * a})`; const w = (60 + i * 30 + Math.sin(u * 9 + i) * 14) * z; g.fillRect(x - w / 2, 0, w, H); }
+      for (let i = 0; i < 4; i++) { const p = (u * 0.9 + i / 4) % 1; g.strokeStyle = `hsla(${(i * 90 + u * 200) % 360},100%,70%,${(1 - p) * a})`; g.lineWidth = 8; g.beginPath(); g.ellipse(x, 640, p * 420 * z, p * 90 * z, 0, 0, 7); g.stroke(); }
+      g.globalCompositeOperation = 'source-over';
+      g.save(); panel(g, 70, 90, 380, 110, 'EVOLUTION.exe', '#ffe27a', u, left, false); holoBar(g, 92, 132, 336, 26, Math.min(0.99, u / 2.2), '#ffe27a'); txt(g, `究極進化中… ${Math.min(99, Math.floor((u / 2.2) * 100))}%`, 260, 180, 22, '#fff', '#1b0f36', 4); g.restore();
+    }, 0.4);
+    for (let i = 0; i < 8; i++) at(0.5 + i * 0.28, () => { S.add = [0.05 * i, 0.05 * i, 0.06 * i]; S.glitch = 0.1 + i * 0.05; kick(0.6); });
+    at(3, () => { S.add = [0, 0, 0]; pose('cool', 1.8); S.shake = 0.6; punch(1.25, 1.4); S.hop = S.t; badge('完全體', '#ffe27a'); });
+    fx(0.4, (g, u) => { g.fillStyle = `rgba(255,255,255,${1 - u / 0.4})`; g.fillRect(0, 0, W, H); }, 3);
+    fx(1.8, (g, u, left) => {                                    // 標題卡：之後字一個一個掉下去
+      const s = '格莉奇・完全體', fall = u > 1.1 ? u - 1.1 : 0;
+      g.globalAlpha = clamp(left / 0.3); [...s].forEach((ch, i) => { const k = back((u - i * 0.04) / 0.25), d = fall > 0 ? fall * fall * 1800 * (0.6 + ((i * 7) % 5) * 0.15) : 0; if (k <= 0) return; g.save(); g.translate(120 + i * 96, 300 + d); g.rotate(fall * (i % 2 ? 3 : -3)); g.scale(k, k); txt(g, ch, 0, 0, 96, '#ffe27a', '#5a2a00', 10); g.restore(); });
+      g.globalAlpha = 1;
+    }, 3.1);
+    for (const [x, y, sz, d] of [[860, 150, 70, 3.2], [1220, 230, 56, 3.3], [830, 480, 44, 3.4], [1200, 560, 62, 3.5]]) popText('✦', x, y, sz, '#ffe27a', 1.1, d, 0.2, 'her');
+    at(4.4, () => { face('dizzy', 2.4); S.glitch = 0.5; badge('失敗', '#ff4a4a'); });
+    smokeAt(1035, 180, 1.6, 4.4, '#ccc6d8');
+    stamp('進化失敗', '記憶體不足', 4.5);
+    at(5.4, () => say('……進化需要 8KB，我只有 4。', 2));
+  },
+  'Larch 邀請'() {
+    pose('point', 3); badge('LARCH', '#8cffbe'); kick(1.5); S.hop = S.t; larchCard(9);
+    say('用我的邀請連結註冊 Larch，送 50 松果幣和 7 天 Pro！', 3.2);
+  },
+});
+
 /* ---------- 打字觸發 ---------- */
 const KEYS = [
   [/鬼|可怕|好怕|背後/, '撞鬼'], [/帥/, '很帥吧'], [/慌|緊張/, '小慌張'], [/等一下|稍等|等等/, '等一下'], [/支持|加油|存起來/, '存起來'],
@@ -418,11 +1017,13 @@ function roomLights(voice) {
 // 螢幕：中心、寬（高固定 16:9）、左右轉角、歪斜、實心度；拉桿改的就是這幾個數字
 // 三種版面各存一組螢幕位置：chat＝聊天（她大），story＝看劇情、game＝玩遊戲（螢幕大、她縮到右下角）
 const BIG = { x: 505, y: 352, w: 970, yaw: 0, roll: 0, solid: 1 };
-const SCREEN0 = { chat: { x: 430, y: 278, w: 660, yaw: 18, roll: 0, solid: 0.97, her: 1 }, story: { ...BIG, her: 0.72 }, web: { ...BIG, her: 0.72 }, ghost: { ...BIG, her: 0.62 }, game: { x: 440, y: 330, w: 830, yaw: 0, roll: 0, solid: 1, her: 0.88 } };
+const SCREEN0 = { chat: { x: 430, y: 278, w: 660, yaw: 18, roll: 0, solid: 0.97, her: 1 }, story: { ...BIG, her: 0.72 }, web: { ...BIG, her: 0.72 }, ghost: { ...BIG, her: 0.62 }, game: { x: 440, y: 330, w: 830, yaw: 0, roll: 0, solid: 1, her: 0.88 },
+  news: { x: 402, y: 262, w: 680, yaw: 0, roll: 0, solid: 1, her: 0.92 }, closeup: { x: 430, y: 278, w: 660, yaw: 18, roll: 0, solid: 0.97, her: 1 }, duo: { x: 430, y: 278, w: 660, yaw: 18, roll: 0, solid: 0.97, her: 1 } };
 // 大螢幕版面的聊天室：x, y, 寬, 字級（畫在她後面；高度到她頭頂，呆毛蓋上來沒關係）
-const STAGE = { story: { chat: [1006, 44, 262, 17] }, web: { chat: [1006, 44, 262, 17] }, ghost: { chat: [1006, 44, 262, 17] }, game: { chat: [882, 30, 386, 19] } };
+const STAGE = { story: { chat: [1006, 44, 262, 17] }, web: { chat: [1006, 44, 262, 17] }, ghost: { chat: [1006, 44, 262, 17] }, game: { chat: [882, 30, 386, 19] }, news: { chat: [1006, 44, 262, 17] } };
 if (LIVE_MODE) for (const k in STAGE) STAGE[k].chat[1] = 132;      // 右上角留給推廣牌（QR 碼）
-const LAYOUTS = { chat: ['聊天', 'story', 'vn', 'GLITCH-OS ▶ 聊天中'], story: ['看劇情', 'story', 'vn', 'GLITCH-OS ▶ 正在看劇情'], game: ['玩遊戲', 'game', 'game', 'GLITCH-OS ▶ 正在玩遊戲'], web: ['看網頁', 'web', 'web', 'GLITCH-OS ▶ 正在看簡報'], ghost: ['鬼故事', 'ghost', 'ghost', 'GLITCH-OS ▶ 鬼故事時間'] };
+const LAYOUTS = { chat: ['聊天', 'story', 'vn', 'GLITCH-OS ▶ 聊天中'], story: ['看劇情', 'story', 'vn', 'GLITCH-OS ▶ 正在看劇情'], game: ['玩遊戲', 'game', 'game', 'GLITCH-OS ▶ 正在玩遊戲'], web: ['看網頁', 'web', 'web', 'GLITCH-OS ▶ 正在看簡報'], ghost: ['鬼故事', 'ghost', 'ghost', 'GLITCH-OS ▶ 鬼故事時間'],
+  news: ['新聞台', 'news', 'news', ''], closeup: ['大頭特寫', 'closeup', 'vn', ''], duo: ['黑洞先生同框', 'duo', 'vn', ''] };   // 12-22 加的三種
 const saved = LIVE_MODE ? {} : JSON.parse(localStorage.getItem('glitch-screen2') || '{}');
 if (saved.story && saved.story.w === 1040 && saved.story.x === 578) delete saved.story;   // 舊版預設，沒調過就換新的
 if (saved.game && saved.game.w === 970 && saved.game.x === 505) delete saved.game;
@@ -459,7 +1060,7 @@ function hologram() {
   flush(HOLO);
   // 內容
   const slip = S.glitch > 0 ? rnd(-10, 10) : 0;
-  draw(LIVE_MODE ? liveContent() : TEX[S.layout === 'web' ? 'slide' + page : LAYOUTS[S.layout][2]], [0, 0, 1, 1], { n: 20, m: 12, alpha: SCR.solid + 0.01 * Math.sin(S.t * 23), tint: L ? [1, 1, 1] : [1.04, 1.07, 1.12], add: L ? [0, 0, 0] : [0, 0.012, 0.03], move: (u, v) => { const [x, y] = onQuad(u, v); return [x + slip * Math.sin(v * 31), y]; } });
+  draw(S.layout === 'news' ? newsTex() : LIVE_MODE ? liveContent() : TEX[S.layout === 'web' ? 'slide' + page : LAYOUTS[S.layout][2]], [0, 0, 1, 1], { n: 20, m: 12, alpha: SCR.solid + 0.01 * Math.sin(S.t * 23), tint: L ? [1, 1, 1] : [1.04, 1.07, 1.12], add: L ? [0, 0, 0] : [0, 0.012, 0.03], move: (u, v) => { const [x, y] = onQuad(u, v); return [x + slip * Math.sin(v * 31), y]; } });
   // 掃描線、掃描帶、邊框、浮動零件
   g.clearRect(0, 0, W, H); g.save(); path(); g.clip();
   g.strokeStyle = L ? 'rgba(90,110,190,.035)' : 'rgba(150,240,255,.05)'; g.lineWidth = 1; for (let i = 1; i < 80; i++) line(onQuad(0, i / 80), onQuad(1, i / 80));
@@ -546,7 +1147,7 @@ function body(x, y) {                                           // 呼吸、左�
   const s = 1 + 0.004 * Math.sin(S.t * 2.1), a = (0.6 * Math.sin(S.t * 1.1) * Math.PI) / 180, dx = x - 1025, dy = y - 722;
   const X = 1025 + (dx * Math.cos(a) + dy * Math.sin(a)) * s + S.sx, Y = 722 + (-dx * Math.sin(a) + dy * Math.cos(a)) * s + 1.5 * Math.sin(S.t * 2.1) + S.sy;
   const k = smooth(S.lk), z = 1 + (big.her - 1) * k, ax = 1272 - 215 * big.her;   // 大螢幕版面：靠右下角
-  return [1025 + (ax - 1025) * k + (X - 1025) * z, 722 + 2 * k + (Y - 722) * z];
+  return camMap(1025 + (ax - 1025) * k + (X - 1025) * z, 722 + 2 * k + (Y - 722) * z);   // 最後套鏡頭（特寫、推近）
 }
 const near = (x, y, cx, cy, r) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r));
 function headMove(x, y) {
@@ -614,16 +1215,18 @@ function frame(dt) {
   const bd = S.t - S.blink, eyes = bd < 0.04 || (bd > 0.13 && bd < 0.17) ? 'half' : bd < 0.13 ? 'blink' : S.gaze || S.idleGaze || 'open';
 
   // 招式原地演；只有偵探模式回到大版面，演完再切回來
-  if (S.layout !== 'chat') { shown = S.layout; big = SETS[shown]; }
-  const want = S.layout !== 'chat' && !(S.t < S.solo) ? 1 : 0; S.lk = clamp(S.lk + (want - S.lk) * Math.min(1, dt * 9));
-  $('bubble').classList.toggle('story', want === 1); $('bubble').classList.toggle('chat', want !== 1);
+  if (BIG_LAYOUTS.has(S.layout)) { shown = S.layout; big = SETS[shown]; }
+  const want = BIG_LAYOUTS.has(S.layout) && !(S.t < S.solo) ? 1 : 0; S.lk = clamp(S.lk + (want - S.lk) * Math.min(1, dt * 9));
+  $('bubble').classList.toggle('story', want === 1); $('bubble').classList.toggle('chat', want !== 1); $('bubble').dataset.lay = S.layout;
   const sh = Math.min(S.shake, 1) * 14; S.sx = sh ? rnd(-sh, sh) : 0; S.sy = sh ? rnd(-sh, sh) * 0.6 : 0;
-  updateLight(dt);
+  updateLight(dt); updateCam(dt); vpStep(dt);
   gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, PET_ONLY ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
   // 房間
   const voice = S.talk && S.mouth !== 'closed' ? 0.25 : 0;
+  const closeA = S.layout === 'closeup' ? clamp((CAM.z - 1) / 0.15) : 0;    // 特寫背景蓋上來的程度
+  camWorld = !PET_ONLY;
   if (PET_ONLY) { /* 只畫角色 */ }
-  else if (S.room === 'new') { drawRoom(); roomLights(voice); hologram(); }
+  else if (S.room === 'new') { drawRoom(); roomLights(voice); if (!NO_SCREEN.has(S.layout) && closeA < 1) hologram(); }
   else {
     draw(TEX.room, A.at.room);
     for (const [name, mode, sp, ph] of A.glow) {
@@ -631,7 +1234,13 @@ function frame(dt) {
       draw(TEX[name], A.at[name], { alpha: k, additive: true });
     }
   }
-  if (!PET_ONLY) { BACK.g.clearRect(0, 0, W, H); bars(BACK.g, 0); chatWindow(BACK.g); flush(BACK); }
+  if (!PET_ONLY) {
+    BACK.g.clearRect(0, 0, W, H);
+    if (closeA > 0) { closeupBack(BACK.g, closeA); camWorld = false; }
+    else { bars(BACK.g, 0); if (S.layout !== 'news') chatWindow(BACK.g); }
+    holeLayer(BACK.g); flush(BACK);
+  }
+  camWorld = false;
   // 她
   const look = { add: S.add, tint: S.room === 'new' ? S.tint.map((v, i) => v * LIGHT.her[i]) : S.tint };
   if (S.pose) draw(TEX['pose_' + S.pose], A.at['pose_' + S.pose], { move: (x, y) => body(x, y), n: 20, ...look });
@@ -653,12 +1262,15 @@ function frame(dt) {
   // 前景
   const g = FRONT.g; g.clearRect(0, 0, W, H); bars(g, 1);
   if (S.layout === 'ghost') ghostMood(g);
+  if (S.layout === 'news') { newsDesk(g); newsHud(g); }
+  if (closeA > 0) closeupHud(g, closeA);
   FX = FX.filter((e) => S.t < e.start + e.dur);
   const lk = smooth(S.lk), hz = 1 + (big.her - 1) * lk, hx = 1025 + (1272 - 215 * big.her - 1025) * lk;   // 跟 body() 同一組縮放
   for (const e of FX) if (S.t >= e.start) {
-    g.save(); if (e.where === 'her' && lk > 0) { g.translate(hx, 722 + 2 * lk); g.scale(hz, hz); g.translate(-1025, -722); }
+    g.save(); if (e.where === 'her') { camCanvas(g); if (lk > 0) { g.translate(hx, 722 + 2 * lk); g.scale(hz, hz); g.translate(-1025, -722); } }
     e.draw(g, S.t - e.start, e.start + e.dur - S.t); g.restore();
   }
+  vpDraw(g);                                                     // 觀眾特效在最上層
   if (S.glitch > 0) for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(${i % 2 ? '255,80,200' : '80,240,255'},.45)`; g.fillRect(rnd(820, 1150), rnd(170, 700), rnd(40, 190), rnd(3, 12)); }
   flush(FRONT);
 }
@@ -670,7 +1282,7 @@ function screenControls() {
   const out = document.createElement('code'), inputs = {}, tabs = {};
   const set = () => SETS[S.layout];
   const show = () => { for (const [k] of SLIDERS) inputs[k].value = set()[k];
-    inputs.her.disabled = S.layout === 'chat'; for (const n in tabs) tabs[n].classList.toggle('on', n === S.layout); out.textContent = JSON.stringify(SETS); localStorage.setItem('glitch-screen2', out.textContent); };
+    inputs.her.disabled = !BIG_LAYOUTS.has(S.layout); for (const n in tabs) tabs[n].classList.toggle('on', n === S.layout); out.textContent = JSON.stringify(SETS); localStorage.setItem('glitch-screen2', out.textContent); };
   const button = (name, fn) => { const b = document.createElement('button'); b.textContent = name; b.onclick = fn; row.append(b); return b; };
   for (const n in LAYOUTS) tabs[n] = button(LAYOUTS[n][0] + '版面', () => { S.layout = n; reset(); show(); });
   for (const [k, name, min, max, step] of SLIDERS) {
@@ -817,7 +1429,7 @@ const liveApi = {
 
 /* ---------- 啟動 ---------- */
 const BUTTONS = {
-  招式: Object.keys(MOVES).map((k) => [k, () => { reset(); MOVES[k](); }]),
+  招式: Object.keys(MOVES).filter((k) => !NEW_SMALL.includes(k) && !NEW_BIG.includes(k)).map((k) => [k, () => { reset(); MOVES[k](); }]),
   表情: Object.entries({ shy: '臉紅', surprise: '驚訝', dizzy: '眼睛轉圈', pout: '鼓臉', cry: '快哭', angry: '小生氣', smug: '得意', star: '星星眼', flat: '無言', wink: '眨單眼', sleepy: '愛睏', shock: '被電' }).map(([k, n]) => [n, () => { reset(); face(k, 4); }]),
   姿勢: Object.entries({ think: '想事情', point: '指鏡頭', cheeks: '捧臉', peace: '比 V', head: '抱頭', detective: '偵探', arms: '抱胸', cheer: '歡呼', cool: '指自己', panic: '硬撐', wait: '伸手擋', hold: '捧著光' }).map(([k, n]) => [n, () => { reset(); pose(k, 4); }]),
 };
@@ -830,12 +1442,37 @@ if (!LIVE_MODE) $('form').onsubmit = (e) => { e.preventDefault(); const m = $('m
 if (!LIVE_MODE) $('stop').onclick = reset;
 if (!LIVE_MODE) addEventListener('keydown', (e) => { if (e.key === 'Escape') reset(); });
 
+/* ---------- 12-22 加：新招式的打字關鍵字、直播可叫的小招、按鈕 ---------- */
+KEYS.unshift(
+  [/敲|揍|打頭|槌/, '被敲頭'], [/噴嚏|哈啾|感冒/, '打噴嚏'], [/天線|收訊|訊號/, '天線冒煙'], [/臉紅|害羞|告白/, '臉紅冒煙'],
+  [/偷笑|嘻嘻|竊笑/, '偷笑'], [/翻白眼|無聊|好煩|很煩/, '翻白眼'], [/哭|嗚嗚|難過|好虐|QQ/i, '瀑布淚'], [/生氣|氣死|青筋|可惡/, '冒青筋'],
+  [/震驚|傻眼|！？|!\?/, '震驚'], [/哈哈|笑死|XD|ww/i, '爆笑'], [/登場|出場|參上/, '轟！登場'],
+  [/黑洞.*吃|吃.*記憶/, '黑洞先生吃記憶'], [/情緒|心情/, '情緒雲霄飛車'], [/變身|進化/, '超級變身'],
+);
+SMALL.push('被敲頭', '打噴嚏', '天線冒煙', '臉紅冒煙', '偷笑', '翻白眼', '瀑布淚', '冒青筋');   // 看故事時也能叫：只在她身邊演，不擋螢幕
+Object.assign(liveApi, { viewerFx, news: setNews, holeSay, larchCard });
+if (!LIVE_MODE) {
+  const rows = {
+    小招: NEW_SMALL.map((k) => [k, () => { reset(); MOVES[k](); }]),
+    大招: NEW_BIG.map((k) => [k, () => { reset(); MOVES[k](); }]),
+    觀眾: [['表情雨', () => viewerFx('emoji_rain', { name: '小雨' })], ['丟番茄', () => viewerFx('throw', { item: 'tomato', name: '阿明' })], ['丟雞蛋', () => viewerFx('throw', { item: 'egg', name: '路人甲' })],
+      ['丟拖鞋', () => viewerFx('throw', { item: 'slipper', name: 'Kai' })], ['送花', () => viewerFx('throw', { item: 'flower', name: '米米' })], ['丟糖果', () => viewerFx('throw', { item: 'candy', name: '糖糖' })],
+      ['掉金幣', () => viewerFx('coins', { name: '糖糖', n: 30 })], ['送愛心', () => viewerFx('hearts', { name: '小雨' })]],
+    新聞: [['換下一則', () => { NEWS.custom = null; NEWS.i++; NEWS.at = S.t; }], ['自訂標題', () => { const h = prompt('新聞標題'); if (h) setNews(h, prompt('副標（可空白）') || ''); }], ['黑洞先生說話', () => holeSay('我只吃你們已經忘掉的東西，請放心。', 3)]],
+  };
+  for (const [title, list] of Object.entries(rows)) {
+    const row = document.createElement('div'); row.className = 'row'; row.innerHTML = `<em>${title}</em>`;
+    for (const [name, fn] of list) { const b = document.createElement('button'); b.textContent = name; b.onclick = fn; row.append(b); }
+    $('panel').append(row);
+  }
+}
+
 const names = Object.keys(A.img).filter((n) => !PET_ONLY || /^(body|head|expr_|eyes_|mouth_|pose_)/.test(n));   // 桌寵只載角色的圖
 let pending = names.length;
 function start() {
   dotTex = texture(DOT);
   let last = performance.now();
-  window.LAB = { live: liveApi, S, MOVES, chat, reset, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+  window.LAB = { live: liveApi, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
   const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   window.dispatchEvent(new Event('lab-ready'));
