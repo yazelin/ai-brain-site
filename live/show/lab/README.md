@@ -6,6 +6,7 @@
 ```bash
 python3 ../src/restore.py                        # WebP 原圖轉回 PNG
 PYTHONPATH=../src/s02 python3 export.py          # 匯出圖層與房間素材到 assets/
+python3 mouths.py                                 # 接著跑：自帶漫畫嘴的表情做補臉版與可開合的嘴（12-22）
 python3 build.py                                 # 併成單一 HTML（輸出在 ~/Downloads）
 ```
 

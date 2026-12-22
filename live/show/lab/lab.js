@@ -60,7 +60,11 @@ const S = {
   talk: null, solo: 0, shake: 0, glitch: 0, ant: { k: 0, v: 0 }, head: { a: 0, v: 0 },
   tint: [1, 1, 1], add: [0, 0, 0], dark: 0, spot: 0, lampBoost: 0, blink: 0, nextBlink: 2, gaze: null, nextGaze: 3,
 };
-const OWN_MOUTH = new Set(['smug', 'star', 'angry', 'shock', 'shy']);   // 表情圖自帶嘴，說話時不疊嘴型
+// 表情圖自帶漫畫嘴（12-22 亞澤：漫畫嘴要留，說話時不能露出原嘴，嘴一定要會動）。素材由 mouths.py 產生：
+// 張嘴的格子改畫補好皮膚的 expr_<表情>_nm，star、angry、shock 用自己的嘴照嘴型拉開，smug、shy 疊去底的一般嘴型；閉嘴時照原表情。
+const OWN_MOUTH = new Set(['smug', 'star', 'angry', 'shock', 'shy']);
+const STRETCH_MOUTH = new Set(['star', 'angry', 'shock']);
+const OPEN = { a: [0.92, 1.3], o: [0.82, 1.2], e: [1.03, 1.12], i: [1.06, 0.92], u: [0.85, 1.06] };   // [寬, 高] 倍數，上緣固定
 let FX = [];                     // 進行中的效果
 let timeline = [];               // 排好時間的動作
 const at = (sec, fn) => timeline.push({ t: S.t + sec, fn });
@@ -636,10 +640,14 @@ function frame(dt) {
     drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: body, n: 8 });
     const part = (name) => draw(TEX[name], A.at[name], { move: headMove, n: name === 'head' || name.startsWith('expr') ? 48 : 16, ...look });
     part('head');
-    if (S.expr) part('expr_' + S.expr);
+    const own = OWN_MOUTH.has(S.expr) && S.mouth !== 'closed';
+    if (S.expr) part('expr_' + S.expr + (own ? '_nm' : ''));
     if (!S.expr && eyes !== 'open') part('eyes_' + eyes);
-    // smug、star、angry、shock、shy 的表情圖自帶嘴，再疊說話嘴型會露出原嘴或方形補丁（12-22 小劇場 01 穿幫）：這幾個表情用自己的嘴
-    if (S.mouth !== 'closed' && !OWN_MOUTH.has(S.expr)) part('mouth_' + S.mouth);
+    if (own && STRETCH_MOUTH.has(S.expr)) {
+      const [x, y, w, h] = A.at['mouth_' + S.expr], [fw, fh] = OPEN[S.mouth] || [1, 1];
+      draw(TEX['mouth_' + S.expr], [x + (w * (1 - fw)) / 2, y, w * fw, h * fh], { move: headMove, n: 16, ...look });
+    } else if (own) part('mouth_cut_' + S.mouth);
+    else if (S.mouth !== 'closed') part('mouth_' + S.mouth);
   }
   if (PET_ONLY) return;
   // 前景
