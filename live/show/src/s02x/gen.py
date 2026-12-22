@@ -1,0 +1,43 @@
+"""聖誕造型產圖：走 .11 codex-image，共用 ~/.cache/cg_jobs 排隊。用法 python3 gen.py full|body|head …"""
+import sys, time, urllib.request, json, base64, io, os
+from concurrent.futures import ThreadPoolExecutor
+from PIL import Image
+sys.path.insert(0, os.path.expanduser('~/octaink/art'))
+import imgq as Q
+SRC = os.path.expanduser('~/ai-brain-site/live/show/src/s02/')
+def b64(p):
+    b = io.BytesIO(); Image.open(p).convert('RGB').save(b, 'PNG'); return base64.b64encode(b.getvalue()).decode()
+OUTFIT = ("Christmas version of the same oversized hoodie: the lavender fabric becomes warm Christmas red, the dark purple stripes become deep wine red, "
+          "fluffy white fur trim along the hood edge, the drawstrings end in small white pom-poms, the scattered pixel patches on the sleeves become small white and icy-blue pixel snowflakes. "
+          "The black badge with red ERROR letters, the white pixel cat print, the diagonal dark strap with its pink and blue dice cubes and the black choker with cyan light stay the same and in the same places. ")
+HAT = ("She wears a small soft red Santa hat with a fluffy white fur brim and a white pom-pom, sitting tilted on the top of her head toward the right side of the picture, between the two antennas. "
+       "Both antennas stay fully visible in the same place, the ahoge curls out in front of the hat brim in the same place, the bangs and the two purple hair clips stay visible. "
+       "A thin string of tiny warm gold and pink fairy lights is wound around the lower stem of each antenna. ")
+KEEP = "Same character, same face, same hair colours, same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges. All decorations are red, white, gold, pink or icy blue. "
+P = {
+ 'full': (['full_in.png'], "Edit reference image 1. Change only her clothes and add a hat. " + OUTFIT + HAT + "Pose and expression stay exactly as in image 1. " + KEEP),
+ 'body': (['layer_nostr.png', 'X/full.png'], "Edit reference image 1, a headless clothing layer without drawstrings. Repaint the hoodie in place so that it is the same Christmas hoodie as in reference image 2. " + OUTFIT.replace("the drawstrings end in small white pom-poms, ", "") + "Unlike image 2, there are no drawstrings: the chest is plain red fabric beside the badge, as in image 1. The neck, choker, shape, folds and outline stay exactly as in image 1, and there is still no head and no hair. " + KEEP),
+ 'head': (['layer_head.png', 'X/full.png'], "Edit reference image 1, a head-only layer. Add the same Santa hat and antenna fairy lights as in reference image 2. " + HAT + "The face, eyes, mouth and hair stay exactly as in image 1, and there is still no neck and no clothing. " + KEEP),
+}
+POSES = {'cheer': '', 'peace': '', 'head': '',
+         'hold': 'Replace the glowing cube in her hands with a small wrapped Christmas gift box, white paper with a red ribbon bow, held in both hands at the same place; remove the glow on her face. '}
+for k, extra in POSES.items():
+    P['pose_' + k] = ([f'pose/{k}.png', 'X/full.png'], "Edit reference image 1. Dress her in the same Christmas hoodie, Santa hat and antenna fairy lights as in reference image 2. " + OUTFIT + HAT + extra + "Her pose, both arms, hands, fingers, facial expression, eyes and mouth stay exactly as in image 1. " + KEEP)
+def gen(k):
+    refs, prompt = P[k]
+    refs = [r[2:] if r.startswith('X/') else SRC + r for r in refs]
+    tag = Q._queue()
+    try:
+        job = Q.call('POST', '/v1/images/jobs', {'prompt': prompt, 'size': '1536x1024', 'quality': 'high', 'count': 1, 'reference_images_base64': [b64(r) for r in refs]})['id']
+        t = time.time()
+        while time.time() - t < 900:
+            time.sleep(8); st = Q.call('GET', f'/v1/images/jobs/{job}')
+            if st.get('status') == 'succeeded':
+                open(f'{k}.png', 'wb').write(urllib.request.urlopen(st['images'][0]['url'], timeout=120).read())
+                json.dump({'service': '.11 codex-image', 'job': job, 'prompt': prompt, 'refs': [os.path.basename(r) for r in refs]}, open(f'{k}.json', 'w'), ensure_ascii=False, indent=1)
+                print(k, 'ok', round(time.time() - t), 's', flush=True); return
+            if st.get('status') in ('failed', 'error'): print(k, 'FAILED', st.get('error'), flush=True); return
+        print(k, '逾時', job)
+    finally: Q._done(tag)
+if __name__ == '__main__':
+    with ThreadPoolExecutor(3) as ex: list(ex.map(gen, sys.argv[1:]))

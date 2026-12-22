@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_167d208fbff6b0bd17a73a1a",
+ "prompt": "Edit reference image 1, a head-only layer. Add the same Santa hat and antenna fairy lights as in reference image 2. She wears a small soft red Santa hat with a fluffy white fur brim and a white pom-pom, sitting tilted on the top of her head toward the right side of the picture, between the two antennas. Both antennas stay fully visible in the same place, the ahoge curls out in front of the hat brim in the same place, the bangs and the two purple hair clips stay visible. A thin string of tiny warm gold and pink fairy lights is wound around the lower stem of each antenna. The face, eyes, mouth and hair stay exactly as in image 1, and there is still no neck and no clothing. Same character, same face, same hair colours, same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges. All decorations are red, white, gold, pink or icy blue. ",
+ "refs": [
+  "layer_head.png",
+  "full.png"
+ ]
+}

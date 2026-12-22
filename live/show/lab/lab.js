@@ -57,7 +57,7 @@ const flush = (L) => { texture(L.c, L.t); draw(L.t, [0, 0, W, H]); };
 /* ---------- 狀態 ---------- */
 const S = {
   t: 0, sx: 0, sy: 0, layout: 'chat', lk: 0, room: 'new', time: 'dusk', focus: false, autoDark: false, expr: null, pose: null, mouth: 'closed', badge: ['ERROR', '#ff4a4a'], badgeAt: 0,
-  talk: null, solo: 0, shake: 0, glitch: 0, ant: { k: 0, v: 0 }, head: { a: 0, v: 0 },
+  outfit: new URLSearchParams(location.search).get('outfit') || '', talk: null, solo: 0, shake: 0, glitch: 0, ant: { k: 0, v: 0 }, head: { a: 0, v: 0 },
   tint: [1, 1, 1], add: [0, 0, 0], dark: 0, spot: 0, lampBoost: 0, blink: 0, nextBlink: 2, gaze: null, nextGaze: 3,
 };
 // 表情圖自帶漫畫嘴（12-22 亞澤：漫畫嘴要留，說話時不能露出原嘴，嘴一定要會動）。素材由 mouths.py 產生：
@@ -1123,6 +1123,20 @@ function body(x, y) {                                           // 呼吸、左�
   const k = smooth(S.lk), z = 1 + (big.her - 1) * k, ax = 1272 - 215 * big.her;   // 大螢幕版面：靠右下角
   return camMap(1025 + (ax - 1025) * k + (X - 1025) * z, 722 + 2 * k + (Y - 722) * z);   // 最後套鏡頭（特寫、推近）
 }
+// 換裝：assets 有「名字_造型」的圖就換，沒有就用平常的。姿勢圖連頭帶衣服畫死，沒有該造型的姿勢就改用表情代替，免得演到一半變裝
+const POSE_FACE = { think: 'flat', point: 'smug', cheeks: 'shy', peace: 'wink', head: 'shock', detective: 'smug', arms: 'pout', cheer: 'star', cool: 'smug', panic: 'shock', wait: 'surprise', hold: 'star' };
+const worn = (name) => (S.outfit && TEX[`${name}_${S.outfit}`] ? `${name}_${S.outfit}` : name);
+const CORD_LOOK = { '': { hole: '#c9b4e6', line: '#3e1e6e', cord: '#7044b2' }, xmas: { hole: '#e9dfe6', line: '#7a5a66', cord: '#fff6f4', pom: true } };
+const FLAKES = Array.from({ length: 70 }, (_, i) => [rnd(0, W), rnd(0, H), rnd(1.2, 4.2), rnd(0, 6.28), i % 3]);
+function snowfall(g) {                                          // 飄雪：越大片越近、掉得越快；她臉前面不放大片的
+  g.save(); g.fillStyle = '#fff';
+  for (const [x0, y0, r, ph, k] of FLAKES) {
+    const y = (y0 + S.t * (14 + r * 11)) % (H + 20) - 10, x = (x0 + 18 * Math.sin(S.t * 0.6 + ph) + S.t * 5) % W;
+    if (r > 2.4 && Math.hypot(x - 1030, (y - 400) * 0.9) < 190) continue;
+    g.globalAlpha = 0.35 + 0.15 * k; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  g.restore();
+}
 const near = (x, y, cx, cy, r) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r));
 function headMove(x, y) {
   const a = ((S.head.a + 2.2 * Math.sin(S.t * 0.8) + 1.2 * Math.sin(S.t * 1.7)) * Math.PI) / 180;
@@ -1150,13 +1164,19 @@ function drawBodyFx(g) {                                        // 胸牌字、�
   const lamps = [[964, 644, '#ff7ae8'], [978, 670, '#8cd8ff'], [993, 697, '#66f0ff']];
   lamps.forEach(([x, y, c], i) => lamp(g, x, y, 30, 23, -0.46, c, Math.max(0, Math.cos((S.t * 1.6 - (2 - i) / 3) * 6.283)) ** 3 + (S.talk ? 0.35 : 0)));
   lamp(g, 1046, 527, 16, 10, 0, '#7ff6ff', 0.5 + 0.5 * Math.sin(S.t * 2.4));
+  const look = CORD_LOOK[S.outfit] || CORD_LOOK[''];
   [[982, 560, 128, -1, 0], [1106, 560, 136, 1, 2.3]].forEach(([ax, ay, len, side, ph]) => {
     const up = Math.max(0, Math.sin((S.t * 6.283) / 5.2 + ph)) ** 6, pts = [];
     for (let k = 0; k <= 20; k++) { const q = k / 20, wig = 8 * q ** 1.3 * Math.sin(S.t * 2.4 - q * 4.2 + ph); pts.push([ax + side * (15 * q ** 2 + 28 * up * q ** 2.2) + wig, ay + len * q - 56 * up * q ** 2.6 + 3 * q * Math.sin(S.t * 2.3 + ph)]); }
-    g.fillStyle = '#c9b4e6'; g.strokeStyle = '#3e1e6e'; g.lineWidth = 2; g.beginPath(); g.arc(ax, ay, 8, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#28124a'; g.beginPath(); g.arc(ax, ay, 4.5, 0, 7); g.fill();
+    g.fillStyle = look.hole; g.strokeStyle = look.line; g.lineWidth = 2; g.beginPath(); g.arc(ax, ay, 8, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#28124a'; g.beginPath(); g.arc(ax, ay, 4.5, 0, 7); g.fill();
     g.lineCap = 'round'; g.lineJoin = 'round';
-    for (const [wd, col] of [[10, '#3e1e6e'], [7, '#7044b2']]) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
+    for (const [wd, col] of [[10, look.line], [7, look.cord]]) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
     const [a, b] = [pts[17], pts[20]], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ex = b[0] + ((b[0] - a[0]) / d) * 12, ey = b[1] + ((b[1] - a[1]) / d) * 12;
+    if (look.pom) {                                              // 白毛球：一圈小圓疊出毛邊
+      for (const [grow, col] of [[1.6, look.line], [0, '#fffafa']]) { g.fillStyle = col; for (let k = 0; k < 9; k++) { const a = k * 0.698; g.beginPath(); g.arc(ex + 7 * Math.cos(a), ey + 7 * Math.sin(a), 5 + grow, 0, 7); g.fill(); } g.beginPath(); g.arc(ex, ey, 9, 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(214,190,206,.45)'; g.beginPath(); g.arc(ex + 2, ey + 5, 6, 0, 7); g.fill();
+      return;
+    }
     for (const [wd, col] of [[12, '#3e1e6e'], [9, '#becdf0']]) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(ex, ey); g.stroke(); }
     g.fillStyle = '#78f0ff'; g.beginPath(); g.arc(ex, ey, 3, 0, 7); g.fill();
   });
@@ -1229,24 +1249,27 @@ function frame(dt) {
   camWorld = false;
   // 她
   const look = { add: S.add, tint: S.room === 'new' ? S.tint.map((v, i) => v * LIGHT.her[i]) : S.tint };
-  if (S.pose) draw(TEX['pose_' + S.pose], A.at['pose_' + S.pose], { move: (x, y) => body(x, y), n: 20, ...look });
+  const poseImg = S.pose && worn('pose_' + S.pose), noPose = S.outfit && poseImg === 'pose_' + S.pose;
+  const expr = noPose ? S.expr || POSE_FACE[S.pose] : S.expr;
+  if (S.pose && !noPose) draw(TEX[poseImg], A.at[poseImg], { move: (x, y) => body(x, y), n: 20, ...look });
   else {
-    draw(TEX.body, A.at.body, { move: body, n: 8, ...look });
+    draw(TEX[worn('body')], A.at[worn('body')], { move: body, n: 8, ...look });
     drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: body, n: 8 });
-    const part = (name) => draw(TEX[name], A.at[name], { move: headMove, n: name === 'head' || name.startsWith('expr') ? 48 : 16, ...look });
-    part('head');
-    const own = OWN_MOUTH.has(S.expr) && S.mouth !== 'closed';
-    if (S.expr) part('expr_' + S.expr + (own ? '_nm' : ''));
-    if (!S.expr && eyes !== 'open') part('eyes_' + eyes);
-    if (own && STRETCH_MOUTH.has(S.expr)) {
-      const [x, y, w, h] = A.at['mouth_' + S.expr], [fw, fh] = OPEN[S.mouth] || [1, 1];
-      draw(TEX['mouth_' + S.expr], [x + (w * (1 - fw)) / 2, y, w * fw, h * fh], { move: headMove, n: 16, ...look });
+    const part = (name) => draw(TEX[name], A.at[name], { move: headMove, n: name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
+    part(worn('head'));
+    const own = OWN_MOUTH.has(expr) && S.mouth !== 'closed';
+    if (expr) part('expr_' + expr + (own ? '_nm' : ''));
+    if (!expr && eyes !== 'open') part('eyes_' + eyes);
+    if (own && STRETCH_MOUTH.has(expr)) {
+      const [x, y, w, h] = A.at['mouth_' + expr], [fw, fh] = OPEN[S.mouth] || [1, 1];
+      draw(TEX['mouth_' + expr], [x + (w * (1 - fw)) / 2, y, w * fw, h * fh], { move: headMove, n: 16, ...look });
     } else if (own) part('mouth_cut_' + S.mouth);
     else if (S.mouth !== 'closed') part('mouth_' + S.mouth);
   }
   if (PET_ONLY) return;
   // 前景
   const g = FRONT.g; g.clearRect(0, 0, W, H); bars(g, 1);
+  if (S.outfit === 'xmas') snowfall(g);
   if (S.layout === 'ghost') ghostMood(g);
   if (S.layout === 'news') { newsDesk(g); newsHud(g); }
   if (closeA > 0) closeupHud(g, closeA);
@@ -1529,12 +1552,12 @@ if (!LIVE_MODE) {
   }
 }
 
-const names = Object.keys(A.img).filter((n) => !PET_ONLY || /^(body|head|expr_|eyes_|mouth_|pose_)/.test(n));   // 桌寵只載角色的圖
+const names = Object.keys(A.img).filter((n) => !PET_ONLY || (/^(body|head|expr_|eyes_|mouth_|pose_)/.test(n) && !/_xmas$/.test(n)));   // 桌寵只載角色的圖
 let pending = names.length;
 function start() {
   dotTex = texture(DOT);
   let last = performance.now();
-  window.LAB = { live: liveApi, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+  window.LAB = { live: liveApi, outfit: (name = '') => { S.outfit = name; }, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
   const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   window.dispatchEvent(new Event('lab-ready'));
