@@ -252,7 +252,7 @@ const MOVES = {
     at(2.2, () => say('動機是糖果。時間是半夜三點。', 2.2));
     at(4.4, () => { say('真相只有一個！', 1.4); badge('真相只有一個', '#ff4a4a'); S.shake = 0.5; kick(1.5); });
     focusLines(1.2, 4.4); popText('真相只有一個！', 500, 250, 84, '#ffe27a', 1.5, 4.4, -0.06);
-    at(5.9, () => { pose('detective'); say('兇手就是——', 1.1); });
+    at(5.9, () => { pose('point'); say('兇手就是——', 1.1); });
     fx(1.2, (g, u) => { txt(g, '咚、咚、咚……'.slice(0, 2 + Math.floor(u * 6)), 420, 260, 48, '#fff'); }, 6.0);
     at(7.3, () => { pose('head'); say('……我自己。', 1.8); badge('兇手：格莉奇', '#ff4a4a'); S.shake = 0.6; });
     popText('兇手居然是我', 500, 300, 76, '#ff5f7e', 1.9, 7.3, 0.05); chibi('05', 640, 640, '', 1.9, 7.5);
@@ -352,7 +352,7 @@ const MOVES = {
     for (let i = 0; i < 10; i++) { const a = -Math.PI * (0.05 + i * 0.1), x = 1035 + Math.cos(a) * 190, y = 390 + Math.sin(a) * 210; fx(1, (g, u, left) => heart(g, x + Math.cos(a) * u * 90, y + Math.sin(a) * u * 90, 20 * back(u / 0.22), clamp(left / 0.4)), 0.18 + i * 0.02, 'her'); }
   },
   '很帥吧'() {                                                                        // MV：ERROR 連帽衫也很帥吧
-    pose('peace', 3); badge('帥！', '#8cffbe'); say('ERROR 連帽衫也很帥吧？', 2.2); S.hop = S.t; kick(1.5);
+    pose('cool', 3); badge('帥！', '#8cffbe'); say('ERROR 連帽衫也很帥吧？', 2.2); S.hop = S.t; kick(1.5);
     popText('很帥吧！', 700, 260, 100, '#ffe27a', 1.8, 0.15, -0.12, 'her');
     for (const [x, y, sz, d] of [[860, 150, 70, 0.3], [1220, 230, 56, 0.45], [830, 480, 44, 0.6], [1200, 560, 62, 0.75], [930, 100, 38, 0.9]]) popText('✦', x, y, sz, '#8ef0ff', 1.1, d, 0.2, 'her');
   },
@@ -928,7 +928,7 @@ Object.assign(MOVES, {
     at(5.4, () => say('……進化需要 8KB，我只有 4。', 2));
   },
   'Larch 邀請'() {
-    pose('peace', 3); badge('LARCH', '#8cffbe'); kick(1.5); S.hop = S.t; larchCard(9);
+    pose('point', 3); badge('LARCH', '#8cffbe'); kick(1.5); S.hop = S.t; larchCard(9);
     say('用我的邀請連結註冊 Larch，送 50 松果幣和 7 天 Pro！', 3.2);
   },
 });
