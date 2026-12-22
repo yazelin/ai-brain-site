@@ -8,6 +8,7 @@ button{cursor:pointer}button:hover{background:#4a3f7c}#name{width:90px}#msg{flex
 #panel{width:min(100vw,1280px);padding:0 8px}.row{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0;align-items:center}em{font-style:normal;opacity:.7;width:40px}
 label{display:flex;gap:4px;align-items:center}input[type=range]{width:110px;padding:0}code{font-size:11px;opacity:.6;width:100%;margin-left:46px}
 #bubble.chat{left:37%;bottom:3%;max-width:27%;font-size:clamp(12px,1.6vw,20px)}#bubble.story{left:auto;right:1%;bottom:40%;max-width:24%;font-size:clamp(12px,1.5vw,18px)}button.on{background:#66e8ff;color:#1b0f36;font-weight:700}
+#bubble[data-lay=news]{left:37%;bottom:34%;max-width:30%}#bubble[data-lay=closeup]{left:3%;bottom:6%;max-width:40%}#bubble[data-lay=duo]{left:37%;bottom:3%;max-width:27%}
 #log{list-style:none;margin:6px;padding:0;width:min(100vw,900px);max-height:90px;overflow:auto}#log b{color:#8cffbe;margin-right:8px}#log li[data-move]::after{content:" → " attr(data-move);color:#ffd257}
 </style>
 <div id="stage"><canvas id="c" width="1280" height="720"></canvas><div id="bubble" class="chat" hidden></div></div>

@@ -34,3 +34,9 @@ A['slides'] = len(pages); json.dump(A, open(f'{OUT}/assets.json', 'w')); print('
 p = f'{SRC}/room/room-warm.png'                                   # 暖色版傍晚（比較用）
 if os.path.exists(p):
     put('room_warm', cv2.resize(cv2.imread(p), (1280, 853), interpolation=cv2.INTER_AREA)[30:750]); json.dump(A, open(f'{OUT}/assets.json', 'w'))
+IMGS = os.path.join(LAB, '../../../images')                      # 黑洞先生正式立繪（12-22：不自己畫；腳一律 6 隻，pet-blackhole-full 是 10 隻所以不用）
+for name, f in (('hole_idle', 'pet-blackhole'), ('hole_hungry', 'pet-blackhole-hungry')):
+    im = cv2.imread(f'{IMGS}/{f}.webp', cv2.IMREAD_UNCHANGED); ys, xs = np.nonzero(im[..., 3] > 8)
+    im = im[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; h, w = im.shape[:2]
+    put(name, cv2.resize(im, (round(w * 640 / h), 640), interpolation=cv2.INTER_AREA), 90)
+json.dump(A, open(f'{OUT}/assets.json', 'w'))
