@@ -82,7 +82,7 @@ const at = (sec, fn) => {
   timeline.push({ t: S.t + sec, fn: job ? () => during(job, fn) : fn });
 };
 function reset() {
-  FX = []; timeline = []; Object.assign(S, { hat: null, expr: null, pose: null, talk: null, solo: 0, shake: 0, glitch: 0, tint: [1, 1, 1], add: [0, 0, 0], dark: 0, spot: 0, gaze: null });
+  FX = []; timeline = []; Object.assign(S, { hat: null, prop: null, expr: null, pose: null, talk: null, solo: 0, shake: 0, glitch: 0, tint: [1, 1, 1], add: [0, 0, 0], dark: 0, spot: 0, gaze: null });
   badge('ERROR', '#ff4a4a'); $('bubble').hidden = true;
 }
 function badge(text, color = '#8cffbe') { S.badge = [text, color]; S.badgeAt = S.t; }
@@ -1271,6 +1271,7 @@ function frame(dt) {
   // 前景
   const g = FRONT.g; g.clearRect(0, 0, W, H); bars(g, 1);
   if (S.outfit === 'xmas') snowfall(g);
+  drawProp(g);
   if (S.layout === 'ghost') ghostMood(g);
   if (S.layout === 'news') { newsDesk(g); newsHud(g); }
   if (closeA > 0) closeupHud(g, closeA);
@@ -1432,7 +1433,7 @@ function sfx(name) {
 }
 /* ---------- 聖誕：帽子當機、拆禮物 ---------- */
 // 帽子會變成別的東西，她一開始不知道。直播時台詞由大腦講，可以只用 LAB.hat('chicken') 換帽子
-function setHat(name) { S.hat = name || null; S.glitch = 0.5; S.shake = Math.max(S.shake, 0.35); kick(1.4); }
+function setHat(name) { S.hat = name || null; document.body.classList.toggle('tall-hat', name === 'tree'); S.glitch = 0.5; S.shake = Math.max(S.shake, 0.35); kick(1.4); }
 function hatBack(sec, line) { at(sec, () => { setHat(null); badge('HO HO H', '#ffd35a'); face('wink', 1.6); say(line, 1.8); }); }
 Object.assign(MOVES, {
   '帽子變烤雞'() {
@@ -1497,6 +1498,34 @@ Object.assign(MOVES, {
     });
   },
 });
+// 直播用：大腦每句台詞帶一個 cue，播到那一句才換帽子、表情、道具；下一句的 cue 會收掉上一句的道具
+const book = (g) => { g.rotate(-0.07); g.fillStyle = '#ffd35a'; g.strokeStyle = '#2a1648'; g.lineWidth = 6; g.beginPath(); g.roundRect(-125, -165, 250, 330, 14); g.fill(); g.stroke(); g.fillStyle = '#ff6f7e'; g.fillRect(-125, -165, 26, 330); txt(g, '小學生', 12, -92, 46, '#fff'); txt(g, '數學', 12, -34, 58, '#fff'); txt(g, '1 + 1 = ?', 12, 72, 40, '#fff', '#2a1648', 7); };
+const card = (g) => { g.rotate(0.04); g.fillStyle = '#fffaf0'; g.strokeStyle = '#d8384f'; g.lineWidth = 8; g.beginPath(); g.roundRect(-220, -110, 440, 220, 14); g.fill(); g.stroke(); txt(g, '給明年的我：', 0, -46, 34, '#d8384f', '#fffaf0', 2); txt(g, '這盒去年就拆過了。', 0, 24, 38, '#3a1d66', '#fffaf0', 2); };
+function prop(draw) { if (S.prop?.draw !== draw) S.prop = draw ? { draw, at: S.t } : null; }
+function drawProp(g) {
+  if (!S.prop) return;
+  const k = back(clamp((S.t - S.prop.at) / 0.3)); g.save(); g.translate(500, 330); g.scale(k, k); S.prop.draw(g); g.restore();
+}
+const holeOn = (line, sec = 4) => { HOLE.showUntil = S.t + 9; if (line) holeSay(line, sec); };
+const shake = () => { for (const t of [0.4, 0.8, 1.2]) at(t, () => { S.hop = S.t; }); };
+const CUES = {
+  cheer() { pose('cheer'); badge('HO HO H', '#ffd35a'); }, star() { face('star'); }, wink() { face('wink'); },
+  gift() { pose('hold'); badge('禮物', '#ff9ad8'); shake(); }, open() { face('star'); kick(2); },
+  book() { face('surprise'); prop(book); }, flat() { face('flat'); prop(book); badge('……', '#9ff7ff'); }, two() { face('smug'); prop(book); badge('2', '#8cffbe'); },
+  chicken() { setHat('chicken'); S.expr = null; badge('更新完成', '#8cffbe'); }, smell() { face('flat'); steam(1010, 170, 3); },
+  'is-chicken'() { face('shock'); S.hop = S.t; S.shake = 0.9; badge('是雞', '#ff8a3a'); const [x, y] = HP(1010, 120); popText('是雞！', x, y, 72, '#ffd35a', 1.8, 0, -0.08); },
+  fixed() { setHat(null); face('wink'); badge('HO HO H', '#ffd35a'); },
+  'gift-hole'() { pose('hold'); badge('禮物', '#ff9ad8'); shake(); holeOn(); }, empty() { face('surprise'); badge('空的', '#9ff7ff'); holeOn(); },
+  cake() { face('flat'); holeOn('本來有蛋糕。'); }, had() { face('flat'); badge('本來？', '#ffd35a'); holeOn(); }, tasty() { face('pout'); holeOn('很好吃，謝謝你。'); }, mine() { face('angry'); S.shake = 0.8; holeOn(); },
+  fedora() { setHat('fedora'); face('smug'); badge('沉穩', '#ffd35a'); holeOn(); }, spare() { face('surprise'); holeOn('那頂是我的備用帽。'); }, 'too-big'() { face('shy'); at(1.2, () => { if (S.hat === 'fedora') setHat(null); }); },
+  card() { face('star'); prop(card); badge('卡片', '#ff9ad8'); }, panic() { pose('head'); prop(card); S.shake = 0.9; badge('ERROR', '#ff4a4a'); },
+  missing() { setHat('missing'); S.expr = null; badge('hat.png', '#ff54ff'); }, lost() { face('dizzy'); S.glitch = 1; badge('找不到檔案', '#ff4a4a'); },
+  tree() { setHat('tree'); face('star'); badge('收訊滿格', '#8cffbe'); }, grown() { face('surprise'); S.gaze = 'up'; }, 'no-hang'() { S.gaze = null; face('shy'); kick(2.4); badge('不要澆水', '#66e8ff'); },
+};
+function cue(name) {
+  if (!Object.hasOwn(CUES, name)) return false;
+  prop({ book, flat: book, two: book, card, panic: card }[name] || null); S.pose = null; CUES[name](); return true;
+}
 const XMAS = ['禮物一：給最聰明的 AI', '帽子變烤雞', '禮物二：黑洞先生送的', '戴到黑洞先生的帽子', '禮物三：給明年的我', '帽子材質遺失', '帽子變聖誕樹'];
 MOVES['聖誕橋段（整段）'] = () => {                               // 每拆一盒，帽子就壞一次
   const LEN = [11, 11, 13.5, 11, 11.5, 10.5, 11]; let t = 0;
@@ -1632,7 +1661,7 @@ let pending = names.length;
 function start() {
   dotTex = texture(DOT);
   let last = performance.now();
-  window.LAB = { live: liveApi, outfit: (name = '') => { S.outfit = name; }, hat: setHat, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+  window.LAB = { live: liveApi, outfit: (name = '') => { S.outfit = name; }, hat: setHat, cue, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
   const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   window.dispatchEvent(new Event('lab-ready'));

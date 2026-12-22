@@ -348,7 +348,8 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         showSubtitle(job.text, job.replyTo);
         if (job.action) playAction(job.action);
         else stopIdleAction();
-        if (pet && !motion.active) {
+        const cued = job.cue && pet?.cue?.(job.cue);           // 橋段：這句自帶帽子、表情、道具
+        if (pet && !motion.active && !cued) {
           pet.emote(job.emote ?? null);
           // 大腦送的 gaze 是 {x, y}；亞澤的回覆不帶 gaze，就看鏡頭。
           if (job.replyTo && root.dataset.stage === 'lab') pet.gaze(-0.6, 0.2);

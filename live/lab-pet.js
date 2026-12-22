@@ -197,6 +197,7 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
     gaze(x) {
       L.gaze(x == null || Math.abs(x) < 0.3 ? null : x < 0 ? 'left' : 'right');
     },
+    cue(name) { return LAB.cue(name); },
     wave() { LAB.MOVES['打招呼']?.(); },
     stopWave() {},
     setIdle() {},

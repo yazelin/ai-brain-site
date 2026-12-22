@@ -52,6 +52,9 @@ const CSS = `
 #show.finale #show-count:not(:empty):before{content:"晚安倒數　"}
 #heart-receipt{position:fixed;bottom:9%;left:5%;padding:12px 24px;border-radius:32px;background:#171334ef;border:1px solid #f7badb;color:#fff1fd;font-size:23px;z-index:11;max-width:60%;overflow-wrap:anywhere}
 
+/* 帽子變聖誕樹時讓開，樹頂的星星才看得到 */
+#board{transition:opacity .25s}
+body.tall-hat #board{opacity:0}
 .promo{display:flex;align-items:center;gap:8px;padding:6px;border-radius:12px;min-width:0;overflow:hidden;border:2px solid transparent}
 .promo .qr{width:98px;height:98px;border-radius:6px;flex:none}
 .promo div{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
