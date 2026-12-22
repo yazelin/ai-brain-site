@@ -60,6 +60,7 @@ const S = {
   talk: null, solo: 0, shake: 0, glitch: 0, ant: { k: 0, v: 0 }, head: { a: 0, v: 0 },
   tint: [1, 1, 1], add: [0, 0, 0], dark: 0, spot: 0, lampBoost: 0, blink: 0, nextBlink: 2, gaze: null, nextGaze: 3,
 };
+const OWN_MOUTH = new Set(['smug', 'star', 'angry', 'shock', 'shy']);   // 表情圖自帶嘴，說話時不疊嘴型
 let FX = [];                     // 進行中的效果
 let timeline = [];               // 排好時間的動作
 const at = (sec, fn) => timeline.push({ t: S.t + sec, fn });
@@ -637,7 +638,8 @@ function frame(dt) {
     part('head');
     if (S.expr) part('expr_' + S.expr);
     if (!S.expr && eyes !== 'open') part('eyes_' + eyes);
-    if (S.mouth !== 'closed') part('mouth_' + S.mouth);
+    // smug、star、angry、shock、shy 的表情圖自帶嘴，再疊說話嘴型會露出原嘴或方形補丁（12-22 小劇場 01 穿幫）：這幾個表情用自己的嘴
+    if (S.mouth !== 'closed' && !OWN_MOUTH.has(S.expr)) part('mouth_' + S.mouth);
   }
   if (PET_ONLY) return;
   // 前景
