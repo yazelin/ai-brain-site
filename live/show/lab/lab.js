@@ -1493,14 +1493,14 @@ Object.assign(MOVES, {
     gift(() => {
       face('star', 1.8); say('裡面有一張卡片！', 1.6);
       fx(6.6, (g, u, left) => { g.save(); g.globalAlpha = fade(u, left); g.translate(560, 320); g.rotate(0.04); const k = back(clamp(u / 0.3)); g.scale(k, k); g.fillStyle = '#fffaf0'; g.strokeStyle = '#d8384f'; g.lineWidth = 8; g.beginPath(); g.roundRect(-220, -110, 440, 220, 14); g.fill(); g.stroke();
-        txt(g, '給明年的我：', 0, -46, 34, '#d8384f', '#fffaf0', 2); txt(g, '這盒去年就拆過了。', 0, 24, 38, '#3a1d66', '#fffaf0', 2); g.restore(); }, 1.8);
+        txt(g, '送給明年的我：', 0, -46, 34, '#d8384f', '#fffaf0', 2); txt(g, '這盒去年就打開過了。', 0, 24, 38, '#3a1d66', '#fffaf0', 2); g.restore(); }, 1.8);
       at(5, () => { pose('head', 3); badge('ERROR', '#ff4a4a'); S.shake = 0.9; say('那我去年拆到什麼！！', 2.2); });
     });
   },
 });
 // 直播用：大腦每句台詞帶一個 cue，播到那一句才換帽子、表情、道具；下一句的 cue 會收掉上一句的道具
 const book = (g) => { g.rotate(-0.07); g.fillStyle = '#ffd35a'; g.strokeStyle = '#2a1648'; g.lineWidth = 6; g.beginPath(); g.roundRect(-125, -165, 250, 330, 14); g.fill(); g.stroke(); g.fillStyle = '#ff6f7e'; g.fillRect(-125, -165, 26, 330); txt(g, '小學生', 12, -92, 46, '#fff'); txt(g, '數學', 12, -34, 58, '#fff'); txt(g, '1 + 1 = ?', 12, 72, 40, '#fff', '#2a1648', 7); };
-const card = (g) => { g.rotate(0.04); g.fillStyle = '#fffaf0'; g.strokeStyle = '#d8384f'; g.lineWidth = 8; g.beginPath(); g.roundRect(-220, -110, 440, 220, 14); g.fill(); g.stroke(); txt(g, '給明年的我：', 0, -46, 34, '#d8384f', '#fffaf0', 2); txt(g, '這盒去年就拆過了。', 0, 24, 38, '#3a1d66', '#fffaf0', 2); };
+const card = (g) => { g.rotate(0.04); g.fillStyle = '#fffaf0'; g.strokeStyle = '#d8384f'; g.lineWidth = 8; g.beginPath(); g.roundRect(-220, -110, 440, 220, 14); g.fill(); g.stroke(); txt(g, '送給明年的我：', 0, -46, 34, '#d8384f', '#fffaf0', 2); txt(g, '這盒去年就打開過了。', 0, 24, 38, '#3a1d66', '#fffaf0', 2); };
 function prop(draw) { if (S.prop?.draw !== draw) S.prop = draw ? { draw, at: S.t } : null; }
 function drawProp(g) {
   if (!S.prop) return;
