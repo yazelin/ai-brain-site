@@ -442,14 +442,14 @@ function vignette(g, col, a) {
 }
 
 /* ---------- 黑洞先生（canvas 畫，不用圖）：金色軟呢帽、藍紫星雲、半闔眼的紳士室友 ---------- */
-const HOLE = { fullUntil: 0, vis: 0, x: 400, y: 288, s: 1.2, line: '', lineUntil: 0, talkUntil: 0, eatUntil: 0, showUntil: 0, blink: 0, nextBlink: 3, nextIdle: 8 };
+const HOLE = { vis: 0, x: 400, y: 288, s: 1.2, line: '', lineUntil: 0, talkUntil: 0, eatUntil: 0, showUntil: 0, blink: 0, nextBlink: 3, nextIdle: 8 };
 const DASH = [18, 26], NODASH = [];
 function holeSay(text, sec = 2.4) { HOLE.line = text; HOLE.lineUntil = S.t + sec; HOLE.talkUntil = S.t + Math.min(sec, 0.25 + text.length * 0.12); }
-const HOLE_HEADX = { hole_idle: 0.476, hole_hungry: 0.421, hole_full: 0.488 };   // 立繪頭部中心在圖寬的位置（room_assets.py 匯出時量的）
-// 黑洞先生一律用正式立繪（images/pet-blackhole*.webp），不自己畫臉。(x, y) 是他的臉；講話用上下跳和輕微放大代替嘴型。
+const HOLE_HEADX = { hole_idle: 0.476, hole_hungry: 0.421 };   // 立繪頭部中心在圖寬的位置（room_assets.py 匯出時量的）
+// 黑洞先生用正式立繪，不自己畫臉。12-22 亞澤：臉、表情、手可以換，腳一律 6 隻（pet-blackhole-full 是 10 隻，不用）。(x, y) 是他的臉；講話用上下跳和輕微放大代替嘴型。
 function drawHole(g, x, y, s, a, bust = false) {
   if (a <= 0.01) return;
-  const talking = S.t < HOLE.talkUntil, n = S.t < HOLE.eatUntil ? 'hole_hungry' : S.t < HOLE.fullUntil ? 'hole_full' : 'hole_idle', im = IMG[n];
+  const talking = S.t < HOLE.talkUntil, n = S.t < HOLE.eatUntil ? 'hole_hungry' : 'hole_idle', im = IMG[n];
   if (!im || !im.naturalWidth) return;
   const h = 430 * s, w = h * im.naturalWidth / im.naturalHeight, beat = talking ? Math.abs(Math.sin(S.t * 9)) : 0;
   g.save(); g.globalAlpha = a; g.translate(x, y + Math.sin(S.t * 1.6) * 6 - beat * 6); g.scale(1 + beat * 0.03, 1 + beat * 0.03);
@@ -873,7 +873,7 @@ Object.assign(MOVES, {
     at(5.2, () => { pose('hold', 1.6); say('這個我還記得！不准吃！', 1.6); kick(1.5); });
     at(5.9, () => { holeSay('嗝。', 1.2); S.shake = 0.25; });
     fx(1.2, (g, u, left) => { const [bx, by] = holeAt(); g.globalAlpha = fade(u, left); g.strokeStyle = '#d8ccff'; g.lineWidth = 6; g.beginPath(); g.ellipse(bx + 60 + u * 80, by - 40 - u * 60, 20 + u * 40, 10 + u * 18, -0.3, 0, 7); g.stroke(); g.globalAlpha = 1; }, 5.9);
-    at(6, () => { const [x, y] = S.layout === 'duo' ? [HOLE.x + 170, HOLE.y - 60] : [470, 250]; HOLE.fullUntil = S.t + 2.6; bigWord('嗝～', x, y, 80, '#ffd35a', 1.3, 0, 0.12); });
+    at(6, () => { const [x, y] = S.layout === 'duo' ? [HOLE.x + 170, HOLE.y - 60] : [470, 250]; bigWord('嗝～', x, y, 80, '#ffd35a', 1.3, 0, 0.12); });
     at(7.1, () => { face('pout', 1.6); holeSay('很美味的晚餐。謝謝招待。', 2); say('那是我昨天的晚餐記憶欸！', 1.6); });
   },
   '情緒雲霄飛車'() {
