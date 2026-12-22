@@ -239,7 +239,7 @@ const MOVES = {
     at(2.2, () => say('動機是糖果。時間是半夜三點。', 2.2));
     at(4.4, () => { say('真相只有一個！', 1.4); badge('真相只有一個', '#ff4a4a'); S.shake = 0.5; kick(1.5); });
     focusLines(1.2, 4.4); popText('真相只有一個！', 500, 250, 84, '#ffe27a', 1.5, 4.4, -0.06);
-    at(5.9, () => { pose('point'); say('兇手就是——', 1.1); });
+    at(5.9, () => { pose('detective'); say('兇手就是——', 1.1); });
     fx(1.2, (g, u) => { txt(g, '咚、咚、咚……'.slice(0, 2 + Math.floor(u * 6)), 420, 260, 48, '#fff'); }, 6.0);
     at(7.3, () => { pose('head'); say('……我自己。', 1.8); badge('兇手：格莉奇', '#ff4a4a'); S.shake = 0.6; });
     popText('兇手居然是我', 500, 300, 76, '#ff5f7e', 1.9, 7.3, 0.05); chibi('05', 640, 640, '', 1.9, 7.5);
@@ -339,7 +339,7 @@ const MOVES = {
     for (let i = 0; i < 10; i++) { const a = -Math.PI * (0.05 + i * 0.1), x = 1035 + Math.cos(a) * 190, y = 390 + Math.sin(a) * 210; fx(1, (g, u, left) => heart(g, x + Math.cos(a) * u * 90, y + Math.sin(a) * u * 90, 20 * back(u / 0.22), clamp(left / 0.4)), 0.18 + i * 0.02, 'her'); }
   },
   '很帥吧'() {                                                                        // MV：ERROR 連帽衫也很帥吧
-    pose('cool', 3); badge('帥！', '#8cffbe'); say('ERROR 連帽衫也很帥吧？', 2.2); S.hop = S.t; kick(1.5);
+    pose('peace', 3); badge('帥！', '#8cffbe'); say('ERROR 連帽衫也很帥吧？', 2.2); S.hop = S.t; kick(1.5);
     popText('很帥吧！', 700, 260, 100, '#ffe27a', 1.8, 0.15, -0.12, 'her');
     for (const [x, y, sz, d] of [[860, 150, 70, 0.3], [1220, 230, 56, 0.45], [830, 480, 44, 0.6], [1200, 560, 62, 0.75], [930, 100, 38, 0.9]]) popText('✦', x, y, sz, '#8ef0ff', 1.1, d, 0.2, 'her');
   },
@@ -442,60 +442,20 @@ function vignette(g, col, a) {
 }
 
 /* ---------- 黑洞先生（canvas 畫，不用圖）：金色軟呢帽、藍紫星雲、半闔眼的紳士室友 ---------- */
-const HOLE = { vis: 0, x: 400, y: 288, s: 1.2, line: '', lineUntil: 0, talkUntil: 0, eatUntil: 0, showUntil: 0, blink: 0, nextBlink: 3, nextIdle: 8 };
-const HOLE_DOTS = Array.from({ length: 22 }, (_, i) => [((i * 137) % 100) / 100, ((i * 61) % 100) / 100, 1.2 + (i % 4)]);
+const HOLE = { fullUntil: 0, vis: 0, x: 400, y: 288, s: 1.2, line: '', lineUntil: 0, talkUntil: 0, eatUntil: 0, showUntil: 0, blink: 0, nextBlink: 3, nextIdle: 8 };
 const DASH = [18, 26], NODASH = [];
 function holeSay(text, sec = 2.4) { HOLE.line = text; HOLE.lineUntil = S.t + sec; HOLE.talkUntil = S.t + Math.min(sec, 0.25 + text.length * 0.12); }
-function holeDisk(g, R, front) {
-  g.save(); g.rotate(-0.16);
-  for (let i = 0; i < 5; i++) {
-    const rx = R * (1.5 + i * 0.12), ry = R * (0.32 + i * 0.03);
-    g.strokeStyle = `hsla(${258 + i * 14 + 10 * Math.sin(S.t * 2 + i)},95%,${62 - i * 5}%,${0.85 - i * 0.1})`; g.lineWidth = 9 - i;
-    g.setLineDash(i % 2 ? DASH : NODASH); g.lineDashOffset = -S.t * (60 + i * 25);
-    g.beginPath(); g.ellipse(0, 0, rx, ry, 0, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2); g.stroke();
-  }
-  g.setLineDash(NODASH); g.restore();
-}
-function drawHole(g, x, y, s, a) {
+const HOLE_HEADX = { hole_idle: 0.476, hole_hungry: 0.421, hole_full: 0.488 };   // 立繪頭部中心在圖寬的位置（room_assets.py 匯出時量的）
+// 黑洞先生一律用正式立繪（images/pet-blackhole*.webp），不自己畫臉。(x, y) 是他的臉；講話用上下跳和輕微放大代替嘴型。
+function drawHole(g, x, y, s, a, bust = false) {
   if (a <= 0.01) return;
-  const R = 92, talking = S.t < HOLE.talkUntil, eating = S.t < HOLE.eatUntil, bd = S.t - HOLE.blink;
-  g.save(); g.translate(x, y + Math.sin(S.t * 1.6) * 8); g.scale(s, s); g.globalAlpha = a;
-  holeDisk(g, R, false);
-  g.shadowColor = '#9a7bff'; g.shadowBlur = 26;
-  const bg = g.createRadialGradient(-24, -30, 8, 0, 0, R); bg.addColorStop(0, '#4b3a9a'); bg.addColorStop(0.45, '#1d1050'); bg.addColorStop(1, '#07031a');
-  g.fillStyle = bg; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.shadowBlur = 0;
-  g.save(); g.beginPath(); g.arc(0, 0, R - 2, 0, 7); g.clip();            // 星雲斑點慢慢轉
-  for (const [px, py, r] of HOLE_DOTS) { const an = px * 6.283 + S.t * 0.25, rr = py * R; g.fillStyle = r > 3 ? 'rgba(255,170,240,.55)' : 'rgba(170,220,255,.8)'; g.beginPath(); g.arc(Math.cos(an) * rr, Math.sin(an) * rr * 0.9, r, 0, 7); g.fill(); }
-  const neb = g.createRadialGradient(30, 30, 4, 30, 30, 70); neb.addColorStop(0, 'rgba(120,90,255,.35)'); neb.addColorStop(1, 'rgba(120,90,255,0)'); g.fillStyle = neb; g.fillRect(-R, -R, 2 * R, 2 * R);
-  g.restore();
-  g.lineWidth = 3; g.strokeStyle = '#b9a2ff'; g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke();
-  // 眼睛：半闔眼，眼珠看向格莉奇（右邊）
-  const lid = eating ? 0.2 : bd < 0.14 ? 1 : 0.5;                   // 吃東西時眼睛睜開一點
-  for (const ex of [-32, 30]) {
-    g.save(); g.translate(ex, 4);
-    g.beginPath(); g.ellipse(0, 0, 18, 15, 0, 0, 7); g.save(); g.clip();
-    g.fillStyle = '#fff'; g.fillRect(-20, -16, 40, 32);
-    g.fillStyle = '#1a1036'; g.beginPath(); g.arc(6, 4, 9, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(9, 1, 3, 0, 7); g.fill();
-    g.fillStyle = '#2a1a62'; g.fillRect(-20, -16, 40, 30 * lid + 1);
-    g.restore();
-    g.strokeStyle = '#e8dcff'; g.lineWidth = 3.5; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(-19, -15 + 30 * lid); g.quadraticCurveTo(0, -12 + 30 * lid, 19, -15 + 30 * lid); g.stroke();
-    g.restore();
-  }
-  g.fillStyle = 'rgba(255,130,190,.45)'; for (const bx of [-56, 54]) { g.beginPath(); g.ellipse(bx, 32, 14, 7, 0, 0, 7); g.fill(); }
-  g.fillStyle = '#05020c'; g.strokeStyle = '#e8dcff'; g.lineWidth = 2.5;     // 嘴
-  if (eating) { const r = 24 + 4 * Math.sin(S.t * 18); g.beginPath(); g.ellipse(0, 46, r, r * 0.8, 0, 0, 7); g.fill(); g.stroke(); g.strokeStyle = 'rgba(160,120,255,.8)'; g.beginPath(); g.arc(0, 46, r * 0.5, S.t * 9, S.t * 9 + 4); g.stroke(); }
-  else if (talking && Math.floor(S.t * 9) % 2) { g.beginPath(); g.ellipse(0, 44, 11, 8, 0, 0, 7); g.fill(); g.stroke(); }
-  else { g.beginPath(); g.moveTo(-12, 40); g.quadraticCurveTo(-6, 47, 0, 41); g.quadraticCurveTo(6, 47, 12, 40); g.stroke(); }
-  // 金色軟呢帽
-  g.save(); g.translate(8, -R + 10); g.rotate(-0.14);
-  const hat = g.createLinearGradient(0, -60, 0, 10); hat.addColorStop(0, '#ffe58a'); hat.addColorStop(1, '#c8901e');
-  g.fillStyle = hat; g.strokeStyle = '#5a3a10'; g.lineWidth = 3.5;
-  g.beginPath(); g.ellipse(0, 0, 78, 15, 0, 0, 7); g.fill(); g.stroke();
-  g.beginPath(); g.moveTo(-46, -2); g.bezierCurveTo(-50, -40, -40, -58, -14, -56); g.quadraticCurveTo(0, -46, 14, -56); g.bezierCurveTo(40, -58, 50, -40, 46, -2); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = '#5a3a10'; g.fillRect(-46, -16, 92, 12); g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(-36, -50, 8, 30);
-  g.restore();
-  holeDisk(g, R, true);
+  const talking = S.t < HOLE.talkUntil, n = S.t < HOLE.eatUntil ? 'hole_hungry' : S.t < HOLE.fullUntil ? 'hole_full' : 'hole_idle', im = IMG[n];
+  if (!im || !im.naturalWidth) return;
+  const h = 430 * s, w = h * im.naturalWidth / im.naturalHeight, beat = talking ? Math.abs(Math.sin(S.t * 9)) : 0;
+  g.save(); g.globalAlpha = a; g.translate(x, y + Math.sin(S.t * 1.6) * 6 - beat * 6); g.scale(1 + beat * 0.03, 1 + beat * 0.03);
+  const ox = -w * HOLE_HEADX[n], oy = -h * 0.16;
+  if (bust) g.drawImage(im, 0, 0, im.naturalWidth, im.naturalHeight * 0.4, ox, oy, w, h * 0.4);   // 新聞台小圖：只取上半身
+  else g.drawImage(im, ox, oy, w, h);
   g.restore();
 }
 function holeBubble(g, x, y) {
@@ -519,7 +479,7 @@ function holeLayer(g) {                                          // 畫在 BACK�
   }
   const duo = S.layout === 'duo', x = duo ? HOLE.x : 300 - (1 - HOLE.vis) * 420, y = duo ? HOLE.y : 330, s = duo ? HOLE.s : 1.05;
   drawHole(g, x, y, s, clamp(HOLE.vis * 1.4));
-  if (duo) { g.save(); g.globalAlpha = HOLE.vis; g.fillStyle = 'rgba(30,18,70,.85)'; g.strokeStyle = '#ffd35a'; g.lineWidth = 2; g.beginPath(); g.roundRect(x - 62, y + 140, 124, 34, 17); g.fill(); g.stroke(); txt(g, '黑洞先生', x, y + 157, 19, '#ffe58a', '#1b0f36', 4); g.restore(); }
+  if (duo) { g.save(); g.globalAlpha = HOLE.vis; g.fillStyle = 'rgba(30,18,70,.85)'; g.strokeStyle = '#ffd35a'; g.lineWidth = 2; g.beginPath(); g.roundRect(x - 62, y - 128, 124, 34, 17); g.fill(); g.stroke(); txt(g, '黑洞先生', x, y - 111, 19, '#ffe58a', '#1b0f36', 4); g.restore(); }
   holeBubble(g, x + 30, y - 160 * s);
 }
 
@@ -542,7 +502,7 @@ function newsTex() {                                             // 投影螢幕
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(120,200,255,.12)'; g.lineWidth = 2; for (let x = 0; x < W; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
   g.fillStyle = '#e8294f'; g.fillRect(0, 40, W, 120); txt(g, 'BREAKING NEWS ・ ' + n.k, W / 2, 100, 64, '#fff', '#7a0020', 8);
-  if (n.icon === 'hole') drawHole(g, 290, 450, 1.45, 1);
+  if (n.icon === 'hole') drawHole(g, 290, 360, 1.5, 1, true);
   else if (n.icon === 'candy') { for (let i = 0; i < 7; i++) { g.save(); g.translate(150 + (i % 3) * 140, 330 + Math.floor(i / 3) * 120); g.rotate(i); g.fillStyle = ['#ff8ad0', '#8ef0ff', '#ffe27a', '#b79bff'][i % 4]; g.strokeStyle = '#4a1840'; g.lineWidth = 5; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 22, 0); g.lineTo(sd * 52, -22); g.lineTo(sd * 52, 22); g.closePath(); g.fill(); g.stroke(); } g.beginPath(); g.arc(0, 0, 30, 0, 7); g.fill(); g.stroke(); g.restore(); } }
   else { g.fillStyle = '#8ef0ff'; for (let i = 0; i < 5; i++) { g.fillRect(80, 290 + i * 64, 40, 10); g.fillRect(460, 290 + i * 64, 40, 10); } g.fillStyle = '#1e3a7a'; g.strokeStyle = '#8ef0ff'; g.lineWidth = 8; g.beginPath(); g.roundRect(120, 260, 340, 340, 30); g.fill(); g.stroke(); txt(g, '4KB', 290, 430, 110, '#8ef0ff', '#0e1f52', 10); }
   g.font = '900 86px "Noto Sans TC",sans-serif'; const lines = n.h.split(/(?<=，)/).flatMap((part) => wrap(g, part, 640)).slice(0, 3);   // 有逗號就在逗號後換行
@@ -869,7 +829,7 @@ Object.assign(MOVES, {
     at(2.6, () => say('哈哈哈……等等，我在笑什麼？', 1.6));
   },
   '轟！登場'() {
-    pose('cool', 2.6); badge('登場', '#ffe27a'); S.hop = S.t; kick(2); punch(1.22, 1.2); S.shake = 0.4;
+    pose('cheer', 2.6); badge('登場', '#ffe27a'); S.hop = S.t; kick(2); punch(1.22, 1.2); S.shake = 0.4;
     fx(1.6, (g, u, left) => {                                    // 漫畫速度線
       g.globalAlpha = fade(u, left, 0.1, 0.4) * 0.8; g.fillStyle = '#fff';
       for (let i = 0; i < 40; i++) { const y = (i * 53) % H, l = 200 + (i * 71) % 300, x = ((i * 97 + u * 2400) % (W + l)) - l; g.fillRect(x, y, l, 3 + (i % 3)); }
@@ -913,7 +873,7 @@ Object.assign(MOVES, {
     at(5.2, () => { pose('hold', 1.6); say('這個我還記得！不准吃！', 1.6); kick(1.5); });
     at(5.9, () => { holeSay('嗝。', 1.2); S.shake = 0.25; });
     fx(1.2, (g, u, left) => { const [bx, by] = holeAt(); g.globalAlpha = fade(u, left); g.strokeStyle = '#d8ccff'; g.lineWidth = 6; g.beginPath(); g.ellipse(bx + 60 + u * 80, by - 40 - u * 60, 20 + u * 40, 10 + u * 18, -0.3, 0, 7); g.stroke(); g.globalAlpha = 1; }, 5.9);
-    at(6, () => { const [x, y] = S.layout === 'duo' ? [HOLE.x + 170, HOLE.y - 60] : [470, 250]; bigWord('嗝～', x, y, 80, '#ffd35a', 1.3, 0, 0.12); });
+    at(6, () => { const [x, y] = S.layout === 'duo' ? [HOLE.x + 170, HOLE.y - 60] : [470, 250]; HOLE.fullUntil = S.t + 2.6; bigWord('嗝～', x, y, 80, '#ffd35a', 1.3, 0, 0.12); });
     at(7.1, () => { face('pout', 1.6); holeSay('很美味的晚餐。謝謝招待。', 2); say('那是我昨天的晚餐記憶欸！', 1.6); });
   },
   '情緒雲霄飛車'() {
@@ -941,7 +901,7 @@ Object.assign(MOVES, {
       g.save(); panel(g, 70, 90, 380, 110, 'EVOLUTION.exe', '#ffe27a', u, left, false); holoBar(g, 92, 132, 336, 26, Math.min(0.99, u / 2.2), '#ffe27a'); txt(g, `究極進化中… ${Math.min(99, Math.floor((u / 2.2) * 100))}%`, 260, 180, 22, '#fff', '#1b0f36', 4); g.restore();
     }, 0.4);
     for (let i = 0; i < 8; i++) at(0.5 + i * 0.28, () => { S.add = [0.05 * i, 0.05 * i, 0.06 * i]; S.glitch = 0.1 + i * 0.05; kick(0.6); });
-    at(3, () => { S.add = [0, 0, 0]; pose('cool', 1.8); S.shake = 0.6; punch(1.25, 1.4); S.hop = S.t; badge('完全體', '#ffe27a'); });
+    at(3, () => { S.add = [0, 0, 0]; pose('peace', 1.8); S.shake = 0.6; punch(1.25, 1.4); S.hop = S.t; badge('完全體', '#ffe27a'); });
     fx(0.4, (g, u) => { g.fillStyle = `rgba(255,255,255,${1 - u / 0.4})`; g.fillRect(0, 0, W, H); }, 3);
     fx(1.8, (g, u, left) => {                                    // 標題卡：之後字一個一個掉下去
       const s = '格莉奇・完全體', fall = u > 1.1 ? u - 1.1 : 0;
@@ -955,7 +915,7 @@ Object.assign(MOVES, {
     at(5.4, () => say('……進化需要 8KB，我只有 4。', 2));
   },
   'Larch 邀請'() {
-    pose('point', 3); badge('LARCH', '#8cffbe'); kick(1.5); S.hop = S.t; larchCard(9);
+    pose('peace', 3); badge('LARCH', '#8cffbe'); kick(1.5); S.hop = S.t; larchCard(9);
     say('用我的邀請連結註冊 Larch，送 50 松果幣和 7 天 Pro！', 3.2);
   },
 });
