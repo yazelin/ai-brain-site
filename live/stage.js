@@ -1,3 +1,4 @@
+import { createMVPlayer } from './mv.js';
 import { createStageMotion } from './motion.js';
 /* 直播頁的舞台：連上中繼收事件，套進 state.js 的歸約後重畫，聲音依序播。
    事件協定與 state 形狀見 state.js（從 glitch-vtuber 複製）。
@@ -197,7 +198,11 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
 
   let state = emptyState();
   let connected = false;
+  let evFresh = null;
   let socket = null;
+  if (broadcast) doc.addEventListener('lab-move', ({ detail }) => {
+    if (socket?.readyState === 1) socket.send(JSON.stringify({ type: 'move_ack', ...detail }));
+  });
   let hasFrame = false;            // 這次連線畫出過播放器畫面沒有
   let audioOn = broadcast;         // 錄影的 Chrome 開了 autoplay，觀眾要先按「進場」
   let pet = null;
@@ -335,6 +340,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
       const gen = generation;
       const job = queue.shift();
       playing = job.type;
+      if (job.type === 'say') root.dataset.saying = '1';
       talking = job.type !== 'vn_line' && !!job.audio && audioOn;
       // 新的作品台詞上來：上一句降低音量還沒播完的停掉，不疊在一起
       if (job.type === 'vn_line') stopLingering();
@@ -345,10 +351,12 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         if (pet && !motion.active) {
           pet.emote(job.emote ?? null);
           // 大腦送的 gaze 是 {x, y}；亞澤的回覆不帶 gaze，就看鏡頭。
-          if (job.gaze && Number.isFinite(job.gaze.x)) pet.gaze(job.gaze.x, job.gaze.y);
+          if (job.replyTo && root.dataset.stage === 'lab') pet.gaze(-0.6, 0.2);
+          else if (job.gaze && Number.isFinite(job.gaze.x)) pet.gaze(job.gaze.x, job.gaze.y);
           else pet.gaze(0, 0);
         }
-        await playSay(job.audio, job.duration, gen);
+        try { await playSay(job.audio, job.duration, gen); }
+        finally { delete root.dataset.saying; }
         if (gen === generation) fadeSubtitle(audioOn && job.audio ? 1500 : Math.max(1500, (job.duration || 3) * 1000));
       } else {
         showReply(null);
@@ -418,12 +426,20 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
   }
 
   // ── 背景音樂：照 state.bgm 一直播；她或亞澤的聲音在播時降低 ──
+  const mvDucker = createDucker({level:0.18});
+  let lastMV;
+  const mv = broadcast && relay && root.dataset.stage === 'lab' ? createMVPlayer(doc, status => {
+    if (socket?.readyState === 1 && lastMV !== status) {
+      lastMV = status;
+      socket.send(JSON.stringify({type:'mv_status',state:status}));
+    }
+  }, () => mvDucker.update(ducked() || !!window.LAB?.live?.effectActive?.(), Date.now())) : null;
   const ducker = createDucker();
   let bgmEl = null;
   let bgmBase = 1;
   let duckTimer = 0;
   function syncBgm() {
-    const want = audioOn ? viewModel(state, Date.now()).bgm : null;
+    const want = audioOn && !mv?.active() ? viewModel(state, Date.now()).bgm : null;
     if (!want) {
       if (bgmEl) { bgmEl.pause(); bgmEl = null; }
       clearInterval(duckTimer);
@@ -479,6 +495,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
   function render() {
     const v = viewModel(state, Date.now(), { connected });
     root.dataset.layout = v.layout;
+    mv?.sync(connected && v.layout === 'talk' && !['standby','outro','fault','break','vn'].includes(state.segment?.name));
     root.classList.toggle('real-screen', useRealScreen({ state, connected, hasFrame }));
     root.classList.toggle('waiting', v.waiting);
     root.classList.toggle('on-air', v.onAir);
@@ -544,6 +561,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
       for (const m of newest) {
         const li = rows.get(m.id) ?? doc.createElement('li');
         li.dataset.chatId = m.id;
+        if (evFresh === m.id) li.dataset.fresh = '1';
         if (!rows.has(m.id)) {
           const a = doc.createElement('b'); a.textContent = m.author;
           const t = doc.createElement('span'); t.textContent = m.text;
@@ -567,9 +585,10 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
       if (state.screen) sink.push(ev); else ackFrame(ev.id);
       return;
     }
+    evFresh = ev.type === 'chat' ? ev.id : null;
     state = applyEvent(state, ev);
     if (!state.screen) dropScreen();
-    if (ev.type === 'snapshot' && !state.segment && show.current() === 'fault') show.clear();
+    if (ev.type === 'snapshot' && !state.segment && show.current()) show.clear();
     if (ev.type === 'segment' || ev.type === 'snapshot') show.apply(state.segment);
     switch (ev.type) {
       case 'snapshot':
@@ -588,6 +607,9 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         if (ev.audio) { queue.push(ev); pump(); }
         break;
       case 'chat':
+        if (ev.thanks === true) show.acknowledge(ev.author);
+        if (ev.action) playAction(ev.action);
+        break;
       case 'action':
         if (ev.action) playAction(ev.action);
         break;
@@ -627,15 +649,33 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     let ws;
     try { ws = new WebSocket(relay); } catch { return retry(); }
     socket = ws;
-    ws.onopen = () => { clearTimeout(lost); lostArmed = false; delay = 1000; connected = true; setConn('open'); render(); };
+    ws.onopen = () => {
+      if (broadcast && root.dataset.stage === 'lab') ws.send(JSON.stringify({ type: 'move_ready' }));
+      clearTimeout(lost); lostArmed = false; delay = 1000; connected = true; setConn('open'); render(); };
     ws.onmessage = (m) => {
       let ev;
       try { ev = JSON.parse(m.data); } catch { return; }
+      if (broadcast && ev.type === 'stage_room') {
+        if (['day','dusk','warm','night','dark'].includes(ev.room)) root.dataset.stageRoom = ev.room;
+        return;
+      }
+      if (broadcast && ev.type === 'stage_layout') {
+        if (ev.layout === 'auto') delete root.dataset.manualLayout;
+        else if (['chat','story','game','web','ghost'].includes(ev.layout)) root.dataset.manualLayout = ev.layout;
+        return;
+      }
+      if (broadcast && ev.type === 'stage_move') {
+        doc.dispatchEvent(new CustomEvent('stage-move',{detail:ev}));
+        return;
+      }
+      if (ev.type === 'mv_config') { if (mv) show.configureFilm(ev); mv?.configure(ev); syncBgm(); return; }
       handle(ev);
     };
     ws.onclose = () => {
       if (socket === ws) socket = null;
       connected = false;
+      lastMV = null;
+      delete root.dataset.manualLayout;
       showReply(null);
       stopAction();
       dropScreen();

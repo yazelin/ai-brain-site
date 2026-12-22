@@ -67,7 +67,20 @@ const STRETCH_MOUTH = new Set(['star', 'angry', 'shock']);
 const OPEN = { a: [0.92, 1.3], o: [0.82, 1.2], e: [1.03, 1.12], i: [1.06, 0.92], u: [0.85, 1.06] };   // [寬, 高] 倍數，上緣固定
 let FX = [];                     // 進行中的效果
 let timeline = [];               // 排好時間的動作
-const at = (sec, fn) => timeline.push({ t: S.t + sec, fn });
+let recording = null;
+function trackMove(end) {
+  if (recording) recording.until = Math.max(recording.until, end);
+}
+function during(job, fn) {
+  const prev = recording;
+  recording = job;
+  try { fn(); } finally { recording = prev; }
+}
+const at = (sec, fn) => {
+  const job = recording;
+  trackMove(S.t + sec);
+  timeline.push({ t: S.t + sec, fn: job ? () => during(job, fn) : fn });
+};
 function reset() {
   FX = []; timeline = []; Object.assign(S, { expr: null, pose: null, talk: null, solo: 0, shake: 0, glitch: 0, tint: [1, 1, 1], add: [0, 0, 0], dark: 0, spot: 0, gaze: null });
   badge('ERROR', '#ff4a4a'); $('bubble').hidden = true;
@@ -85,7 +98,7 @@ function say(text, sec) {
 const kick = (v = 1) => { S.ant.v += 60 * v; S.head.v += rnd(-8, 8) * v; };
 
 /* ---------- 前景效果：每個是 {start,dur,draw(g,u,left)} ---------- */
-function fx(dur, drawFn, delay = 0, where = 'front') { FX.push({ start: S.t + delay, dur, draw: drawFn, where }); }
+function fx(dur, drawFn, delay = 0, where = 'front') { trackMove(S.t + delay + dur); FX.push({ start: S.t + delay, dur, draw: drawFn, where }); }
 const FONT = '900 40px "Noto Sans TC",system-ui,sans-serif';
 function txt(g, s, x, y, size, fill, stroke = '#2a1648', sw = 8) {
   g.font = `900 ${size}px "Noto Sans TC",system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -607,11 +620,23 @@ function frame(dt) {
   S.ant.v += (-60 * S.ant.k - 4 * S.ant.v) * dt; S.ant.k += S.ant.v * dt; S.head.v += (-30 * S.head.a - 6 * S.head.v) * dt; S.head.a += S.head.v * dt;
   S.shake = Math.max(0, S.shake - dt); S.glitch = Math.max(0, S.glitch - dt);
   if (S.t > S.nextBlink) { S.blink = S.t; S.nextBlink = S.t + rnd(2, 4.5); }
-  if (S.t > S.nextGaze) { const g = [null, null, 'left', 'right', 'down'][Math.floor(rnd(0, 5))]; if (!S.gaze && !S.talk) { S.idleGaze = g; at(rnd(0.5, 1.1), () => (S.idleGaze = null)); } S.nextGaze = S.t + rnd(2.5, 5); }
+  const watchingScreen = window.LAB_LIVE && (S.layout !== 'chat' || document.documentElement.classList.contains('mv-playing') || document.documentElement.classList.contains('real-screen'));
+  if (S.t > S.nextGaze) {
+    if (!S.gaze && !S.talk) {
+      S.idleGaze = watchingScreen ? null : ['left', 'down', 'right', 'left'][Math.floor(rnd(0, 4))];
+      S.idleUntil = S.t + rnd(0.65, 1.2);
+    }
+    S.nextGaze = S.t + rnd(2.4, 4);
+  }
+  if (S.t > S.idleUntil || S.talk) S.idleGaze = null;
+  if (S.t > S.glanceUntil) S.glance = null;
   if (S.talk && S.talk.live) {                                  // 真的在講話：嘴型跟著聲音大小
     const l = LIVE.level; S.mouth = l > 0.2 ? ['a', 'o', 'e', 'a', 'u', 'i'][Math.floor(S.t * 14) % 6] : l > 0.07 ? 'u' : 'closed';
   } else if (S.talk) { if (S.t >= S.talk.until) { S.talk = null; S.mouth = 'closed'; } else if (S.t >= S.talk.next) { S.mouth = ['a', 'i', 'u', 'e', 'o', 'a', 'e', 'closed'][Math.floor(rnd(0, 8))]; S.talk.next = S.t + rnd(0.08, 0.15); } } else S.mouth = 'closed';
-  const bd = S.t - S.blink, eyes = bd < 0.04 || (bd > 0.13 && bd < 0.17) ? 'half' : bd < 0.13 ? 'blink' : S.gaze || S.idleGaze || 'open';
+  const bd = S.t - S.blink, eyes = bd < 0.04 || (bd > 0.13 && bd < 0.17) ? 'half' : bd < 0.13 ? 'blink' : S.gaze || (watchingScreen
+    ? (S.talk?.live && !S.glance ? 'open' : 'left')
+    : S.glance || S.idleGaze || 'open');
+  S.eyes = eyes;
 
   // 招式原地演；只有偵探模式回到大版面，演完再切回來
   if (S.layout !== 'chat') { shown = S.layout; big = SETS[shown]; }
@@ -727,6 +752,17 @@ const liveCard = (() => {
 // 螢幕上放什麼：有播放器的真實畫面就貼上去（最多每 50 毫秒更新一次），沒有就放節目名卡
 function liveCardMissing() { const c = document.createElement('canvas'); c.width = c.height = 4; return c; }
 function liveContent() {
+  if (document.documentElement.classList.contains('mv-playing')) {
+    const video = document.getElementById('stage-mv');
+    if (video?.readyState >= 2) {
+      if (!LIVE.mv) LIVE.mv = gl.createTexture();
+      if (video.currentTime !== LIVE.mvTime) {
+        texture(video, LIVE.mv);
+        LIVE.mvTime = video.currentTime;
+      }
+      return LIVE.mv;
+    }
+  }
   const real = document.documentElement.classList.contains('real-screen') && LIVE.screen && LIVE.screen.width > 2;
   if (!real) { if (!LIVE.idle) LIVE.idle = texture(liveCard); return LIVE.idle; }
   if (!LIVE.tex) LIVE.tex = gl.createTexture();
@@ -783,9 +819,16 @@ let voiceNow = null;                                             // 她開口回
 const VOICE_DIR = document.currentScript?.src ? new URL('../voice/', document.currentScript.src).href : 'voice/';
 let sfxCtx = null;
 function sfx(name) {
-  if (window.LAB_PET || S.layout !== 'chat') return;
+  if (window.LAB_PET || document.documentElement.dataset.layout !== 'talk') return;
   if (VOICED[name]) {
-    if (!(S.talk && S.talk.live)) { voiceNow?.pause(); voiceNow = new Audio(`${VOICE_DIR}${VOICED[name]}.mp3`); voiceNow.volume = 0.85; voiceNow.play().catch(() => {}); }
+    if (!S.talk?.live) {
+      voiceNow?.pause();
+      const clip = new Audio(`${VOICE_DIR}${VOICED[name]}.mp3`);
+      voiceNow = clip;
+      clip.volume = 0.85;
+      if (recording) recording.clip = clip;
+      clip.play().catch(() => clip.pause());
+    }
     if (name !== '糖果雨' && name !== '黑洞先生') return;          // 這兩招的音效照播，墊在語音下面
   }
   try { sfxCtx ||= new AudioContext(); sfxCtx.resume(); sfxInto(sfxCtx, name); } catch { }
@@ -795,24 +838,82 @@ for (const name of Object.keys(MOVES)) { const play = MOVES[name]; MOVES[name] =
 // 聊天時冷卻短；看故事時只開不擋畫面的小招、冷卻長
 const COOLDOWN = { chat: 10, story: 60 };
 const SMALL = ['摸頭', '被誇可愛', '打招呼'];
-function moveCooldown() { return S.layout === 'chat' ? COOLDOWN.chat : COOLDOWN.story; }
-function liveChat(name, msg, fresh = true) {
-  const hit = KEYS.find(([re, m]) => re.test(msg) && (S.layout === 'chat' || SMALL.includes(m)));
+function chatMode() { return document.documentElement.dataset.layout === 'talk'; }
+function moveCooldown() { return chatMode() ? COOLDOWN.chat : COOLDOWN.story; }
+let waitingMove = null;
+let playingMove = null;
+function finishMove(job) {
+  if (playingMove !== job) return;
+  clearInterval(job.timer);
+  job.clip?.pause();
+  playingMove = null;
+  job.report('end');
+}
+function cancelMoves() {
+  if (waitingMove) {
+    clearInterval(waitingMove.timer);
+    waitingMove.report('skip');
+    waitingMove = null;
+  }
+  if (playingMove) finishMove(playingMove);
+}
+function liveChat(name, msg, fresh = true, report = () => {}) {
+  if (fresh && chatMode() && !playingMove && !S.talk && !(S.t < S.glanceUntil)) {
+    S.glance = 'left';
+    S.glanceUntil = S.t + 0.9;
+  }
+  const hit = KEYS.find(([re, m]) => re.test(msg) && (chatMode() || SMALL.includes(m)));
   CHAT.push({ name, msg: msg.slice(0, 40), move: hit && hit[1], at: S.t }); if (CHAT.length > 20) CHAT.shift();
-  if (!fresh || !hit || /^\s*\d+\s*$/.test(msg) || S.t - LIVE.lastMove < moveCooldown()) return null;
-  LIVE.lastMove = S.t;
-  const talking = S.talk; reset(); if (talking && talking.live) S.talk = talking;   // 她正在講話時，招式不能把嘴型清掉
-  MOVES[hit[1]](); return hit[1];
+  if (!fresh || !hit || /^\s*\d+\s*$/.test(msg) || S.t - LIVE.lastMove < moveCooldown() || waitingMove || playingMove) {
+    report('skip'); return null;
+  }
+  return performMove(hit[1], report);
+}
+function performMove(move, report) {
+  if (!Object.hasOwn(MOVES, move) || waitingMove || playingMove) { report('skip'); return null; }
+  function play() {
+    LIVE.lastMove = S.t;
+    const talking = S.talk; reset(); if (talking?.live) S.talk = talking;
+    if (!chatMode()) { MOVES[move](); report('start',move); report('end'); return; }
+    const job = playingMove = { report, until: S.t, start: performance.now() };
+    report('start', move);
+    during(job, MOVES[move]);
+    job.timer = setInterval(() => {
+      const audioDone = !job.clip || job.clip.ended || job.clip.error || job.clip.paused;
+      if ((S.t >= job.until && audioDone) || performance.now() - job.start >= 12000) finishMove(job);
+    }, 40);
+  }
+  const busy = () => S.talk?.live || document.documentElement.dataset.saying;
+  if (chatMode() && busy()) {
+    report('queued');
+    const start = performance.now();
+    let quiet = start;
+    const timer = setInterval(() => {
+      const now = performance.now();
+      if (now - start >= 8000) { cancelMoves(); return; }
+      if (busy()) quiet = now;
+      else if (now - quiet >= 300) {
+        clearInterval(timer); waitingMove = null; play();
+      }
+    }, 40);
+    waitingMove = { report, timer };
+  } else play();
+  return move;
 }
 const liveApi = {
-  chat: liveChat, face, pose, reset, kick,
+  manual: performMove, chat: liveChat, face, pose, reset, kick,
   move: (name) => { if (MOVES[name]) MOVES[name](); },     // 不先 reset，免得打斷正在講的話
   setScreen: (el) => { LIVE.screen = el; },
   setLevel: (v) => { LIVE.level = v; },
   talk: (on) => { if (on) voiceNow?.pause(); if (on) S.talk = { until: Infinity, next: 0, live: true }; else if (S.talk && S.talk.live) { S.talk = null; S.mouth = 'closed'; } },
-  gaze: (g) => { S.gaze = g; },
-  layout: (name) => { if (S.layout !== name) { const talking = S.talk; reset(); if (talking && talking.live) S.talk = talking; S.layout = name; } },
-  clearChat: () => { CHAT.length = 0; },
+  effectActive: () => Boolean(playingMove),
+  gaze: (g) => {
+    S.glance = window.LAB_LIVE && g === 'right' ? 'left' : g;
+    S.glanceUntil = S.t + 0.85;
+    S.idleGaze = null;
+  },
+  layout: (name) => { if (S.layout !== name) { cancelMoves(); const talking = S.talk; reset(); if (talking && talking.live) S.talk = talking; S.layout = name; } },
+  clearChat: () => { cancelMoves(); CHAT.length = 0; },
 };
 
 /* ---------- 啟動 ---------- */

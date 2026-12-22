@@ -1,7 +1,7 @@
 /* 試玩台版的形象：把 show/lab/lab.js（WebGL 房間、立體投影螢幕、分層角色、招式）當成 stage.js 的 pet。
    stage.js 的聲音佇列、字幕、投票、換幀、背景音樂都照舊，這裡只負責「畫面」：
    - say 的聲音 → 嘴型跟著音量；emote、gaze、動作 → 表情、姿勢、視線
-   - #chat-list 的留言 → 聊天室視窗（關鍵字會演招式，25 秒最多一次，只在聊天版面）
+   - #chat-list 的留言 → 聊天室視窗（關鍵字會演招式，聊天時冷卻 10 秒，故事中只演無聲小動作）
    - html[data-layout] → 版面（talk＝聊天，vn／choice＝看劇情）
    - #vn-screen（播放器真實畫面）→ 投影螢幕上的內容 */
 const ASSET_DIR = new URL('./show/lab/assets/', import.meta.url);
@@ -35,9 +35,19 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
 
   if (!pet) {
     // ── 版面 ──
-    const syncLayout = () => L.layout(root.dataset.layout === 'talk' ? 'chat' : 'story');
+    const syncRoom = () => {
+      const room = root.dataset.stageRoom || 'night';
+      LAB.S.time = room === 'dark' ? 'night' : room;
+      LAB.S.focus = room === 'dark';
+    };
+    syncRoom();
+    new MutationObserver(syncRoom).observe(root, { attributes: true, attributeFilter: ['data-stage-room'] });
+    const syncLayout = () => L.layout(root.dataset.manualLayout || (root.dataset.layout === 'talk' ? 'chat' : 'story'));
+    doc.addEventListener('stage-move', ({detail:{move,id}}) => {
+      L.manual(move, (phase, name) => doc.dispatchEvent(new CustomEvent('lab-move', {detail:{id, phase, move:name}})));
+    });
     syncLayout();
-    new MutationObserver(syncLayout).observe(root, { attributes: true, attributeFilter: ['data-layout'] });
+    new MutationObserver(syncLayout).observe(root, { attributes: true, attributeFilter: ['data-layout','data-manual-layout'] });
 
     // ── 螢幕 ──
     L.setScreen($('vn-screen'));
@@ -56,7 +66,8 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
         const id = li.dataset.chatId;
         if (!id || seen.has(id)) continue;
         seen.add(id);
-        L.chat(...read(li));
+        const report = (phase, move) => doc.dispatchEvent(new CustomEvent('lab-move', { detail: { id, phase, move } }));
+        L.chat(...read(li), li.dataset.fresh === '1', report);
       }
     }).observe(list, { childList: true });
   }
@@ -78,6 +89,59 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
     },
     speak(url) {
       handle.stopSpeaking();
+      // 直播合成的 WAV 先整段解碼，避免媒體元素串接 Web Audio 時漏字。
+      if (url.startsWith('data:audio/wav')) {
+        return new Promise((resolve) => {
+          let src, analyser, finished = false;
+          const ticket = { pause() { if (src) src.stop(); finish(); } };
+          audio = ticket;
+          function finish() {
+            if (finished) return;
+            finished = true;
+            src?.disconnect();
+            analyser?.disconnect();
+            if (audio === ticket) {
+              audio = null;
+              clearInterval(meter);
+              L.talk(false);
+              L.setLevel(0);
+              handle.onvoice?.('ended');
+            }
+            resolve();
+          }
+          (async () => {
+            ctx ??= new AudioContext();
+            if (ctx.state === 'suspended') await ctx.resume();
+            const bytes = Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0));
+            const buffer = await ctx.decodeAudioData(bytes.buffer);
+            if (finished) return;
+            src = ctx.createBufferSource();
+            src.buffer = buffer;
+            analyser = ctx.createAnalyser();
+            analyser.fftSize = 512;
+            src.connect(analyser).connect(ctx.destination);
+            src.onended = finish;
+            src.start();
+            L.talk(true);
+            handle.onvoice?.('playing');
+            const samples = new Float32Array(512);
+            meter = setInterval(() => {
+              analyser.getFloatTimeDomainData(samples);
+              L.setLevel(Math.min(1, Math.sqrt(samples.reduce((s,v) => s+v*v, 0)/512)*5));
+            }, 40);
+          })().catch(() => {
+            if (finished) return;
+            if (src) src.disconnect();
+            analyser?.disconnect();
+            audio = null;
+            finished = true;
+            resolve(handle.playMedia(url));
+          });
+        });
+      }
+      return handle.playMedia(url);
+    },
+    playMedia(url) {
       return new Promise((resolve) => {
         const a = new Audio(url);
         audio = a;

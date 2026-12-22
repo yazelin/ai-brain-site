@@ -25,6 +25,33 @@ export const PROMOS = [
 const PROMO_MS = 8000;
 
 const CSS = `
+#show.finale{color:white;padding:0 0 62px 70px;box-sizing:border-box}
+#show.finale::before{background:linear-gradient(0deg,#070b26ee,transparent 43%),linear-gradient(270deg,#101331d6 0%,#14173b91 36%,transparent 45%)}
+#show.finale h1{font-size:46px;letter-spacing:6px;text-shadow:0 2px 16px #101332}
+#show.finale p{font-size:21px;letter-spacing:2px;margin:12px 0 0;color:#cfd9f9}
+#show.finale #show-chat,#show.finale #show-promos .promo:not(.promo-glitch),#show.finale .promo-glitch>*:not(.qr){display:none}
+#show.finale #show-promos{position:absolute;bottom:44px;right:58px;margin:0}
+#show.finale .promo-glitch{width:auto;height:auto;background:none;border:none;padding:0;box-shadow:none}
+#show.finale .promo-glitch:before{content:'訂閱格莉奇';font-size:20px;letter-spacing:3px}
+#show.finale .promo-glitch .qr{width:84px;height:84px}
+#show #thanks{position:absolute;right:3%;width:40%;top:10%;height:60%;color:white;text-align:center}
+#thanks header{display:flex;align-items:center;justify-content:center;gap:16px;font-size:27px;font-weight:600;letter-spacing:4px;color:#fff3f9}
+#thanks header:before,#thanks header:after{content:'';width:58px;height:1px;background:linear-gradient(90deg,transparent,#ffb4db)}
+#thanks header:after{transform:rotate(180deg)}
+#thanks small{position:absolute;bottom:0;left:0;width:100%;font:17px system-ui;color:#d0ddff;letter-spacing:3px}
+#thanks section{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;height:calc(100% - 65px);margin-top:14px}
+#thanks article{width:33%;height:49%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#thanks i{display:flex;align-items:center;justify-content:center;height:84px;flex:none;filter:drop-shadow(0 0 5px #ff57ce) drop-shadow(0 0 13px #ff49b5bb);animation:heart-glow 3.6s ease-in-out infinite alternate}
+#thanks i svg{width:var(--w);height:auto;overflow:visible}
+#thanks article:nth-child(even) i{animation-delay:-2s}
+#thanks article:nth-child(3n) i{animation-delay:-1s}
+@keyframes heart-glow{to{filter:drop-shadow(0 0 8px #ff79d3) drop-shadow(0 0 17px #fc41bead);transform:translateY(-3px)}}
+#thanks article{justify-content:flex-start;padding-top:12px}
+#thanks article b{font:500 21px/1.25 system-ui;max-width:96%;overflow-wrap:anywhere;unicode-bidi:isolate;text-shadow:0 1px 5px #060421,0 1px 14px #060421}
+#show.finale #show-count{position:absolute;right:29%;bottom:71px;color:#d7e0fa;font:20px system-ui;font-variant-numeric:tabular-nums}
+#show.finale #show-count:not(:empty):before{content:"晚安倒數　"}
+#heart-receipt{position:fixed;bottom:9%;left:5%;padding:12px 24px;border-radius:32px;background:#171334ef;border:1px solid #f7badb;color:#fff1fd;font-size:23px;z-index:11;max-width:60%;overflow-wrap:anywhere}
+
 .promo{display:flex;align-items:center;gap:8px;padding:6px;border-radius:12px;min-width:0;overflow:hidden;border:2px solid transparent}
 .promo .qr{width:98px;height:98px;border-radius:6px;flex:none}
 .promo div{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
@@ -69,6 +96,9 @@ const CSS = `
 #show.is-fault p{font-family:ui-monospace,monospace}
 #show.is-fault #show-promos{display:none}
 @keyframes show-shake{0%,92%{transform:none}94%{transform:translateX(-9px) skewX(-6deg)}96%{transform:translateX(7px)}98%{transform:translateX(-3px)}}
+#show #opening-film{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#05050c;z-index:2}
+#show.film #show-count{position:absolute;top:20px;right:28px;font-size:26px;padding:4px 14px;background:#060414cc;border-radius:10px;z-index:3}
+#show.film #show-count::before{content:"開場倒數 ";font-size:18px}
 #show-count{font-size:40px;color:#7cf3c0;font-variant-numeric:tabular-nums;font-weight:700}
 #show-chat{position:absolute;right:28px;top:28px;width:320px;list-style:none;display:flex;flex-direction:column-reverse;gap:8px}
 #show-chat li{background:rgba(6,4,20,.7);border-radius:10px;padding:6px 12px;font-size:18px}
@@ -92,6 +122,45 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
   const box = el('div', 'show', doc.body); box.hidden = true;
   const chat = el('ul', 'show-chat', box);
   const count = el('div', 'show-count', box);
+  const wall = el('div','thanks',box);
+  wall.hidden = true;
+  wall.innerHTML = '<header>謝謝你們陪我到最後<small></small></header><section></section>';
+  // 方塊輪廓、亮邊和碎光沿用片尾插畫的配色。SVG 只含固定圖案，暱稱另外用 textContent 顯示。
+  const pixelHeart = `<svg viewBox="0 0 90 80" aria-hidden="true" shape-rendering="crispEdges">
+    <path fill="#f491d9" d="M10 0h20v10h10v10h10V10h10V0h20v10h10v30H80v10H70v10H60v10H50v10H40V70H30V60H20V50H10V40H0V10h10Z"/>
+    <path fill="#ffe3f7" d="M10 0h20v10H10zM0 10h10v30H0zM30 10h10v10H30zM40 20h10v10H40zM50 10h10v10H50zM60 0h20v10H60zM80 10h10v30H80zM10 40h10v10H10zM20 50h10v10H20zM30 60h10v10H30zM40 70h10v10H40zM50 60h10v10H50zM60 50h10v10H60zM70 40h10v10H70z"/>
+    <path fill="#fffaff" d="M10 0h10v10H10zM0 10h10v10H0zM20 50h10v10H20zM50 60h10v10H50z"/>
+    <path fill="#ffb8ea" d="M10 10h10v10H10zM60 10h10v10H60zM30 50h10v10H30z"/>
+    <path fill="#ff87d8" d="M14 65h5v5h-5zM3 73h3v3H3zM23 76h4v4h-4zM-5 82h3v3h-3z"/>
+  </svg>`;
+  const receipt = el('div','heart-receipt',doc.body);
+  receipt.hidden = true;
+  let receiptTimer, turnPage;
+  function thanks(hearts = []) {
+    clearInterval(turnPage);
+    wall.hidden = !hearts.length;
+
+    const grid = wall.querySelector('section');
+    grid.replaceChildren();
+    if (wall.hidden) return;
+    let page = 0;
+    const pages = Math.ceil(hearts.length / 6);
+    const draw = () => {
+      grid.replaceChildren();
+      wall.querySelector('small').textContent = pages > 1 ? (page+1)+' / '+pages : '';
+      for (const {name,size} of hearts.slice(page*6,page*6+6)) {
+        const card = el('article','',grid);
+        card.style.setProperty('--w',[0,45,63,81][size]+'px');
+        el('i','',card).innerHTML = pixelHeart;
+        const label = el('b','',card);
+        label.textContent = name;
+        label.style.fontSize = Array.from(name).length > 14 ? '17px' : '21px';
+      }
+      page = (page+1)%pages;
+    };
+    draw();
+    if (pages > 1) turnPage = setInterval(draw,10000);
+  }
   const title = el('h1', '', box);
   const note = el('p', '', box);
   const badge = el('span', 'show-badge');
@@ -180,8 +249,42 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
 
   let timer;
   let current = null;
+  let film, config, standbyEnd, served, paintTimer;
+  function finishFilm(resume) {
+    if (!film) return;
+    const old=film;
+    film=null;
+    old.pause();
+    old.remove();
+    box.classList.remove('film');
+    if (resume && current && SEGMENTS[current].full && !SEGMENTS[current].quiet) music(true);
+  }
+  function startFilm() {
+    if (!config || film) return;
+    const before = current === 'standby' && standbyEnd-Date.now() >= 196000 && served !== standbyEnd;
+    const after = current === 'outro' && config.enabled;
+    if (!before && !after) return;
+    if (before) served=standbyEnd;
+    const v=film=el('video','opening-film',box);
+    v.hidden=true;
+    v.playsInline=true;
+    v.crossOrigin='anonymous';
+    v.volume=config.volume/100;
+    v.onplaying=()=>{
+      if (film!==v) return;
+      clearInterval(fade); bgm.pause(); bgm.volume=0;
+      box.classList.add('film');
+      v.hidden=false;
+    };
+    v.onended=v.onerror=()=>{if(film===v) finishFilm(true);};
+    v.src='http://127.0.0.1:'+config.port+'/mv.mp4';
+    v.play().catch(v.onerror);
+  }
   function paint(seg) {
     const s = SEGMENTS[seg.name];
+    box.classList.toggle('finale',seg.name === 'outro');
+    receipt.hidden = true;
+    thanks(seg.name === 'outro' ? seg.hearts : []);
     badge.textContent = s.label;
     box.hidden = !s.full;
     box.classList.toggle('is-fault', seg.name === 'fault');
@@ -197,13 +300,34 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
       tick();
       timer = setInterval(tick, 250);
     }
-    music(!!s.full && !s.quiet);
+    standbyEnd = seg.endsAt;
+    if (!film) music(!!s.full && !s.quiet);
+    startFilm();
   }
 
   return {
     current: () => current,
+    acknowledge(name) {
+      if (current !== 'close') return;
+      receipt.textContent = '♡　' + name + '　收進愛心牆了';
+      receipt.hidden = false;
+      clearTimeout(receiptTimer);
+      receiptTimer = setTimeout(() => { receipt.hidden = true; },3500);
+    },
+    configureFilm(next) {
+      if (!Number.isInteger(next.port)) return;
+      const restart=config && next.revision!==config.revision;
+      config=next;
+      if (current==='outro' && (!next.enabled || restart)) finishFilm(true);
+      if (film) film.volume=next.volume/100;
+      else startFilm();
+    },
     // 大腦重開、沒有節目在跑：把畫面收掉
     clear() {
+      clearTimeout(paintTimer);
+      finishFilm(false);
+      receipt.hidden = true;
+      thanks();
       current = null;
       clearInterval(timer);
       box.hidden = true;
@@ -214,6 +338,8 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
       if (!seg || !SEGMENTS[seg.name]) return;
       const first = current === null;
       const changed = current !== seg.name;
+      clearTimeout(paintTimer);
+      if (changed) finishFilm(false);
       current = seg.name;
       if (first || !changed) return paint(seg);
       stinger.hidden = false;
@@ -226,7 +352,7 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
       }), Object.assign(doc.createElement('b'), { textContent: SEGMENTS[seg.name].label }));
       whoosh();
       // 長條蓋滿畫面的時候換底下的內容
-      setTimeout(() => paint(seg), 500);
+      paintTimer = setTimeout(() => paint(seg), 500);
       setTimeout(() => { stinger.hidden = true; }, 1250);
     },
   };

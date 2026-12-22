@@ -39,7 +39,9 @@ const checks = {
   chat: (e) => isStr(e.id) && isStr(e.author) && isStr(e.text),
   layout: (e) => LAYOUTS.includes(e.mode),
   // 節目流程走到哪一段（待機、開場、閒聊、帶看、中場、暫離、收尾、收播、故障）
-  segment: (e) => SEGMENT_NAMES.includes(e.name) && (e.note === undefined || isStr(e.note)) && (e.endsAt === undefined || isNum(e.endsAt)),
+  segment: (e) => SEGMENT_NAMES.includes(e.name)
+    && (e.hearts === undefined || (e.name === 'outro' && Array.isArray(e.hearts)
+      && e.hearts.every(h => isObj(h) && isStr(h.name) && h.name.length <= 64 && [1,2,3].includes(h.size)))) && (e.note === undefined || isStr(e.note)) && (e.endsAt === undefined || isNum(e.endsAt)),
   // what：'glitch' 只停她的聲音（作品配音降低音量播完）；沒有 what 停所有人聲；'all' 連背景音樂一起停（靜音）。
   stop: (e) => e.what === undefined || STOP_WHAT.includes(e.what),
   // 播放器播的背景音樂（src 為 null 表示停）與音效（播一次）。volume 是作品自己設的音量（0～1），直播頁拿它當基準再降低。
@@ -75,7 +77,7 @@ export function applyEvent(state, ev) {
     case 'layout':
       return { ...state, layout: ev.mode };
     case 'segment':
-      return { ...state, segment: { name: ev.name, note: ev.note, endsAt: ev.endsAt } };
+      return { ...state, segment: { name: ev.name, note: ev.note, endsAt: ev.endsAt, ...(ev.hearts ? {hearts:ev.hearts} : {}) } };
     case 'say':
       return { ...state, emote: ev.emote ?? null };
     case 'vn_line':
