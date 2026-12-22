@@ -1082,7 +1082,8 @@ function hologram() {
 /* ---------- 聊天室視窗 ---------- */
 const CHAT = [];                                                 // {name, msg, move, at}
 const NAME_COLORS = ['#8cffbe', '#ff9ad8', '#8ef0ff', '#ffe27a', '#c9a8ff'];
-function wrap(g, text, width) { const out = ['']; for (const ch of text) { if (g.measureText(out[out.length - 1] + ch).width > width) out.push(''); out[out.length - 1] += ch; } return out; }
+function wrap(g, text, width) { const out = ['']; for (const ch of text.match(/[A-Za-z0-9%.+\-]+|[\s\S]/gu) || []) {   // 英數字串（80%、4KB）整段不拆
+ if (out[out.length - 1] && /^\s+$/.test(ch) && g.measureText(out[out.length - 1] + ch).width > width) continue; if (g.measureText(out[out.length - 1] + ch).width > width) out.push(''); out[out.length - 1] += ch; } return out; }
 function chatWindow(g) {
   const k = smooth(S.lk), c0 = STAGE[shown].chat, tall = clamp(722 - 548 * big.her - c0[1], 150, 420);
   const [x, y, w, h, size] = [22, 492, 440, 212, 19].map((a, i) => a + ([c0[0], c0[1], c0[2], tall, c0[3]][i] - a) * k), lh = size * 1.42;
