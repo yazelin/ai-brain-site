@@ -74,9 +74,10 @@ body.tall-hat #board{opacity:0}
 .promo-challenge span{font-size:.95rem;font-weight:700;color:#ffd35a;margin-top:3px}
 .promo-challenge small{border:0;padding:0;font-size:.7rem;opacity:.9}
 .promo-larch{background:#f6f0e4;border-color:#4d6b46;color:#191c17}
-.promo-larch .art{width:56px;height:56px;flex:none;order:1}
+.promo-larch .art{width:46px;height:46px;flex:none;order:1}
 .promo-larch b{font-size:1.5rem;letter-spacing:1px}
 .promo-larch span{color:#4d6b46;font-weight:700}
+.promo-larch small{white-space:nowrap;padding:0 5px}
 .promo-glitch{background:#3b1f7a;border-color:#ff8fc7;color:#fff}
 .promo-glitch .art{flex:1;min-width:0;height:100%;object-fit:cover;object-position:right center;border-radius:6px}
 .promo-glitch{position:relative}
