@@ -56,7 +56,7 @@ const flush = (L) => { texture(L.c, L.t); draw(L.t, [0, 0, W, H]); };
 
 /* ---------- 狀態 ---------- */
 const S = {
-  t: 0, sx: 0, sy: 0, layout: 'chat', lk: 0, room: 'new', time: 'dusk', focus: false, autoDark: false, expr: null, pose: null, mouth: 'closed', badge: ['ERROR', '#ff4a4a'], badgeAt: 0,
+  t: 0, sx: 0, sy: 0, layout: 'chat', lk: 0, room: 'new', time: 'dusk', focus: false, autoDark: false, expr: null, pose: null, mouth: 'closed', open: 0, talkedAt: -9, badge: ['ERROR', '#ff4a4a'], badgeAt: 0,
   outfit: new URLSearchParams(location.search).get('outfit') || '', talk: null, solo: 0, shake: 0, glitch: 0, ant: { k: 0, v: 0 }, head: { a: 0, v: 0 },
   tint: [1, 1, 1], add: [0, 0, 0], dark: 0, spot: 0, lampBoost: 0, blink: 0, nextBlink: 2, gaze: null, nextGaze: 3,
 };
@@ -64,7 +64,10 @@ const S = {
 // 張嘴的格子改畫補好皮膚的 expr_<表情>_nm，star、angry、shock 用自己的嘴照嘴型拉開，smug、shy 疊去底的一般嘴型；閉嘴時照原表情。
 const OWN_MOUTH = new Set(['smug', 'star', 'angry', 'shock', 'shy']);
 const STRETCH_MOUTH = new Set(['star', 'angry', 'shock']);
-const OPEN = { a: [0.92, 1.3], o: [0.82, 1.2], e: [1.03, 1.12], i: [1.06, 0.92], u: [0.85, 1.06] };   // [寬, 高] 倍數，上緣固定
+// 姿勢圖也照同一套：張嘴的拉開壓扁，一條線的疊一般嘴型。值是 mouths.py 切出來的嘴
+const POSE_STRETCH = new Set(['cheer_xmas', 'head_xmas', 'peace_xmas']);
+const SMILE_REST = new Set(['star', 'cheer_xmas', 'peace_xmas']);   // 合嘴時換成微笑線
+const OPEN = { a: 1.05, o: 0.85, e: 0.65, i: 0.4, u: 0.5, closed: 0 };   // 張開幾成；從合嘴到全開都要有，不然看起來一直張著講（12-23）
 let FX = [];                     // 進行中的效果
 let timeline = [];               // 排好時間的動作
 let recording = null;
@@ -1219,6 +1222,8 @@ function frame(dt) {
   if (S.talk && S.talk.live) {                                  // 真的在講話：嘴型跟著聲音大小
     const l = LIVE.level; S.mouth = l > 0.2 ? ['a', 'o', 'e', 'a', 'u', 'i'][Math.floor(S.t * 14) % 6] : l > 0.07 ? 'u' : 'closed';
   } else if (S.talk) { if (S.t >= S.talk.until) { S.talk = null; S.mouth = 'closed'; } else if (S.t >= S.talk.next) { S.mouth = ['a', 'i', 'u', 'e', 'o', 'a', 'e', 'closed'][Math.floor(rnd(0, 8))]; S.talk.next = S.t + rnd(0.08, 0.15); } } else S.mouth = 'closed';
+  if (S.talk) S.talkedAt = S.t;
+  S.open += ((OPEN[S.mouth] ?? 0) - S.open) * Math.min(1, (S.t - (S.openAt ?? S.t)) * 24); S.openAt = S.t;
   const bd = S.t - S.blink, eyes = bd < 0.04 || (bd > 0.13 && bd < 0.17) ? 'half' : bd < 0.13 ? 'blink' : S.gaze || (watchingScreen
     ? (S.talk?.live && !S.glance ? 'open' : 'left')
     : S.glance || S.idleGaze || 'open');
@@ -1255,18 +1260,36 @@ function frame(dt) {
   const look = { add: S.add, tint: S.room === 'new' ? S.tint.map((v, i) => v * LIGHT.her[i]) : S.tint };
   const poseImg = S.pose && worn('pose_' + S.pose), noPose = S.hat || (S.outfit && poseImg === 'pose_' + S.pose);
   const expr = noPose ? S.expr || POSE_FACE[S.pose] : S.expr;
-  if (S.pose && !noPose) draw(TEX[poseImg], A.at[poseImg], { move: (x, y) => body(x, y), n: 20, ...look });
+  const speaking = S.t - S.talkedAt < 2.5;   // 講完先合著嘴，過一下才回到原本的表情
+  const stretch = (key, move) => {
+    const [x, y, w, h] = A.at['mouth_' + key], k = S.open;
+    if (k < 0.16) {
+      if (SMILE_REST.has(key)) { const [, , sw, sh] = A.at.mouth_hold_xmas; draw(TEX.mouth_hold_xmas, [x + (w - sw) / 2, y + h * 0.2, sw, sh], { move, n: 16, ...look }); return; }
+      draw(TEX['mouth_' + key], [x + w * 0.1, y + h * 0.4, w * 0.8, h * 0.16], { move, n: 16, ...look }); return;
+    }
+    const fw = 0.78 + 0.22 * Math.min(1, k), fh = Math.max(0.2, k);
+    draw(TEX['mouth_' + key], [x + (w * (1 - fw)) / 2, y + h * 0.12 * (1 - Math.min(1, k)), w * fw, h * fh], { move, n: 16, ...look });
+  };
+  if (S.pose && !noPose) {
+    const move = (x, y) => body(x, y), key = poseImg.slice(5);
+    draw(TEX[poseImg], A.at[poseImg], { move, n: 20, ...look });
+    if (speaking && A.at[poseImg + '_nm']) {
+      draw(TEX[poseImg + '_nm'], A.at[poseImg + '_nm'], { move, n: 16, ...look });
+      if (POSE_STRETCH.has(key)) stretch(key, move);
+      else if (S.mouth !== 'closed') draw(TEX['mouth_cut_' + S.mouth], A.at['mouth_cut_' + S.mouth], { move, n: 16, ...look });
+      else draw(TEX['mouth_' + key], A.at['mouth_' + key], { move, n: 16, ...look });
+    }
+  }
   else {
     draw(TEX[worn('body')], A.at[worn('body')], { move: body, n: 8, ...look });
     drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: body, n: 8 });
     const part = (name) => draw(TEX[name], A.at[name], { move: headMove, n: name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
     part(worn('head'));
-    const own = OWN_MOUTH.has(expr) && S.mouth !== 'closed';
+    const own = OWN_MOUTH.has(expr) && (STRETCH_MOUTH.has(expr) ? speaking : S.mouth !== 'closed');
     if (expr) part('expr_' + expr + (own ? '_nm' : ''));
     if (!expr && eyes !== 'open') part('eyes_' + eyes);
     if (own && STRETCH_MOUTH.has(expr)) {
-      const [x, y, w, h] = A.at['mouth_' + expr], [fw, fh] = OPEN[S.mouth] || [1, 1];
-      draw(TEX['mouth_' + expr], [x + (w * (1 - fw)) / 2, y, w * fw, h * fh], { move: headMove, n: 16, ...look });
+      stretch(expr, headMove);
     } else if (own) part('mouth_cut_' + S.mouth);
     else if (S.mouth !== 'closed') part('mouth_' + S.mouth);
   }

@@ -16,6 +16,9 @@ A = json.load(open(f'{D}/assets.json'))
 # 畫布座標的嘴框（x0, y0, x1, y1），12-22 逐張放大量的
 BOX = {'smug': (1012, 434, 1078, 468), 'star': (1008, 443, 1071, 492), 'angry': (1014, 436, 1058, 484),
        'shock': (999, 434, 1079, 494), 'shy': (1021, 444, 1062, 462)}
+# 姿勢圖的嘴也畫死在圖上，說話時一動不動（12-23 亞澤：開張著講）。聖誕裝用得到的五張同樣處理
+POSE_BOX = {'cheer_xmas': (1012, 443, 1066, 494), 'head_xmas': (1006, 441, 1072, 491), 'hold_xmas': (1020, 453, 1062, 467),
+            'peace_xmas': (1020, 446, 1062, 479), 'pray_xmas': (1018, 450, 1060, 464)}
 
 
 def load(name):
@@ -55,8 +58,8 @@ def mouth_mask(bgr, alpha, core=None):
     return keep
 
 
-for e, (x0, y0, x1, y1) in BOX.items():
-    name = 'expr_' + e
+for kind, e, (x0, y0, x1, y1) in [('expr_', e, b) for e, b in BOX.items()] + [('pose_', e, b) for e, b in POSE_BOX.items()]:
+    name = kind + e
     ex, ey, ew, eh = A['at'][name]
     im = load(name)
     assert im.shape[1] == ew and im.shape[0] == eh, name
@@ -70,7 +73,10 @@ for e, (x0, y0, x1, y1) in BOX.items():
     full[by0:by1, bx0:bx1] = cv2.dilate(m, np.ones((5, 5), np.uint8))
     nm = im.copy()
     nm[..., :3] = cv2.inpaint(im[..., :3], full * 255, 4, cv2.INPAINT_TELEA)
-    save(name + '_nm', nm, A['at'][name])
+    if kind == 'pose_':   # 整張姿勢圖很大，只存補好的那一小塊
+        save(name + '_nm', nm[by0:by1, bx0:bx1], (x0, y0, x1 - x0, y1 - y0))
+    else:
+        save(name + '_nm', nm, A['at'][name])
     # 原嘴：外擴 1 像素、邊緣柔化，透明底
     a = cv2.GaussianBlur(cv2.dilate(m, np.ones((3, 3), np.uint8)).astype(np.float32), (3, 3), 0)
     ys, xs = np.nonzero(a > 0.02)
