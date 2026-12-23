@@ -265,7 +265,8 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
 
   let timer;
   let current = null;
-  let film, config, standbyEnd, served, paintTimer;
+  let film, config, standbyEnd, served, paintTimer, filmTimer;
+  const FILM_LEAD = 210000;   // 待機剩 3 分 30 秒才放 MV（長 3 分 15 秒），播完留 15 秒接開場；前面留給確認串流
   function finishFilm(resume) {
     if (!film) return;
     const old=film;
@@ -276,7 +277,10 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
     if (resume && current && SEGMENTS[current].full && !SEGMENTS[current].quiet) music(true);
   }
   function startFilm() {
+    clearTimeout(filmTimer);
     if (!config || film) return;
+    const wait = current === 'standby' && served !== standbyEnd ? standbyEnd - Date.now() - FILM_LEAD : 0;
+    if (wait > 0) { filmTimer = setTimeout(startFilm, wait); return; }
     const before = current === 'standby' && standbyEnd-Date.now() >= 196000 && served !== standbyEnd;
     const after = current === 'outro' && config.enabled;
     if (!before && !after) return;
@@ -343,6 +347,7 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
     // 大腦重開、沒有節目在跑：把畫面收掉
     clear() {
       clearTimeout(paintTimer);
+      clearTimeout(filmTimer);
       finishFilm(false);
       receipt.hidden = true;
       thanks();
