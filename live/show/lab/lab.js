@@ -1350,6 +1350,22 @@ const liveCard = (() => {
   g.shadowBlur = 0; g.fillStyle = '#bdf6ff'; g.font = '500 38px "Noto Sans TC",sans-serif'; g.fillText('陪你看視覺小說', W / 2, H / 2 + 56);
   return c;
 })();
+// 報票時的票數表：資料來自茶館投票（大腦讀票後跟著台詞送來）
+function voteCard(rows) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), font = (n, w = 800) => { g.font = `${w} ${n}px "Noto Sans TC",sans-serif`; };
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0d1838'); bg.addColorStop(1, '#4a1030'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; font(H * 0.085); g.fillText('茶館投票結果', W * 0.06, H * 0.12);
+  g.textAlign = 'right'; g.fillStyle = '#ffe3a8'; font(H * 0.045, 600); g.fillText('今晚照票數玩前三名', W * 0.94, H * 0.125);
+  const max = Math.max(1, ...rows.map((r) => r.votes)), step = H * 0.76 / Math.max(rows.length, 4);
+  rows.forEach((r, i) => {
+    const y = H * 0.22 + i * step, h = step * 0.8, on = i < 3 && r.votes > 0;
+    g.fillStyle = 'rgba(255,255,255,.09)'; g.beginPath(); g.roundRect(W * 0.05, y, W * 0.9, h, 16); g.fill();
+    if (r.votes) { g.fillStyle = on ? '#d8384f' : '#53608f'; g.beginPath(); g.roundRect(W * 0.05, y, Math.max(24, W * 0.9 * r.votes / max), h, 16); g.fill(); }
+    g.textAlign = 'left'; g.fillStyle = '#fff'; font(h * 0.5); g.fillText(r.title, W * 0.075, y + h / 2, W * 0.68);
+    g.textAlign = 'right'; g.fillStyle = on ? '#ffd35a' : '#dfe4ff'; g.fillText(`${r.votes} 票`, W * 0.93, y + h / 2);
+  });
+  return c;
+}
 function xmasCard() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0d1838'); bg.addColorStop(1, '#4a1030'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
@@ -1382,7 +1398,7 @@ function liveContent() {
     const show = document.getElementById('show'), inWork = real && document.documentElement.dataset.layout === 'vn' && !(show && !show.hidden);
     if (!inWork) LIVE.workAt = 0; else LIVE.workAt ||= performance.now();
     if (inWork && performance.now() - LIVE.workAt > (S.xmasRoom ? 3000 : 20000)) LIVE.opened = S.xmasRoom = true;   // 進了作品一定是聖誕房間（直播頁中途重開也一樣）
-    else return LIVE.xmas ||= texture(xmasCard());
+    else return LIVE.board || (LIVE.xmas ||= texture(xmasCard()));
   }
   if (!real) { if (!LIVE.idle) LIVE.idle = texture(liveCard); return LIVE.idle; }
   if (!LIVE.tex) LIVE.tex = gl.createTexture();
@@ -1569,8 +1585,9 @@ const CUES = {
   missing() { setHat('missing'); S.expr = null; badge('hat.png', '#ff54ff'); }, lost() { face('dizzy'); S.glitch = 1; badge('找不到檔案', '#ff4a4a'); },
   tree() { setHat('tree'); face('star'); badge('收訊滿格', '#8cffbe'); }, grown() { face('surprise'); S.gaze = 'up'; }, 'no-hang'() { S.gaze = null; face('shy'); kick(2.4); badge('不要澆水', '#66e8ff'); },
 };
-function cue(name, who) {
+function cue(name, who, board) {
   if (!Object.hasOwn(CUES, name)) return false;
+  if (name === 'captcha') LIVE.board = null; else if (Array.isArray(board) && board.length) LIVE.board = texture(voteCard(board));
   if (name === 'captcha') CAP.who = ''; else if (who) CAP.who = who;
   if (waitingMove || playingMove) cancelMoves();
   LIVE.cueAt = S.t;

@@ -351,7 +351,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         else stopIdleAction();
         // 橋段：這句自帶帽子、表情、道具；同一段的下一句沒帶 cue，就延續前一句的表情
         const follow = !job.cue && !job.replyTo && cueRun && root.dataset.layout === 'talk';
-        const cued = job.cue ? pet?.cue?.(job.cue, job.who) : follow && pet?.cueFollow?.(job.duration);
+        const cued = job.cue ? pet?.cue?.(job.cue, job.who, job.board) : follow && pet?.cueFollow?.(job.duration);
         cueRun = !!cued;
         if (pet && !motion.active && !cued) {
           pet.emote(job.emote ?? null);
