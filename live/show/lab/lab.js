@@ -519,16 +519,45 @@ const NEWS = {
 };
 function newsNow() { return NEWS.custom || NEWS.list[NEWS.i % NEWS.list.length]; }
 function setNews(h, s = '', k = '快訊', icon = 'chip') { NEWS.custom = h ? { k, h, s, icon } : null; NEWS.at = S.t; }
+// GNN 台標：她帽 T 上那隻像素貓，照原圖一格一格重描（亞澤 12-23）
+const CAT = ['PV.......VP', 'PPV.....VPP', 'PPCV...VCPP', 'PCCWWWWWCCP', 'CCWWWWWWWCC', 'WWVVWWWVVWW', 'WWWKWVWKWWC', 'CWWWVKVWWCM', '..CWWWWWC..', '...CWWWC...'];
+const CAT_C = { P: '#ffc4f4', V: '#6a35b8', C: '#7fe6fb', W: '#fbf5ff', K: '#ff9fe0', M: '#f070e0' };
+function gnnCat(g, x, y, w, glitch = 0) {                        // x,y 是中心；glitch 讓其中兩排錯開一格
+  const c = w / 11, x0 = x - w / 2, y0 = y - c * 5;
+  CAT.forEach((row, r) => { const dx = glitch && (r === 4 || r === 7) ? (r === 4 ? 1 : -1) * c * glitch : 0; for (let i = 0; i < 11; i++) { if (row[i] === '.') continue; g.fillStyle = CAT_C[row[i]]; g.fillRect(x0 + i * c + dx, y0 + r * c, c + 0.6, c + 0.6); } });
+}
+function gnnMark(g, x, y, s) {                                   // 圓角章：貓＋兩側電波＋GNN 紅帶；s 是邊長
+  g.save(); g.translate(x, y); g.scale(s / 340, s / 340);
+  const bg = g.createLinearGradient(0, -170, 0, 170); bg.addColorStop(0, '#3a2a9a'); bg.addColorStop(1, '#141c58');
+  g.fillStyle = bg; g.strokeStyle = '#8ef0ff'; g.lineWidth = 9; g.beginPath(); g.roundRect(-165, -165, 330, 330, 44); g.fill(); g.stroke();
+  g.lineCap = 'round'; g.lineWidth = 9; g.strokeStyle = '#ffe27a';
+  for (const sd of [-1, 1]) for (const r of [118, 142]) { g.beginPath(); g.arc(0, -46, r, sd > 0 ? -0.32 : Math.PI - 0.32, sd > 0 ? 0.32 : Math.PI + 0.32); g.stroke(); }
+  gnnCat(g, 0, -46, 186, 0.5);
+  g.fillStyle = '#e8294f'; g.beginPath(); g.roundRect(-132, 62, 264, 84, 16); g.fill();
+  txt(g, 'GNN', 0, 107, 78, '#fff', '#7a0020', 8);
+  g.restore();
+}
+function newsIdent(g) {                                          // 片頭：整面大台標
+  const rg = g.createRadialGradient(W / 2, 330, 40, W / 2, 330, 700); rg.addColorStop(0, '#5a3ad0'); rg.addColorStop(1, '#0c1240'); g.fillStyle = rg; g.fillRect(0, 0, W, H);
+  g.save(); g.translate(W / 2, 330); for (let i = 0; i < 24; i++) { g.rotate(Math.PI / 12); g.fillStyle = i % 2 ? 'rgba(142,240,255,.10)' : 'rgba(255,138,208,.10)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(900, -70); g.lineTo(900, 70); g.closePath(); g.fill(); } g.restore();
+  gnnCat(g, 330, 320, 400, 0.6);
+  g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = '900 250px "Noto Sans TC",sans-serif';
+  for (const [dx, c] of [[-9, '#36e6ff'], [9, '#ff5ac8']]) { g.fillStyle = c; g.fillText('GNN', 585 + dx, 270); }
+  g.fillStyle = '#fff'; g.fillText('GNN', 585, 270);
+  g.fillStyle = '#e8294f'; g.fillRect(590, 410, 570, 104); g.font = '900 78px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('格莉奇新聞台', 875, 464);
+  g.textAlign = 'center'; g.font = '700 40px "Noto Sans TC",sans-serif'; g.fillStyle = '#ffe27a'; g.fillText(NEWS.custom?.s || '', W / 2, 630);
+}
 function newsTex() {                                             // 投影螢幕上的新聞圖卡，標題換了才重畫
   const n = newsNow(); if (NEWS.drawn === n && NEWS.tex) return NEWS.tex;
   if (!NEWS.canvas) { NEWS.canvas = document.createElement('canvas'); NEWS.canvas.width = W; NEWS.canvas.height = H; }
+  if (/^格莉奇新聞台/.test(n.h)) { newsIdent(NEWS.canvas.getContext('2d')); NEWS.tex = texture(NEWS.canvas, NEWS.tex || undefined); NEWS.drawn = n; return NEWS.tex; }
   const g = NEWS.canvas.getContext('2d'), bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0e1f52'); bg.addColorStop(1, '#30105a');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(120,200,255,.12)'; g.lineWidth = 2; for (let x = 0; x < W; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
   g.fillStyle = '#e8294f'; g.fillRect(0, 40, W, 120); txt(g, 'BREAKING NEWS ・ ' + n.k, W / 2, 100, 64, '#fff', '#7a0020', 8);
   if (n.icon === 'hole') drawHole(g, 290, 360, 1.5, 1, true);
   else if (n.icon === 'candy') { for (let i = 0; i < 7; i++) { g.save(); g.translate(150 + (i % 3) * 140, 330 + Math.floor(i / 3) * 120); g.rotate(i); g.fillStyle = ['#ff8ad0', '#8ef0ff', '#ffe27a', '#b79bff'][i % 4]; g.strokeStyle = '#4a1840'; g.lineWidth = 5; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 22, 0); g.lineTo(sd * 52, -22); g.lineTo(sd * 52, 22); g.closePath(); g.fill(); g.stroke(); } g.beginPath(); g.arc(0, 0, 30, 0, 7); g.fill(); g.stroke(); g.restore(); } }
-  else { g.fillStyle = '#8ef0ff'; for (let i = 0; i < 5; i++) { g.fillRect(80, 290 + i * 64, 40, 10); g.fillRect(460, 290 + i * 64, 40, 10); } g.fillStyle = '#1e3a7a'; g.strokeStyle = '#8ef0ff'; g.lineWidth = 8; g.beginPath(); g.roundRect(120, 260, 340, 340, 30); g.fill(); g.stroke(); txt(g, NEWS.custom ? 'GNN' : '4KB', 290, 430, 110, '#8ef0ff', '#0e1f52', 10); }
+  else gnnMark(g, 290, 430, 370);
   g.font = '900 86px "Noto Sans TC",sans-serif'; const lines = n.h.split(/(?<=，)/).flatMap((part) => wrap(g, part, 640)).slice(0, 3);   // 有逗號就在逗號後換行
   g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   lines.forEach((l, i) => { g.lineWidth = 10; g.strokeStyle = '#1b0f36'; g.strokeText(l, 570, 300 + i * 110); g.fillStyle = '#fff'; g.fillText(l, 570, 300 + i * 110); });
@@ -543,7 +572,7 @@ function newsDesk(g) {                                           // 她前面的
   g.fillStyle = fr; g.fillRect(700, 656, 610, 80);
   g.shadowColor = '#5fe8ff'; g.shadowBlur = 14; g.fillStyle = '#5fe8ff'; g.fillRect(700, 656, 610, 4); g.shadowBlur = 0;
   g.fillStyle = '#e8294f'; g.beginPath(); g.roundRect(880, 664, 94, 14, 4); g.fill();
-  txt(g, 'GNN', 927, 671, 13, '#fff', '#7a0020', 2); g.textAlign = 'left'; g.font = '700 14px "Noto Sans TC",sans-serif'; g.fillStyle = '#cfe6ff'; g.fillText('格莉奇新聞網', 984, 671);
+  txt(g, 'GNN', 927, 671, 13, '#fff', '#7a0020', 2); gnnCat(g, 858, 669, 24); g.textAlign = 'left'; g.font = '700 14px "Noto Sans TC",sans-serif'; g.fillStyle = '#cfe6ff'; g.fillText('格莉奇新聞網', 984, 671);
   g.restore();
 }
 function newsHud(g) {                                            // 下標題、跑馬燈、台標（不跟鏡頭）
@@ -575,8 +604,8 @@ function newsHud(g) {                                            // 下標題、
   if (S.t - NEWS.clockAt > 1) { const d = new Date(); NEWS.clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; NEWS.clockAt = S.t; }
   g.fillStyle = '#e8294f'; g.beginPath(); g.roundRect(24, 18, 96, 36, 6); g.fill();
   g.fillStyle = Math.sin(S.t * 5) > 0 ? '#fff' : '#ffb0bc'; g.beginPath(); g.arc(44, 36, 7, 0, 7); g.fill(); txt(g, 'LIVE', 82, 37, 20, '#fff', '#7a0020', 3);
-  g.fillStyle = 'rgba(12,20,58,.88)'; g.beginPath(); g.roundRect(124, 18, 270, 36, 6); g.fill();
-  g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '700 20px "Noto Sans TC",sans-serif'; g.fillStyle = '#cfe6ff'; g.fillText(`GNN 格莉奇新聞台　${NEWS.clock}`, 138, 37);
+  g.fillStyle = 'rgba(12,20,58,.88)'; g.beginPath(); g.roundRect(124, 18, 306, 36, 6); g.fill(); gnnCat(g, 147, 36, 30);
+  g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '700 20px "Noto Sans TC",sans-serif'; g.fillStyle = '#cfe6ff'; g.fillText(`GNN 格莉奇新聞台　${NEWS.clock}`, 172, 37);
 }
 
 /* ---------- 大頭特寫：漫畫反應背景，顏色跟著表情 ---------- */
