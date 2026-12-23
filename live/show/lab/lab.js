@@ -1073,7 +1073,9 @@ function chatWindow(g) {
     g.fillStyle = wait > 0 ? (L ? '#8a5a10' : '#ffd257') : (L ? '#0a7a4a' : '#8cffbe');
     const narrow = w < 340;                                        // 看劇情版面的聊天室窄，字要短
     g.fillText(wait > 0 ? `${narrow ? '' : '招式'}充能 ${wait} 秒` : narrow ? '可叫招' : '招式可以叫了', x + w - (narrow ? 50 : 62), y + 15);
-    const list = S.layout === 'chat'
+    const list = S.outfit === 'xmas' && S.layout !== 'chat'
+      ? [['雪', '她頭上下雪'], ['禮物', '送她一盒'], ['聖誕快樂', '帽子發光'], ['摸摸', '摸頭'], ['可愛', '害羞給你看'], ['天線', '天線冒煙'], ['嘻嘻', '偷笑']]
+      : S.layout === 'chat'
       ? [['鬼', '撞鬼'], ['是誰', '偵探模式'], ['黑洞', '黑洞先生出沒'], ['糖', '下糖果雨'], ['摸摸', '摸頭'], ['帥', '耍帥'], ['慌', '小格莉奇亂竄'], ['電', '被電到'], ['當機', '藍畫面']]
       : [['摸摸', '摸頭'], ['可愛', '害羞給你看'], ['嗨', '跟你打招呼']];
     const [word, what] = list[((Math.floor(S.t / 4) % list.length) + list.length) % list.length] ?? list[0];
@@ -1376,9 +1378,10 @@ function liveContent() {
   const real = document.documentElement.classList.contains('real-screen') && LIVE.screen && LIVE.screen.width > 2;
   // 聖誕場：第一部作品開始前播放器是整片空白，改放聖誕標題；進到作品版面滿 3 秒才換成真畫面，之後不再擋
   if (S.outfit === 'xmas' && !LIVE.opened) {
-    const inWork = real && document.documentElement.dataset.layout === 'vn';
+    // 待機畫面蓋著時版面已經是 vn，不能算進作品；開場演過（房間已切）滿 3 秒就換，沒演過（直播頁中途重開）等 20 秒
+    const show = document.getElementById('show'), inWork = real && document.documentElement.dataset.layout === 'vn' && !(show && !show.hidden);
     if (!inWork) LIVE.workAt = 0; else LIVE.workAt ||= performance.now();
-    if (inWork && performance.now() - LIVE.workAt > 3000) LIVE.opened = S.xmasRoom = true;   // 進了作品一定是聖誕房間（直播頁中途重開也一樣）
+    if (inWork && performance.now() - LIVE.workAt > (S.xmasRoom ? 3000 : 20000)) LIVE.opened = S.xmasRoom = true;   // 進了作品一定是聖誕房間（直播頁中途重開也一樣）
     else return LIVE.xmas ||= texture(xmasCard());
   }
   if (!real) { if (!LIVE.idle) LIVE.idle = texture(liveCard); return LIVE.idle; }
@@ -1576,6 +1579,44 @@ MOVES['聖誕橋段（整段）'] = () => {                               // 每
   const LEN = [11, 11, 13.5, 11, 11.5, 10.5, 11]; let t = 0;
   XMAS.forEach((n, i) => { at(t, () => MOVES[n]()); t += LEN[i]; });
 };
+// 聖誕場觀眾叫得到的小招：只在她身邊演，不擋作品螢幕
+Object.assign(MOVES, {
+  '下雪'() {
+    face('surprise', 1.6); S.gaze = 'up'; badge('-4 °C', '#9ff7ff'); at(1.5, () => { S.gaze = null; });
+    fx(4.4, (g, u, left) => {                                    // 只下在她頭上的一小片雪，帽子上慢慢積起來
+      g.globalAlpha = fade(u, left, 0.3, 0.5); g.fillStyle = '#fff'; g.shadowColor = '#bfe6ff'; g.shadowBlur = 8;
+      for (let i = 0; i < 60; i++) { const p = (u * (0.28 + (i % 5) * 0.05) + i * 0.137) % 1; g.beginPath(); g.arc(840 + (i * 97) % 390 + Math.sin(u * 2 + i) * 14, 60 + p * 560, 2.5 + (i % 4) * 1.4, 0, 7); g.fill(); }
+      if (u < 2.7) { const h = clamp(u / 2.4) * 26; g.beginPath(); g.ellipse(1050, 176, 74, h, -0.06, Math.PI, 0); g.fill(); }
+    }, 0, 'her');
+    at(1.9, () => { face('flat'); S.head.v -= 30; }); bigWord('哈……', 1010, 640, 50, '#9ff7ff', 0.7, 1.9, -0.1, { shake: 1, where: 'her' });
+    at(2.7, () => { face('shock', 1); S.hop = S.t; S.shake = 0.4; kick(3); badge('ACHOO', '#ff4a4a'); });
+    bigWord('哈啾！', 1020, 640, 84, '#ffe27a', 1.2, 2.7, -0.12, { shake: 5, where: 'her' });
+    fx(0.9, (g, u, left) => { g.globalAlpha = clamp(left / 0.4); g.fillStyle = '#fff'; for (let i = 0; i < 24; i++) { const a = Math.PI * (1 + i / 23); g.beginPath(); g.arc(1050 + Math.cos(a) * u * 260, 170 + Math.sin(a) * u * 150 + u * u * 200, 9 * (1 - u * 0.7), 0, 7); g.fill(); } }, 2.7, 'her');
+    at(3.8, () => face('shy', 1.2));
+  },
+  '收到禮物'() {
+    face('surprise'); S.gaze = 'up'; badge('！', '#ffd35a');
+    fx(0.62, (g, u) => {                                          // 小禮物盒掉下來，落到手上就換成捧著的姿勢
+      const p = clamp(u / 0.6); g.translate(1030, 40 + p * p * 520); g.rotate((1 - p) * 0.9);
+      g.fillStyle = '#fffaf4'; g.strokeStyle = '#5a1b2c'; g.lineWidth = 4; g.beginPath(); g.roundRect(-44, -36, 88, 76, 8); g.fill(); g.stroke();
+      g.fillStyle = '#d8384f'; g.fillRect(-9, -36, 18, 76); g.fillRect(-44, -8, 88, 16); g.beginPath(); g.ellipse(-18, -46, 19, 11, 0.5, 0, 7); g.ellipse(18, -46, 19, 11, -0.5, 0, 7); g.fill();
+    }, 0, 'her');
+    at(0.6, () => { S.gaze = null; pose('hold', 3); badge('謝謝', '#ff9ad8'); S.hop = S.t; kick(1.6); });
+    for (let i = 0; i < 10; i++) { const x = 1030 + Math.cos(i * 0.63) * (130 + (i % 3) * 40), y = 540 + Math.sin(i * 0.63) * 110; fx(1.1, (g, u, left) => { g.globalAlpha = clamp(left / 0.3); star5(g, x, y - u * 34, 15 * back(u / 0.25), i % 2 ? '#ffd35a' : '#ff9ad8', u); }, 0.65 + i * 0.13, 'her'); }
+    at(3.6, () => face('star', 1.2));
+  },
+  '聖誕快樂'() {
+    face('wink', 3); badge('聖誕快樂', '#ffd35a'); kick(1.6); S.hop = S.t;
+    fx(3.2, (g, u, left) => {                                    // 帽子毛球亮成一顆星
+      const [x, y] = HP(1130, 203), z = HZ(), a = fade(u, left, 0.2, 0.5), pulse = 1 + 0.16 * Math.sin(u * 9);
+      g.translate(x, y); g.scale(z * pulse, z * pulse); g.globalAlpha = a; g.globalCompositeOperation = 'lighter';
+      const q = g.createRadialGradient(0, 0, 4, 0, 0, 105); q.addColorStop(0, 'rgba(255,246,200,1)'); q.addColorStop(0.3, 'rgba(255,205,90,.65)'); q.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = q; g.fillRect(-105, -105, 210, 210);
+      g.rotate(u * 0.7); g.fillStyle = 'rgba(255,240,180,.85)'; for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.beginPath(); g.moveTo(-5, 0); g.lineTo(0, -(i % 2 ? 66 : 100)); g.lineTo(5, 0); g.fill(); }
+    });
+    bigWord('聖誕快樂！', 1000, 640, 62, '#ffd35a', 2.6, 0.25, -0.06, { shake: 2, where: 'her' });
+  },
+});
+const XMAS_SMALL = ['下雪', '收到禮物', '聖誕快樂'];
 window.LAB_SFX = sfxInto;
 for (const name of Object.keys(MOVES)) { const play = MOVES[name]; MOVES[name] = () => { play(); sfx(name); }; }
 // 聊天時冷卻短；看故事時只開不擋畫面的小招、冷卻長
@@ -1662,8 +1703,8 @@ const liveApi = {
 /* ---------- 啟動 ---------- */
 const XMAS_ALL = ['聖誕橋段（整段）', ...XMAS];
 const BUTTONS = {
-  聖誕: [...XMAS_ALL.map((k) => [k, () => { reset(); S.outfit = 'xmas'; MOVES[k](); }]), ['穿聖誕裝', () => { reset(); S.outfit = 'xmas'; }], ['聖誕房間', () => { S.xmasRoom = !S.xmasRoom; }, () => S.xmasRoom], ['換回平常', () => { reset(); S.outfit = ''; }]],
-  招式: Object.keys(MOVES).filter((k) => !NEW_SMALL.includes(k) && !NEW_BIG.includes(k) && !XMAS_ALL.includes(k)).map((k) => [k, () => { reset(); MOVES[k](); }]),
+  聖誕: [...XMAS_ALL.concat(XMAS_SMALL).map((k) => [k, () => { reset(); S.outfit = 'xmas'; MOVES[k](); }]), ['穿聖誕裝', () => { reset(); S.outfit = 'xmas'; }], ['聖誕房間', () => { S.xmasRoom = !S.xmasRoom; }, () => S.xmasRoom], ['換回平常', () => { reset(); S.outfit = ''; }]],
+  招式: Object.keys(MOVES).filter((k) => !NEW_SMALL.includes(k) && !NEW_BIG.includes(k) && !XMAS_ALL.includes(k) && !XMAS_SMALL.includes(k)).map((k) => [k, () => { reset(); MOVES[k](); }]),
   表情: Object.entries({ shy: '臉紅', surprise: '驚訝', dizzy: '眼睛轉圈', pout: '鼓臉', cry: '快哭', angry: '小生氣', smug: '得意', star: '星星眼', flat: '無言', wink: '眨單眼', sleepy: '愛睏', shock: '被電' }).map(([k, n]) => [n, () => { reset(); face(k, 4); }]),
   姿勢: Object.entries({ think: '想事情', point: '指鏡頭', cheeks: '捧臉', peace: '比 V', head: '抱頭', detective: '偵探', arms: '抱胸', cheer: '歡呼', cool: '指自己', panic: '硬撐', wait: '伸手擋', hold: '捧著光' }).map(([k, n]) => [n, () => { reset(); pose(k, 4); }]),
 };
@@ -1683,7 +1724,8 @@ KEYS.unshift(
   [/震驚|傻眼|！？|!\?/, '震驚'], [/哈哈|笑死|XD|ww/i, '爆笑'], [/登場|出場|參上/, '轟！登場'],
   // 大招（6～8 秒）不接聊天關鍵字：常見字眼會一直觸發、蓋過她講話，只由控制台或大腦叫（12-22）
 );
-SMALL.push('被敲頭', '打噴嚏', '天線冒煙', '臉紅冒煙', '偷笑', '翻白眼', '瀑布淚', '冒青筋');   // 看故事時也能叫：只在她身邊演，不擋螢幕
+if (S.outfit === 'xmas') KEYS.unshift([/聖誕快樂|merry|メリ/i, '聖誕快樂'], [/禮物|送你/, '收到禮物'], [/雪|好冷/, '下雪']);   // 只打「聖誕」不觸發
+SMALL.push(...XMAS_SMALL, '被敲頭', '打噴嚏', '天線冒煙', '臉紅冒煙', '偷笑', '翻白眼', '瀑布淚', '冒青筋');   // 看故事時也能叫：只在她身邊演，不擋螢幕
 Object.assign(liveApi, { viewerFx, news: setNews, holeSay, larchCard });
 if (!LIVE_MODE) {
   const rows = {

@@ -24,6 +24,7 @@ export const PROMOS = [
 ];
 // 聖誕場（outfit=xmas）：作品那張換成第五屆挑戰賽，其他三張照舊
 const CHALLENGE = { kind: 'challenge', qr: 'qr-challenge.svg', main: '第五屆創作者\n挑戰賽', sub: '掃碼去投票', note: '今晚玩的作品都在這' };
+const XMAS_TIPS = { kind: 'tips', main: '直播中打打看', sub: '雪・禮物・聖誕快樂・摸摸\n格莉奇會有反應' };
 const PROMO_MS = 8000;
 
 const CSS = `
@@ -187,7 +188,7 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
   }
 
   const xmas = new URLSearchParams(doc.defaultView?.location?.search ?? '').get('outfit') === 'xmas';
-  const promos = xmas ? PROMOS.map((p) => (p.kind === 'work' ? CHALLENGE : p)) : PROMOS;
+  const promos = xmas ? PROMOS.map((p) => ({ work: CHALLENGE, tips: XMAS_TIPS }[p.kind] ?? p)) : PROMOS;
   const card = (p) => {
     const c = Object.assign(doc.createElement('div'), { className: `promo promo-${p.kind}` });
     const img = (cls, src, alt) => Object.assign(doc.createElement('img'), { className: cls, src: base + src, alt });
