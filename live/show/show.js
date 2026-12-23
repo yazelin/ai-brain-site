@@ -3,8 +3,8 @@
 export const SEGMENTS = {
   standby: { label: '待機', title: '馬上開始', art: 'standby.webp', full: true },
   open: { label: '開場' },
-  chat: { label: '閒聊' },
-  vn: { label: '帶看' },
+  chat: { label: '聊天' },
+  vn: { label: '玩遊戲' },
   mid: { label: '中場' },
   break: { label: '暫離', title: '馬上回來', art: 'break.webp', full: true },
   close: { label: '收尾' },
@@ -26,6 +26,8 @@ export const PROMOS = [
 const CHALLENGE = { kind: 'challenge', qr: 'qr-challenge.svg', art: 'brand-challenge.webp', main: '第五屆挑戰\n搬家', sub: '掃碼去投票' };
 const XMAS_TIPS = { kind: 'tips', main: '直播中打打看', sub: '雪・禮物・聖誕快樂・摸摸\n格莉奇會有反應' };
 const PROMO_MS = 8000;
+const NOW_MS = 40000;       // 正在玩的作品牌停久一點，中途進來的人掃得到（亞澤 12-23）
+const LINE_MS = 7000;       // 下緣資訊條的簡介一次一句
 
 const CSS = `
 #show.xmas-standby::before{background:linear-gradient(0deg,#1a0710e6,transparent 45%),linear-gradient(90deg,#1a0710d0 0%,#1a071090 24%,transparent 44%)}
@@ -77,6 +79,17 @@ body.tall-hat #board{opacity:0}
 .promo-challenge div{position:relative;align-self:flex-end;margin:-6px -6px -6px -14px;padding:14px 6px 7px 16px;background:linear-gradient(90deg,#0b1240e8 35%,#0b1240a0 60%,transparent 85%);align-self:stretch;justify-content:flex-end}
 .promo-challenge b{font-size:1.05rem;line-height:1.25;white-space:pre-line;text-shadow:0 1px 4px #0b1240}
 .promo-challenge span{font-size:.95rem;font-weight:700;color:#ffd35a;margin-top:2px;text-shadow:0 1px 4px #0b1240}
+.promo-now{position:relative;background:#0b0820;border-color:#66e8ff;color:#fff}
+.promo-now .qr{position:relative;z-index:1}
+.promo-now .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.promo-now div{position:relative;z-index:1;align-self:stretch;justify-content:center;margin:-6px -6px -6px -112px;padding:8px 10px 8px 114px;background:linear-gradient(90deg,#0b0820f2 45%,#0b0820b8 75%,#0b082066)}
+.promo-now small{border:none;padding:0;margin:0;opacity:1;color:#8cffbe;font-weight:700;font-size:.78rem;order:-1}
+.promo-now b{font-size:1.12rem;line-height:1.25;text-shadow:0 1px 5px #000;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.promo-now span{font-size:.84rem;margin-top:3px;text-shadow:0 1px 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#now-bar{position:fixed;left:20px;top:656px;width:900px;height:44px;z-index:6;display:flex;align-items:center;gap:14px;padding:0 16px;box-sizing:border-box;border-radius:10px;border:1px solid #66e8ff80;background:#0b0820e0;color:#fff;font-size:18px;opacity:0;transition:opacity .5s;pointer-events:none}
+#now-bar.on{opacity:1}
+#now-bar b{flex:none;max-width:440px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#8cffbe}
+#now-bar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:14px;border-left:1px solid #66e8ff60;transition:opacity .4s}
 .promo-larch{background:#f6f0e4;border-color:#4d6b46;color:#191c17}
 .promo-larch .art{width:46px;height:46px;flex:none;order:1}
 .promo-larch b{font-size:1.5rem;letter-spacing:1px}
@@ -196,7 +209,7 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
   const promos = xmas ? PROMOS.map((p) => ({ work: CHALLENGE, tips: XMAS_TIPS }[p.kind] ?? p)) : PROMOS;
   const card = (p) => {
     const c = Object.assign(doc.createElement('div'), { className: `promo promo-${p.kind}` });
-    const img = (cls, src, alt) => Object.assign(doc.createElement('img'), { className: cls, src: base + src, alt });
+    const img = (cls, src, alt) => Object.assign(doc.createElement('img'), { className: cls, src: /^(https:|data:)/.test(src) ? src : base + src, alt });
     if (p.qr) c.append(img('qr', p.qr, p.main));
     if (p.art) c.append(img('art', p.art, p.kind === 'work' ? p.main : ''));
     if (p.kind !== 'work') {
@@ -211,10 +224,41 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
   const board = doc.createElement('div');
   board.id = 'board';
   side?.prepend(board);
-  let at = 0;
-  const turn = () => board.replaceChildren(Object.assign(card(promos[at++ % promos.length]), { style: 'height:100%' }));
+  let at = 0, spin, playing = null;
+  // 玩作品時：作品牌跟其他推廣牌交替，不放「打什麼會有反應」（她在唸劇情，大招式也叫不動；亞澤 12-23）
+  let deck = promos;
+  const turn = () => {
+    clearTimeout(spin);
+    const p = deck[at++ % deck.length];
+    board.replaceChildren(Object.assign(card(p), { style: 'height:100%' }));
+    spin = setTimeout(turn, p.kind === 'now' ? NOW_MS : PROMO_MS);
+  };
   turn();
-  let spin = setInterval(turn, PROMO_MS);
+  // 下緣資訊條：左邊固定作品與作者，右邊簡介一次一句淡入淡出
+  const bar = el('div', 'now-bar', doc.body), barName = doc.createElement('b'), barLine = doc.createElement('span');
+  bar.append(barName, barLine);
+  let lineTimer, lineAt = 0;
+  const nextLine = () => {
+    const lines = playing?.intro ?? [];
+    barLine.hidden = !lines.length;
+    if (!lines.length) return;
+    barLine.style.opacity = 0;
+    setTimeout(() => { barLine.textContent = lines[lineAt++ % lines.length]; barLine.style.opacity = 1; }, 400);
+  };
+  const setNow = (now) => {
+    if ((now?.url ?? null) === (playing?.url ?? null)) return;
+    playing = now;
+    clearInterval(lineTimer);
+    bar.classList.toggle('on', !!now);
+    if (now) {
+      barName.textContent = `正在玩《${now.title}》${now.author ? `　作者 ${now.author}` : ''}`;
+      lineAt = 0; nextLine(); lineTimer = setInterval(nextLine, LINE_MS);
+      const others = promos.filter((p) => p.kind !== 'tips');
+      const mine = { kind: 'now', qr: now.qr, art: now.cover, main: `《${now.title}》`, sub: now.author && `作者 ${now.author}`, note: now.qr ? '正在玩・掃碼一起玩' : '正在玩' };
+      deck = others.flatMap((p) => [mine, p]);
+    } else deck = promos;
+    at = 0; turn();
+  };
   // 她講到 Larch 的那幾秒，牌子停在 Larch 那張，觀眾才掃得到她說的碼。
   const said = doc.getElementById('subtitle-text');
   let held = false;
@@ -222,11 +266,8 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
     const talking = said.textContent.includes('Larch');
     if (talking === held) return;
     held = talking;
-    clearInterval(spin);
-    if (held) at = promos.findIndex((p) => p.kind === 'larch');
-    turn();
-    // 講完之後再停一輪才換下一張
-    spin = setInterval(turn, PROMO_MS);
+    if (held) at = deck.findIndex((p) => p.kind === 'larch');
+    turn();   // 講完之後再停一輪才換下一張
   }).observe(said, { childList: true, characterData: true, subtree: true });
 
   const bgm = new Audio(base + 'bgm.mp3');
@@ -336,6 +377,7 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
   }
 
   return {
+    setNow,
     current: () => current,
     acknowledge(name) {
       if (current !== 'close') return;

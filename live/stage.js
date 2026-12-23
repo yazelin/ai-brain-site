@@ -500,7 +500,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
   function render() {
     const v = viewModel(state, Date.now(), { connected });
     root.dataset.layout = v.layout;
-    mv?.sync(connected && v.layout === 'talk' && !['standby','outro','fault','break','vn'].includes(state.segment?.name));
+    mv?.sync(connected && v.layout === 'talk' && !['standby','outro','fault','break','vn','chat'].includes(state.segment?.name));
     root.classList.toggle('real-screen', useRealScreen({ state, connected, hasFrame }));
     root.classList.toggle('waiting', v.waiting);
     root.classList.toggle('on-air', v.onAir);
@@ -595,6 +595,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     if (!state.screen) dropScreen();
     if (ev.type === 'snapshot' && !state.segment && show.current()) show.clear();
     if (ev.type === 'segment' || ev.type === 'snapshot') show.apply(state.segment);
+    if (ev.type === 'now_playing' || ev.type === 'snapshot') show.setNow?.(state.now);
     switch (ev.type) {
       case 'snapshot':
         // 剛連上或重連：畫面照快照，不補播之前的聲音和動作。

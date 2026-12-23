@@ -1065,29 +1065,28 @@ const XMAS_HINTS = [['雪'], ['禮物'], ['聖誕快樂'], ['摸摸'], ['可愛'
 function chatWindow(g) {
   const k = smooth(S.lk), c0 = STAGE[shown].chat, tall = clamp(722 - 548 * big.her - c0[1], 150, 420);
   const [x, y, w, h, size] = [22, 492, 440, 212, 19].map((a, i) => a + ([c0[0], c0[1], c0[2], tall, c0[3]][i] - a) * k), lh = size * 1.42;
-  const hintTop = S.outfit === 'xmas' && LIVE_MODE && !window.LAB_PET && S.layout === 'story';   // 玩遊戲時底部那行會被她的帽子擋住，改放標題列
   const L = S.layout === 'web', names = L ? ['#0d8a5a', '#c2367f', '#1477a8', '#a06a00', '#6a45c4'] : NAME_COLORS;
   g.save();
   if (L) {
     g.shadowColor = '#fff'; g.shadowBlur = 16; g.fillStyle = 'rgba(248,250,255,.93)'; chamfer(g, x, y, w, h, 16); g.fill(); g.shadowBlur = 0; g.strokeStyle = '#8cc8f0'; g.lineWidth = 2; g.stroke();
     g.fillStyle = '#3b3170'; g.font = '700 14px "Noto Sans TC",monospace'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('CHAT // 聊天室', x + 18, y + 15);
-  } else panel(g, x, y, w, h, hintTop ? `打「${XMAS_HINTS[Math.floor(S.t / 4) % XMAS_HINTS.length][0]}」試試` : 'CHAT // 聊天室', '#66e8ff', 9, 9, false);
-  if (LIVE_MODE && !window.LAB_PET) {                             // 招式冷卻寫在標題列，觀眾看得到什麼時候能叫
+  } else panel(g, x, y, w, h, 'CHAT // 聊天室', '#66e8ff', 9, 9, false);
+  if (LIVE_MODE && !window.LAB_PET && S.layout !== 'story') {      // 玩作品時不叫大家打字（亞澤 12-23）。招式冷卻寫在標題列，觀眾看得到什麼時候能叫
     const wait = Math.ceil(moveCooldown() - (S.t - LIVE.lastMove));
     g.font = '700 13px "Noto Sans TC",sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle';
     g.fillStyle = wait > 0 ? (L ? '#8a5a10' : '#ffd257') : (L ? '#0a7a4a' : '#8cffbe');
     const narrow = w < 340;                                        // 看劇情版面的聊天室窄，字要短
     g.fillText(wait > 0 ? `${narrow ? '' : '招式'}充能 ${wait} 秒` : narrow ? '可叫招' : '招式可以叫了', x + w - (narrow ? 50 : 62), y + 15);
-    const list = hintTop ? XMAS_HINTS : S.layout === 'chat'
+    const list = S.outfit === 'xmas' && S.layout === 'chat' ? XMAS_HINTS : S.layout === 'chat'
       ? [['鬼', '撞鬼'], ['是誰', '偵探模式'], ['黑洞', '黑洞先生出沒'], ['糖', '下糖果雨'], ['摸摸', '摸頭'], ['帥', '耍帥'], ['慌', '小格莉奇亂竄'], ['電', '被電到'], ['當機', '藍畫面']]
       : [['摸摸', '摸頭'], ['可愛', '害羞給你看'], ['嗨', '跟你打招呼']];
     const [word, what = ''] = list[((Math.floor(S.t / 4) % list.length) + list.length) % list.length] ?? list[0];
-    g.textAlign = 'left'; g.fillStyle = L ? '#3b3170' : '#9ff7ff'; if (!hintTop) g.fillText(`▶ 打「${word}」→ ${what}`, x + 14, y + h - 14);
+    g.textAlign = 'left'; g.fillStyle = L ? '#3b3170' : '#9ff7ff'; g.fillText(what ? `▶ 打「${word}」→ ${what}` : `▶ 打「${word}」試試`, x + 14, y + h - 14);
   }
   g.beginPath(); g.rect(x + 4, y + 27, w - 8, h - 32); g.clip(); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   g.font = `600 ${size}px "Noto Sans TC",sans-serif`;
   if (!CHAT.length) { g.fillStyle = L ? 'rgba(60,50,110,.55)' : 'rgba(190,230,255,.55)'; g.fillText('等第一則留言……', x + 14, y + 52); }
-  let bottom = y + h - (LIVE_MODE && !window.LAB_PET ? 30 : 12);
+  let bottom = y + h - (LIVE_MODE && !window.LAB_PET && S.layout !== 'story' ? 30 : 12);
   for (let i = CHAT.length - 1; i >= 0 && bottom > y + 30; i--) {
     const c = CHAT[i], lines = wrap(g, `${c.name}：${c.msg}`, w - 30), top = bottom - lines.length * lh, age = S.t - c.at, slide = (1 - smooth(age / 0.25)) * 40;
     if (c.move) { g.fillStyle = L ? 'rgba(255,190,40,.22)' : 'rgba(255,210,87,.16)'; g.fillRect(x + 8, top + 3 + slide, w - 16, lines.length * lh); g.fillStyle = '#ffd257'; g.fillRect(x + 8, top + 3 + slide, 3, lines.length * lh); }
