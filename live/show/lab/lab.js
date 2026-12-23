@@ -1549,7 +1549,7 @@ function captcha(g) {
   g.strokeStyle = col || '#8f86b8'; g.lineWidth = 7; g.stroke();
   g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-235, -62, 96, 96, 12); g.fill(); g.lineWidth = 6; g.stroke();
   txt(g, '我不是機器人', 60, -14, 54, '#2a1f4a', '#fbfaff', 2);
-  const sub = CAP.state === 'fail' ? (CAP.who ? `這是${CAP.who}的，不是你的` : '裝得太假了') : CAP.state === 'pass' ? '驗證成功，歡迎你，人類' : CAP.who ? `人味提供者：${CAP.who}` : '請勾選方框';
+  const sub = CAP.state === 'fail' ? (CAP.who ? `這是${CAP.who}的，不是你的` : '裝得太假了') : CAP.state === 'pass' ? '驗證成功，歡迎你，人類' : CAP.who ? `人力提供者：${CAP.who}` : '請勾選方框';
   g.font = '900 28px "Noto Sans TC",system-ui,sans-serif'; txt(g, sub, 0, 68, Math.min(28, 28 * 480 / Math.max(1, g.measureText(sub).width)), col || (CAP.who ? '#c2367f' : '#8078a4'), '#fbfaff', 2);
   if (!col) return;
   const p = clamp(u / 0.28), line = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
