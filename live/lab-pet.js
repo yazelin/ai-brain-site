@@ -75,6 +75,9 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
   // ── 聲音與嘴型 ──
   let audio = null;
   let ctx = null;
+  // 她的聲音原本約 -11.5 LUFS，跟作品配音差太多；收 2.5 分貝，嘴型照原音量算
+  let out = null;
+  const voiceOut = () => { if (!out) { out = ctx.createGain(); out.gain.value = 0.75; out.connect(ctx.destination); } return out; };
   let meter = 0;
   const handle = {
     canvas: pet ? canvas : $('c'),
@@ -119,7 +122,7 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
             src.buffer = buffer;
             analyser = ctx.createAnalyser();
             analyser.fftSize = 512;
-            src.connect(analyser).connect(ctx.destination);
+            src.connect(analyser).connect(voiceOut());
             src.onended = finish;
             src.start();
             L.talk(true);
@@ -152,7 +155,7 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
           analyser = ctx.createAnalyser();
           analyser.fftSize = 512;
           src.connect(analyser);
-          analyser.connect(ctx.destination);
+          analyser.connect(voiceOut());
           if (ctx.state === 'suspended') ctx.resume().catch(() => {});
         } catch { analyser = null; }
         const buf = new Uint8Array(512);
