@@ -1058,28 +1058,28 @@ const CHAT = [];                                                 // {name, msg, 
 const NAME_COLORS = ['#8cffbe', '#ff9ad8', '#8ef0ff', '#ffe27a', '#c9a8ff'];
 function wrap(g, text, width) { const out = ['']; for (const ch of text.match(/[A-Za-z0-9%.+\-]+|[\s\S]/gu) || []) {   // 英數字串（80%、4KB）整段不拆
  if (out[out.length - 1] && /^\s+$/.test(ch) && g.measureText(out[out.length - 1] + ch).width > width) continue; if (g.measureText(out[out.length - 1] + ch).width > width) out.push(''); out[out.length - 1] += ch; } return out; }
+const XMAS_HINTS = [['雪'], ['禮物'], ['聖誕快樂'], ['摸摸'], ['可愛'], ['天線'], ['嘻嘻']];
 function chatWindow(g) {
   const k = smooth(S.lk), c0 = STAGE[shown].chat, tall = clamp(722 - 548 * big.her - c0[1], 150, 420);
   const [x, y, w, h, size] = [22, 492, 440, 212, 19].map((a, i) => a + ([c0[0], c0[1], c0[2], tall, c0[3]][i] - a) * k), lh = size * 1.42;
+  const hintTop = S.outfit === 'xmas' && LIVE_MODE && !window.LAB_PET && S.layout === 'story';   // 玩遊戲時底部那行會被她的帽子擋住，改放標題列
   const L = S.layout === 'web', names = L ? ['#0d8a5a', '#c2367f', '#1477a8', '#a06a00', '#6a45c4'] : NAME_COLORS;
   g.save();
   if (L) {
     g.shadowColor = '#fff'; g.shadowBlur = 16; g.fillStyle = 'rgba(248,250,255,.93)'; chamfer(g, x, y, w, h, 16); g.fill(); g.shadowBlur = 0; g.strokeStyle = '#8cc8f0'; g.lineWidth = 2; g.stroke();
     g.fillStyle = '#3b3170'; g.font = '700 14px "Noto Sans TC",monospace'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('CHAT // 聊天室', x + 18, y + 15);
-  } else panel(g, x, y, w, h, 'CHAT // 聊天室', '#66e8ff', 9, 9, false);
+  } else panel(g, x, y, w, h, hintTop ? `打「${XMAS_HINTS[Math.floor(S.t / 4) % XMAS_HINTS.length][0]}」試試` : 'CHAT // 聊天室', '#66e8ff', 9, 9, false);
   if (LIVE_MODE && !window.LAB_PET) {                             // 招式冷卻寫在標題列，觀眾看得到什麼時候能叫
     const wait = Math.ceil(moveCooldown() - (S.t - LIVE.lastMove));
     g.font = '700 13px "Noto Sans TC",sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle';
     g.fillStyle = wait > 0 ? (L ? '#8a5a10' : '#ffd257') : (L ? '#0a7a4a' : '#8cffbe');
     const narrow = w < 340;                                        // 看劇情版面的聊天室窄，字要短
     g.fillText(wait > 0 ? `${narrow ? '' : '招式'}充能 ${wait} 秒` : narrow ? '可叫招' : '招式可以叫了', x + w - (narrow ? 50 : 62), y + 15);
-    const list = S.outfit === 'xmas' && S.layout !== 'chat'
-      ? [['雪', '她頭上下雪'], ['禮物', '送她一盒'], ['聖誕快樂', '帽子發光'], ['摸摸', '摸頭'], ['可愛', '害羞給你看'], ['天線', '天線冒煙'], ['嘻嘻', '偷笑']]
-      : S.layout === 'chat'
+    const list = hintTop ? XMAS_HINTS : S.layout === 'chat'
       ? [['鬼', '撞鬼'], ['是誰', '偵探模式'], ['黑洞', '黑洞先生出沒'], ['糖', '下糖果雨'], ['摸摸', '摸頭'], ['帥', '耍帥'], ['慌', '小格莉奇亂竄'], ['電', '被電到'], ['當機', '藍畫面']]
       : [['摸摸', '摸頭'], ['可愛', '害羞給你看'], ['嗨', '跟你打招呼']];
-    const [word, what] = list[((Math.floor(S.t / 4) % list.length) + list.length) % list.length] ?? list[0];
-    g.textAlign = 'left'; g.fillStyle = L ? '#3b3170' : '#9ff7ff'; g.fillText(`▶ 打「${word}」→ ${what}`, x + 14, y + h - 14);
+    const [word, what = ''] = list[((Math.floor(S.t / 4) % list.length) + list.length) % list.length] ?? list[0];
+    g.textAlign = 'left'; g.fillStyle = L ? '#3b3170' : '#9ff7ff'; if (!hintTop) g.fillText(`▶ 打「${word}」→ ${what}`, x + 14, y + h - 14);
   }
   g.beginPath(); g.rect(x + 4, y + 27, w - 8, h - 32); g.clip(); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   g.font = `600 ${size}px "Noto Sans TC",sans-serif`;
@@ -1574,11 +1574,21 @@ function cue(name) {
   const during = S.prop?.draw === captcha && ['flat', 'star'].includes(name);   // 勾選框還沒過關：板臉、星星眼時框要留著
   prop(during ? captcha : { captcha, human: captcha, fail: captcha, 'hole-try': captcha, pass: captcha, book, flat: book, two: book, card, panic: card }[name] || null); S.pose = null; CUES[name](); return true;
 }
+// 同一段的下一句：表情不變。姿勢圖的嘴不會動，講話時先換成同一種表情，拜託的姿勢講完再擺回去等留言
+function cueFollow(sec = 2) {
+  const was = S.pose, from = LIVE.cueAt = S.t;
+  if (was) { face(POSE_FACE[was] || 'surprise'); if (was === 'pray') at(sec + 0.15, () => { if (LIVE.cueAt === from) pose('pray'); }); }
+  return true;
+}
 const XMAS = ['禮物一：給最聰明的 AI', '帽子變烤雞', '禮物二：黑洞先生送的', '戴到黑洞先生的帽子', '禮物三：給明年的我', '帽子材質遺失', '帽子變聖誕樹'];
 MOVES['聖誕橋段（整段）'] = () => {                               // 每拆一盒，帽子就壞一次
   const LEN = [11, 11, 13.5, 11, 11.5, 10.5, 11]; let t = 0;
   XMAS.forEach((n, i) => { at(t, () => MOVES[n]()); t += LEN[i]; });
 };
+function giftBox(g) {
+  g.fillStyle = '#fffaf4'; g.strokeStyle = '#5a1b2c'; g.lineWidth = 4; g.beginPath(); g.roundRect(-44, -36, 88, 76, 8); g.fill(); g.stroke();
+  g.fillStyle = '#d8384f'; g.fillRect(-9, -36, 18, 76); g.fillRect(-44, -8, 88, 16); g.beginPath(); g.ellipse(-18, -46, 19, 11, 0.5, 0, 7); g.ellipse(18, -46, 19, 11, -0.5, 0, 7); g.fill();
+}
 // 聖誕場觀眾叫得到的小招：只在她身邊演，不擋作品螢幕
 Object.assign(MOVES, {
   '下雪'() {
@@ -1598,10 +1608,13 @@ Object.assign(MOVES, {
     face('surprise'); S.gaze = 'up'; badge('！', '#ffd35a');
     fx(0.62, (g, u) => {                                          // 小禮物盒掉下來，落到手上就換成捧著的姿勢
       const p = clamp(u / 0.6); g.translate(1030, 40 + p * p * 520); g.rotate((1 - p) * 0.9);
-      g.fillStyle = '#fffaf4'; g.strokeStyle = '#5a1b2c'; g.lineWidth = 4; g.beginPath(); g.roundRect(-44, -36, 88, 76, 8); g.fill(); g.stroke();
-      g.fillStyle = '#d8384f'; g.fillRect(-9, -36, 18, 76); g.fillRect(-44, -8, 88, 16); g.beginPath(); g.ellipse(-18, -46, 19, 11, 0.5, 0, 7); g.ellipse(18, -46, 19, 11, -0.5, 0, 7); g.fill();
+      giftBox(g);
     }, 0, 'her');
     at(0.6, () => { S.gaze = null; pose('hold', 3); badge('謝謝', '#ff9ad8'); S.hop = S.t; kick(1.6); });
+    fx(3, (g, u, left) => {                                       // 她開口回話會放下捧著的姿勢，禮物改放在身前
+      if (S.pose === 'hold') return;
+      g.globalAlpha = clamp(left / 0.3); g.translate(1030, 640); g.scale(1.25, 1.25); giftBox(g);
+    }, 0.65, 'her');
     for (let i = 0; i < 10; i++) { const x = 1030 + Math.cos(i * 0.63) * (130 + (i % 3) * 40), y = 540 + Math.sin(i * 0.63) * 110; fx(1.1, (g, u, left) => { g.globalAlpha = clamp(left / 0.3); star5(g, x, y - u * 34, 15 * back(u / 0.25), i % 2 ? '#ffd35a' : '#ff9ad8', u); }, 0.65 + i * 0.13, 'her'); }
     at(3.6, () => face('star', 1.2));
   },
@@ -1748,7 +1761,7 @@ let pending = names.length;
 function start() {
   dotTex = texture(DOT);
   let last = performance.now();
-  window.LAB = { live: liveApi, outfit: (name = '') => { S.outfit = name; }, hat: setHat, cue, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+  window.LAB = { live: liveApi, outfit: (name = '') => { S.outfit = name; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
   const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   window.dispatchEvent(new Event('lab-ready'));

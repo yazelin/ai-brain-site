@@ -333,6 +333,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     });
   };
 
+  let cueRun = false;
   async function pump() {
     if (running) return;
     running = true;
@@ -348,7 +349,10 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         showSubtitle(job.text, job.replyTo);
         if (job.action) playAction(job.action);
         else stopIdleAction();
-        const cued = job.cue && pet?.cue?.(job.cue);           // 橋段：這句自帶帽子、表情、道具
+        // 橋段：這句自帶帽子、表情、道具；同一段的下一句沒帶 cue，就延續前一句的表情
+        const follow = !job.cue && !job.replyTo && cueRun && root.dataset.layout === 'talk';
+        const cued = job.cue ? pet?.cue?.(job.cue) : follow && pet?.cueFollow?.(job.duration);
+        cueRun = !!cued;
         if (pet && !motion.active && !cued) {
           pet.emote(job.emote ?? null);
           // 大腦送的 gaze 是 {x, y}；亞澤的回覆不帶 gaze，就看鏡頭。
