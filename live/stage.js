@@ -346,12 +346,12 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
       // 新的作品台詞上來：上一句降低音量還沒播完的停掉，不疊在一起
       if (job.type === 'vn_line') stopLingering();
       if (job.type === 'say') {
-        showSubtitle(job.text, job.replyTo);
+        showSubtitle(job.narrate ? '' : job.text, job.replyTo);   // 唸作品台詞：字已經在作品畫面上
         if (job.action) playAction(job.action);
         else stopIdleAction();
         // 橋段：這句自帶帽子、表情、道具；同一段的下一句沒帶 cue，就延續前一句的表情
         const follow = !job.cue && !job.replyTo && cueRun && root.dataset.layout === 'talk';
-        const cued = job.cue ? pet?.cue?.(job.cue) : follow && pet?.cueFollow?.(job.duration);
+        const cued = job.cue ? pet?.cue?.(job.cue, job.who) : follow && pet?.cueFollow?.(job.duration);
         cueRun = !!cued;
         if (pet && !motion.active && !cued) {
           pet.emote(job.emote ?? null);

@@ -1524,7 +1524,7 @@ Object.assign(MOVES, {
 const book = (g) => { g.rotate(-0.07); g.fillStyle = '#ffd35a'; g.strokeStyle = '#2a1648'; g.lineWidth = 6; g.beginPath(); g.roundRect(-125, -165, 250, 330, 14); g.fill(); g.stroke(); g.fillStyle = '#ff6f7e'; g.fillRect(-125, -165, 26, 330); txt(g, '小學生', 12, -92, 46, '#fff'); txt(g, '數學', 12, -34, 58, '#fff'); txt(g, '1 + 1 = ?', 12, 72, 40, '#fff', '#2a1648', 7); };
 const card = (g) => { g.rotate(0.04); g.fillStyle = '#fffaf0'; g.strokeStyle = '#d8384f'; g.lineWidth = 8; g.beginPath(); g.roundRect(-220, -110, 440, 220, 14); g.fill(); g.stroke(); txt(g, '送給明年的我：', 0, -46, 34, '#d8384f', '#fffaf0', 2); txt(g, '這盒去年就打開過了。', 0, 24, 38, '#3a1d66', '#fffaf0', 2); };
 // 「我不是機器人」勾選框：空的→紅叉→綠勾，同一個框一路變；黑洞先生在場時縮小讓到右邊
-const CAP = { state: '', at: 0, x: 0, k: 1 };
+const CAP = { state: '', at: 0, x: 0, k: 1, who: '' };   // who：第一個打「人」的觀眾
 function captcha(g) {
   const hole = S.t < HOLE.showUntil; CAP.x += ((hole ? 88 : 0) - CAP.x) * 0.14; CAP.k += ((hole ? 0.76 : 1) - CAP.k) * 0.14;
   const u = S.t - CAP.at, col = { fail: '#e8364a', pass: '#1fa65a' }[CAP.state], jolt = CAP.state === 'fail' && u < 0.5 ? Math.sin(u * 60) * 12 * (1 - u * 2) : 0;
@@ -1533,7 +1533,7 @@ function captcha(g) {
   g.strokeStyle = col || '#8f86b8'; g.lineWidth = 7; g.stroke();
   g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-235, -62, 96, 96, 12); g.fill(); g.lineWidth = 6; g.stroke();
   txt(g, '我不是機器人', 60, -14, 54, '#2a1f4a', '#fbfaff', 2);
-  txt(g, { fail: '太像人了，像到很假', pass: '驗證成功，歡迎你，人類' }[CAP.state] || '請勾選方框', 0, 68, 28, col || '#8078a4', '#fbfaff', 2);
+  txt(g, { fail: '太像人了，像到很假', pass: '驗證成功，歡迎你，人類' }[CAP.state] || (CAP.who ? `人味提供者：${CAP.who}` : '請勾選方框'), 0, 68, 28, col || (CAP.who ? '#c2367f' : '#8078a4'), '#fbfaff', 2);
   if (!col) return;
   const p = clamp(u / 0.28), line = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
   g.strokeStyle = col; g.lineWidth = 19; g.lineCap = g.lineJoin = 'round';
@@ -1567,8 +1567,9 @@ const CUES = {
   missing() { setHat('missing'); S.expr = null; badge('hat.png', '#ff54ff'); }, lost() { face('dizzy'); S.glitch = 1; badge('找不到檔案', '#ff4a4a'); },
   tree() { setHat('tree'); face('star'); badge('收訊滿格', '#8cffbe'); }, grown() { face('surprise'); S.gaze = 'up'; }, 'no-hang'() { S.gaze = null; face('shy'); kick(2.4); badge('不要澆水', '#66e8ff'); },
 };
-function cue(name) {
+function cue(name, who) {
   if (!Object.hasOwn(CUES, name)) return false;
+  if (name === 'captcha') CAP.who = ''; else if (who) CAP.who = who;
   if (waitingMove || playingMove) cancelMoves();
   LIVE.cueAt = S.t;
   const during = S.prop?.draw === captcha && ['flat', 'star'].includes(name);   // 勾選框還沒過關：板臉、星星眼時框要留著
