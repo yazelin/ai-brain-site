@@ -80,7 +80,7 @@ body.tall-hat #board{opacity:0}
 .promo-challenge b{font-size:1.05rem;line-height:1.25;white-space:pre-line;text-shadow:0 1px 4px #0b1240}
 .promo-challenge span{font-size:.95rem;font-weight:700;color:#ffd35a;margin-top:2px;text-shadow:0 1px 4px #0b1240}
 .promo-now{position:relative;background:#0b0820;border-color:#66e8ff;color:#fff}
-.promo-now .qr{position:relative;z-index:1}
+.promo-now .qr{position:relative;z-index:2}
 .promo-now .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .promo-now div{position:relative;z-index:1;align-self:stretch;justify-content:center;margin:-6px -6px -6px -112px;padding:8px 10px 8px 114px;background:linear-gradient(90deg,#0b0820f2 45%,#0b0820b8 75%,#0b082066)}
 .promo-now small{border:none;padding:0;margin:0;opacity:1;color:#8cffbe;font-weight:700;font-size:.78rem;order:-1}
