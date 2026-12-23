@@ -558,10 +558,10 @@ function newsTex() {                                             // 投影螢幕
   if (n.icon === 'hole') drawHole(g, 290, 360, 1.5, 1, true);
   else if (n.icon === 'candy') { for (let i = 0; i < 7; i++) { g.save(); g.translate(150 + (i % 3) * 140, 330 + Math.floor(i / 3) * 120); g.rotate(i); g.fillStyle = ['#ff8ad0', '#8ef0ff', '#ffe27a', '#b79bff'][i % 4]; g.strokeStyle = '#4a1840'; g.lineWidth = 5; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 22, 0); g.lineTo(sd * 52, -22); g.lineTo(sd * 52, 22); g.closePath(); g.fill(); g.stroke(); } g.beginPath(); g.arc(0, 0, 30, 0, 7); g.fill(); g.stroke(); g.restore(); } }
   else gnnMark(g, 290, 440, 420);
-  g.font = '900 86px "Noto Sans TC",sans-serif'; const lines = n.h.split(/(?<=，)/).flatMap((part) => wrap(g, part, 640)).slice(0, 3);   // 有逗號就在逗號後換行
+  g.font = '900 86px "Noto Sans TC",sans-serif'; const lines = n.h.split(/(?<=，)/).flatMap((part) => wrapWords(g, part, 640)).slice(0, 3);   // 有逗號就在逗號後換行
   g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   lines.forEach((l, i) => { g.lineWidth = 10; g.strokeStyle = '#1b0f36'; g.strokeText(l, 570, 300 + i * 110); g.fillStyle = '#fff'; g.fillText(l, 570, 300 + i * 110); });
-  g.font = '700 40px "Noto Sans TC",sans-serif'; g.fillStyle = '#ffe27a'; wrap(g, n.s, 640).slice(0, 2).forEach((l, i) => g.fillText(l, 570, 300 + lines.length * 110 + i * 52));
+  g.font = '700 40px "Noto Sans TC",sans-serif'; g.fillStyle = '#ffe27a'; wrapWords(g, n.s, 640).slice(0, 2).forEach((l, i) => g.fillText(l, 570, 300 + lines.length * 110 + i * 52));
   NEWS.tex = texture(NEWS.canvas, NEWS.tex || undefined); NEWS.drawn = n; return NEWS.tex;
 }
 function newsDesk(g) {                                           // 她前面的主播桌（跟著鏡頭）
@@ -572,7 +572,7 @@ function newsDesk(g) {                                           // 她前面的
   g.fillStyle = fr; g.fillRect(700, 656, 610, 80);
   g.shadowColor = '#5fe8ff'; g.shadowBlur = 14; g.fillStyle = '#5fe8ff'; g.fillRect(700, 656, 610, 4); g.shadowBlur = 0;
   g.fillStyle = '#e8294f'; g.beginPath(); g.roundRect(880, 664, 94, 14, 4); g.fill();
-  txt(g, 'GNN', 927, 671, 13, '#fff', '#7a0020', 2); gnnCat(g, 858, 669, 24); g.textAlign = 'left'; g.font = '700 14px "Noto Sans TC",sans-serif'; g.fillStyle = '#cfe6ff'; g.fillText('格莉奇新聞網', 984, 671);
+  txt(g, 'GNN', 927, 671, 13, '#fff', '#7a0020', 2); gnnCat(g, 858, 669, 24); g.textAlign = 'left'; g.font = '700 14px "Noto Sans TC",sans-serif'; g.fillStyle = '#cfe6ff'; g.fillText('格莉奇新聞台', 984, 671);
   g.restore();
 }
 function newsHud(g) {                                            // 下標題、跑馬燈、台標（不跟鏡頭）
@@ -1097,6 +1097,15 @@ function hologram() {
 /* ---------- 聊天室視窗 ---------- */
 const CHAT = [];                                                 // {name, msg, move, at}
 const NAME_COLORS = ['#8cffbe', '#ff9ad8', '#8ef0ff', '#ffe27a', '#c9a8ff'];
+// 照詞換行，不把「投稿」「結果」拆開；一個詞就比整行寬才退回逐字
+const WORDS = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('zh-Hant', { granularity: 'word' }) : null;
+function wrapWords(g, text, width) {
+  if (!WORDS) return wrap(g, text, width);
+  const seg = []; for (const { segment: w } of WORDS.segment(text)) { if (seg.length && (/^[，。！？：、）」]+$/.test(w) || (/[\d/]$/.test(seg.at(-1)) && /^[\d/]/.test(w)))) seg[seg.length - 1] += w; else seg.push(w); }
+  if (seg.some((w) => g.measureText(w).width > width)) return wrap(g, text, width);
+  const out = ['']; for (const w of seg) { if (out.at(-1) && g.measureText(out.at(-1) + w).width > width) { if (/^\s+$/.test(w)) continue; out.push(''); } out[out.length - 1] += w; }
+  return out;
+}
 function wrap(g, text, width) { const out = ['']; for (const ch of text.match(/[A-Za-z0-9%.+\-]+|[\s\S]/gu) || []) {   // 英數字串（80%、4KB）整段不拆
  if (out[out.length - 1] && /^\s+$/.test(ch) && g.measureText(out[out.length - 1] + ch).width > width) continue; if (g.measureText(out[out.length - 1] + ch).width > width) out.push(''); out[out.length - 1] += ch; } return out; }
 const XMAS_HINTS = [['雪'], ['禮物'], ['聖誕快樂'], ['摸摸'], ['可愛'], ['天線'], ['嘻嘻']];
