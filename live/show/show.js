@@ -30,6 +30,8 @@ const PROMO_MS = 8000;
 const CSS = `
 #show.xmas-standby::before{background:linear-gradient(0deg,#1a0710e6,transparent 45%),linear-gradient(90deg,#1a0710d0 0%,#1a071090 24%,transparent 44%)}
 #show.xmas-standby h1,#show.xmas-standby p{text-shadow:0 2px 10px #1a0710,0 0 3px #1a0710}
+#show.xmas-standby p{font-size:40px;font-weight:800;line-height:1.35;color:#fff}
+#show.xmas-standby p mark{background:none;color:#ffd35a;font-size:1.25em}
 #show.xmas-standby #show-count{color:#ffd35a;text-shadow:0 2px 10px #1a0710}
 #show.finale{color:white;padding:0 0 62px 70px;box-sizing:border-box}
 #show.finale::before{background:linear-gradient(0deg,#070b26ee,transparent 43%),linear-gradient(270deg,#101331d6 0%,#14173b91 36%,transparent 45%)}
@@ -316,6 +318,9 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
       box.style.backgroundImage = art ? `url("${base}${art}")` : 'none';
       title.textContent = s.title;
       note.textContent = seg.note ?? s.note ?? '';
+      // 聖誕待機：驚嘆號後換行、要打的「人」標黃，手機上也看得清楚（亞澤 12-23）
+      if (xmas && seg.name === 'standby') note.replaceChildren(...note.textContent.split(/(?<=！)(?=.)|(「人」)/).filter(Boolean)
+        .flatMap((t) => (t === '「人」' ? [Object.assign(doc.createElement('mark'), { textContent: t })] : t.endsWith('！') ? [t, doc.createElement('br')] : [t])));
       const tick = () => {
         const left = seg.endsAt ? Math.max(0, Math.ceil((seg.endsAt - Date.now()) / 1000)) : null;
         count.textContent = left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
