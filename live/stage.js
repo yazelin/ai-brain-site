@@ -413,6 +413,25 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     }
   }
 
+  // GNN 格莉奇新聞台（亞澤 12-23）：先放片頭音樂再進新聞，播報時墊很小聲的襯底，收播淡出
+  let newsBed = null, newsSting = null;
+  function newsShow(ev) {
+    if (!ev.on) {
+      if (root.dataset.news) { delete root.dataset.news; delete root.dataset.manualLayout; }
+      const bed = newsBed; newsBed = null; newsSting?.pause(); newsSting = null;
+      if (bed) { const t = setInterval(() => { bed.volume = Math.max(0, bed.volume - 0.02); if (!bed.volume) { bed.pause(); clearInterval(t); } }, 60); }
+      return;
+    }
+    root.dataset.news = '1'; root.dataset.manualLayout = 'news';
+    window.LAB?.live?.news?.(ev.h, ev.s, ev.k, ev.icon);
+    if (!audioOn || newsBed) return;
+    newsBed = new Audio(new URL('./show/news_bed.mp3', import.meta.url).href); newsBed.loop = true; newsBed.volume = 0.16;
+    const bed = newsBed, roll = () => { if (newsBed === bed) bed.play().catch(() => {}); };
+    if (!ev.sting) return roll();
+    newsSting = new Audio(new URL('./show/news_sting.mp3', import.meta.url).href); newsSting.volume = 0.8;
+    newsSting.addEventListener('ended', roll); newsSting.play().catch(roll);
+  }
+
   function stopSfx() {
     for (const a of sfxPlaying) a.pause();
     sfxPlaying.clear();
@@ -667,9 +686,10 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
       }
       if (broadcast && ev.type === 'stage_layout') {
         if (ev.layout === 'auto') delete root.dataset.manualLayout;
-        else if (['chat','story','game','web','ghost'].includes(ev.layout)) root.dataset.manualLayout = ev.layout;
+        else if (['chat','story','web','ghost'].includes(ev.layout)) root.dataset.manualLayout = ev.layout;
         return;
       }
+      if (broadcast && ev.type === 'news') { newsShow(ev); return; }
       if (broadcast && ev.type === 'stage_move') {
         doc.dispatchEvent(new CustomEvent('stage-move',{detail:ev}));
         return;
@@ -681,6 +701,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
       if (socket === ws) socket = null;
       connected = false;
       lastMV = null;
+      newsShow({ on: false });
       delete root.dataset.manualLayout;
       showReply(null);
       stopAction();
