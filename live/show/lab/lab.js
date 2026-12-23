@@ -561,7 +561,7 @@ function newsTex() {                                             // 投影螢幕
   g.font = '900 86px "Noto Sans TC",sans-serif'; const lines = n.h.split(/(?<=，)/).flatMap((part) => wrapWords(g, part, 640)).slice(0, 3);   // 有逗號就在逗號後換行
   g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   lines.forEach((l, i) => { g.lineWidth = 10; g.strokeStyle = '#1b0f36'; g.strokeText(l, 570, 300 + i * 110); g.fillStyle = '#fff'; g.fillText(l, 570, 300 + i * 110); });
-  g.font = '700 40px "Noto Sans TC",sans-serif'; g.fillStyle = '#ffe27a'; wrapWords(g, n.s, 640).slice(0, 2).forEach((l, i) => g.fillText(l, 570, 300 + lines.length * 110 + i * 52));
+  g.font = '700 40px "Noto Sans TC",sans-serif'; g.fillStyle = '#ffe27a'; (g.measureText(n.s).width <= 640 ? [n.s] : n.s.split(/(?<=，)/).flatMap((part) => wrapWords(g, part, 640))).slice(0, 2).forEach((l, i) => g.fillText(l, 570, 300 + lines.length * 110 + i * 52));
   NEWS.tex = texture(NEWS.canvas, NEWS.tex || undefined); NEWS.drawn = n; return NEWS.tex;
 }
 function newsDesk(g) {                                           // 她前面的主播桌（跟著鏡頭）
