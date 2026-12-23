@@ -1553,7 +1553,7 @@ const CUES = {
   'xmas-room'() { S.xmasRoom = true; HOLE.showUntil = 0; HOLE.lineUntil = 0; pose('cheer'); badge('HO HO H', '#ffd35a'); S.shake = 0.6; kick(2.4); },
   cheer() { pose('cheer'); badge('HO HO H', '#ffd35a'); }, star() { face('star'); }, wink() { face('wink'); },
   gift() { pose('hold'); badge('禮物', '#ff9ad8'); shake(); }, open() { face('star'); kick(2); },
-  book() { face('surprise'); prop(book); }, flat() { face('flat'); prop(book); badge('……', '#9ff7ff'); }, two() { face('smug'); prop(book); badge('2', '#8cffbe'); },
+  book() { face('surprise'); prop(book); }, flat() { face('flat'); badge('……', '#9ff7ff'); }, two() { face('smug'); prop(book); badge('2', '#8cffbe'); },
   chicken() { setHat('chicken'); S.expr = null; badge('更新完成', '#8cffbe'); }, smell() { face('flat'); steam(1010, 170, 3); },
   'is-chicken'() { face('shock'); S.hop = S.t; S.shake = 0.9; badge('是雞', '#ff8a3a'); const [x, y] = HP(1010, 120); popText('是雞！', x, y, 72, '#ffd35a', 1.8, 0, -0.08); },
   fixed() { setHat(null); face('wink'); badge('HO HO H', '#ffd35a'); },
@@ -1568,7 +1568,8 @@ function cue(name) {
   if (!Object.hasOwn(CUES, name)) return false;
   if (waitingMove || playingMove) cancelMoves();
   LIVE.cueAt = S.t;
-  prop({ captcha, human: captcha, fail: captcha, 'hole-try': captcha, pass: captcha, book, flat: book, two: book, card, panic: card }[name] || null); S.pose = null; CUES[name](); return true;
+  const during = S.prop?.draw === captcha && ['flat', 'star'].includes(name);   // 勾選框還沒過關：板臉、星星眼時框要留著
+  prop(during ? captcha : { captcha, human: captcha, fail: captcha, 'hole-try': captcha, pass: captcha, book, flat: book, two: book, card, panic: card }[name] || null); S.pose = null; CUES[name](); return true;
 }
 const XMAS = ['禮物一：給最聰明的 AI', '帽子變烤雞', '禮物二：黑洞先生送的', '戴到黑洞先生的帽子', '禮物三：給明年的我', '帽子材質遺失', '帽子變聖誕樹'];
 MOVES['聖誕橋段（整段）'] = () => {                               // 每拆一盒，帽子就壞一次
@@ -1606,7 +1607,7 @@ function liveChat(name, msg, fresh = true, report = () => {}) {
   }
   const hit = KEYS.find(([re, m]) => re.test(msg) && (chatMode() || SMALL.includes(m)));
   CHAT.push({ name, msg: msg.slice(0, 40), move: hit && hit[1], at: S.t }); if (CHAT.length > 20) CHAT.shift();
-  if (!fresh || !hit || /^\s*\d+\s*$/.test(msg) || S.t - LIVE.lastMove < moveCooldown() || S.t - LIVE.cueAt < 6 || waitingMove || playingMove) {   // 橋段演到一半，留言裡的字不觸發招式
+  if (!fresh || !hit || /^\s*\d+\s*$/.test(msg) || S.t - LIVE.lastMove < moveCooldown() || S.t - LIVE.cueAt < 6 || S.prop?.draw === captcha || waitingMove || playingMove) {   // 橋段演到一半，留言裡的字不觸發招式
     report('skip'); return null;
   }
   return performMove(hit[1], report);

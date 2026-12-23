@@ -22,9 +22,14 @@ export const PROMOS = [
   { kind: 'glitch', qr: 'qr-glitch.svg', art: 'brand-glitch.webp', main: '訂閱\n格莉奇' },
   { kind: 'tips', main: '聊天時間打打看', sub: '鬼・糖・黑洞・摸摸\n格莉奇會有反應' },
 ];
+// 聖誕場（outfit=xmas）：作品那張換成第五屆挑戰賽，其他三張照舊
+const CHALLENGE = { kind: 'challenge', qr: 'qr-challenge.svg', main: '第五屆創作者\n挑戰賽', sub: '掃碼去投票', note: '今晚玩的作品都在這' };
 const PROMO_MS = 8000;
 
 const CSS = `
+#show.xmas-standby::before{background:linear-gradient(0deg,#1a0710e6,transparent 45%),linear-gradient(90deg,#1a0710d0 0%,#1a071090 24%,transparent 44%)}
+#show.xmas-standby h1,#show.xmas-standby p{text-shadow:0 2px 10px #1a0710,0 0 3px #1a0710}
+#show.xmas-standby #show-count{color:#ffd35a;text-shadow:0 2px 10px #1a0710}
 #show.finale{color:white;padding:0 0 62px 70px;box-sizing:border-box}
 #show.finale::before{background:linear-gradient(0deg,#070b26ee,transparent 43%),linear-gradient(270deg,#101331d6 0%,#14173b91 36%,transparent 45%)}
 #show.finale h1{font-size:46px;letter-spacing:6px;text-shadow:0 2px 16px #101332}
@@ -63,6 +68,10 @@ body.tall-hat #board{opacity:0}
 .promo small{align-self:flex-start;margin-top:4px;font-size:.66rem;padding:0 7px;border-radius:99px;border:1px solid currentColor;opacity:.75}
 .promo-work{background:#04080c;border-color:#25c2e8}
 .promo-work .art{flex:1;min-width:0;height:100%;object-fit:contain}
+.promo-challenge{background:linear-gradient(135deg,#8d1a2f,#5a0f22);border-color:#ffd35a;color:#fff}
+.promo-challenge b{font-size:1.12rem;line-height:1.25;white-space:pre-line}
+.promo-challenge span{font-size:.95rem;font-weight:700;color:#ffd35a;margin-top:3px}
+.promo-challenge small{border:0;padding:0;font-size:.7rem;opacity:.9}
 .promo-larch{background:#f6f0e4;border-color:#4d6b46;color:#191c17}
 .promo-larch .art{width:56px;height:56px;flex:none;order:1}
 .promo-larch b{font-size:1.5rem;letter-spacing:1px}
@@ -177,10 +186,13 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
     Object.assign(el('img', 'room', doc.body), { src: base + 'studio.webp', alt: '' });
   }
 
+  const xmas = new URLSearchParams(doc.defaultView?.location?.search ?? '').get('outfit') === 'xmas';
+  const promos = xmas ? PROMOS.map((p) => (p.kind === 'work' ? CHALLENGE : p)) : PROMOS;
   const card = (p) => {
     const c = Object.assign(doc.createElement('div'), { className: `promo promo-${p.kind}` });
     const img = (cls, src, alt) => Object.assign(doc.createElement('img'), { className: cls, src: base + src, alt });
-    if (p.qr) c.append(img('qr', p.qr, p.main), img('art', p.art, p.kind === 'work' ? p.main : ''));
+    if (p.qr) c.append(img('qr', p.qr, p.main));
+    if (p.art) c.append(img('art', p.art, p.kind === 'work' ? p.main : ''));
     if (p.kind !== 'work') {
       const text = doc.createElement('div');
       for (const [tag, v] of [['b', p.main], ['span', p.sub], ['small', p.note]]) if (v) text.append(Object.assign(doc.createElement(tag), { textContent: v }));
@@ -188,13 +200,13 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
     }
     return c;
   };
-  el('div', 'show-promos', box).append(...PROMOS.map(card));
+  el('div', 'show-promos', box).append(...promos.map(card));
   const side = doc.getElementById('side');
   const board = doc.createElement('div');
   board.id = 'board';
   side?.prepend(board);
   let at = 0;
-  const turn = () => board.replaceChildren(Object.assign(card(PROMOS[at++ % PROMOS.length]), { style: 'height:100%' }));
+  const turn = () => board.replaceChildren(Object.assign(card(promos[at++ % promos.length]), { style: 'height:100%' }));
   turn();
   let spin = setInterval(turn, PROMO_MS);
   // 她講到 Larch 的那幾秒，牌子停在 Larch 那張，觀眾才掃得到她說的碼。
@@ -205,7 +217,7 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
     if (talking === held) return;
     held = talking;
     clearInterval(spin);
-    if (held) at = PROMOS.findIndex((p) => p.kind === 'larch');
+    if (held) at = promos.findIndex((p) => p.kind === 'larch');
     turn();
     // 講完之後再停一輪才換下一張
     spin = setInterval(turn, PROMO_MS);
@@ -293,7 +305,8 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
     box.classList.toggle('is-fault', seg.name === 'fault');
     clearInterval(timer);
     if (s.full) {
-      const art = seg.name === 'standby' && new URLSearchParams(doc.defaultView?.location?.search ?? '').get('outfit') === 'xmas' ? 'standby_xmas.webp' : s.art;
+      box.classList.toggle('xmas-standby', xmas && seg.name === 'standby');
+      const art = seg.name === 'standby' && xmas ? 'standby_xmas.webp' : s.art;
       box.style.backgroundImage = art ? `url("${base}${art}")` : 'none';
       title.textContent = s.title;
       note.textContent = seg.note ?? s.note ?? '';
