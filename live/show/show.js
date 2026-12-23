@@ -23,7 +23,7 @@ export const PROMOS = [
   { kind: 'tips', main: '聊天時間打打看', sub: '鬼・糖・黑洞・摸摸\n格莉奇會有反應' },
 ];
 // 聖誕場（outfit=xmas）：作品那張換成第五屆挑戰賽，其他三張照舊
-const CHALLENGE = { kind: 'challenge', qr: 'qr-challenge.svg', main: '第五屆創作者\n挑戰賽', sub: '掃碼去投票', note: '今晚玩的作品都在這' };
+const CHALLENGE = { kind: 'challenge', qr: 'qr-challenge.svg', art: 'brand-challenge.webp', main: '第五屆挑戰\n搬家', sub: '掃碼去投票' };
 const XMAS_TIPS = { kind: 'tips', main: '直播中打打看', sub: '雪・禮物・聖誕快樂・摸摸\n格莉奇會有反應' };
 const PROMO_MS = 8000;
 
@@ -71,10 +71,12 @@ body.tall-hat #board{opacity:0}
 .promo small{align-self:flex-start;margin-top:4px;font-size:.66rem;padding:0 7px;border-radius:99px;border:1px solid currentColor;opacity:.75}
 .promo-work{background:#04080c;border-color:#25c2e8}
 .promo-work .art{flex:1;min-width:0;height:100%;object-fit:contain}
-.promo-challenge{background:linear-gradient(135deg,#8d1a2f,#5a0f22);border-color:#ffd35a;color:#fff}
-.promo-challenge b{font-size:1.12rem;line-height:1.25;white-space:pre-line}
-.promo-challenge span{font-size:.95rem;font-weight:700;color:#ffd35a;margin-top:3px}
-.promo-challenge small{border:0;padding:0;font-size:.7rem;opacity:.9}
+.promo-challenge{position:relative;background:#101a4d;border-color:#ffd35a;color:#fff}
+.promo-challenge .qr{position:relative;z-index:1}
+.promo-challenge .art{position:absolute;right:0;top:0;width:calc(100% - 104px);height:100%;object-fit:cover;object-position:100% 30%}
+.promo-challenge div{position:relative;align-self:flex-end;margin:-6px -6px -6px -14px;padding:14px 6px 7px 16px;background:linear-gradient(90deg,#0b1240e8 35%,#0b1240a0 60%,transparent 85%);align-self:stretch;justify-content:flex-end}
+.promo-challenge b{font-size:1.05rem;line-height:1.25;white-space:pre-line;text-shadow:0 1px 4px #0b1240}
+.promo-challenge span{font-size:.95rem;font-weight:700;color:#ffd35a;margin-top:2px;text-shadow:0 1px 4px #0b1240}
 .promo-larch{background:#f6f0e4;border-color:#4d6b46;color:#191c17}
 .promo-larch .art{width:46px;height:46px;flex:none;order:1}
 .promo-larch b{font-size:1.5rem;letter-spacing:1px}
