@@ -405,7 +405,7 @@ function updateCam(dt) {
   let z = 1, fx = 640, fy = 360, tx = 640, ty = 360;
   if (!PET_ONLY) {
     const close = closeOn();
-    if (close) { [fx, fy] = herRaw(1040, 372); z = 1.5; tx = 700; ty = 330; }
+    if (close) { [fx, fy] = herRaw(1040, 372); z = 1.5; tx = 700; ty = 330; if (newsWear() === 'reporter') { [fx, fy] = herRaw(1040, 722); z = 1.16; tx = 930; ty = 692; } }   // 記者連線用半身中景，麥克風和記者證要看得到
     if (camPunch && S.t < camPunch.until) {
       if (!close) { [fx, fy] = herRaw(1040, 400); tx = fx; ty = fy; }
       z *= camPunch.z;
@@ -519,33 +519,33 @@ const NEWS = {
 };
 function newsNow() { return NEWS.custom || NEWS.list[NEWS.i % NEWS.list.length]; }
 function setNews(h, s = '', k = '快訊', icon = 'chip') { NEWS.custom = h ? { k, h, s, icon } : null; NEWS.at = S.t; }
-// GNN 台標：她帽 T 上那隻像素貓，照原圖一格一格重描（亞澤 12-23）
-const CAT = ['PV.......VP', 'PPV.....VPP', 'PPCV...VCPP', 'PCCWWWWWCCP', 'CCWWWWWWWCC', 'WWVVWWWVVWW', 'WWWKWVWKWWC', 'CWWWVKVWWCM', '..CWWWWWC..', '...CWWWC...'];
-const CAT_C = { P: '#ffc4f4', V: '#6a35b8', C: '#7fe6fb', W: '#fbf5ff', K: '#ff9fe0', M: '#f070e0' };
-function gnnCat(g, x, y, w, glitch = 0) {                        // x,y 是中心；glitch 讓其中兩排錯開一格
-  const c = w / 11, x0 = x - w / 2, y0 = y - c * 5;
-  CAT.forEach((row, r) => { const dx = glitch && (r === 4 || r === 7) ? (r === 4 ? 1 : -1) * c * glitch : 0; for (let i = 0; i < 11; i++) { if (row[i] === '.') continue; g.fillStyle = CAT_C[row[i]]; g.fillRect(x0 + i * c + dx, y0 + r * c, c + 0.6, c + 0.6); } });
+// GNN 台標（亞澤 12-23）：貓是她帽 T 上那隻，逐格取色、格子寬 8 高 7 跟原圖一樣；GNN 三個字用同一種格子拼
+const CAT = ['PV.......VP', 'PPV.....VPP', 'PPCV...VCPP', 'PCCWWWWWCCP', 'CCWWWWWWWCC', 'cWVVWWWVVWW', 'cWWKWVWKWWc', 'CcWWVKVWWcM', '..CWWWWWC..', '...CcWWC...'];
+const CAT_C = { P: '#fdd5fa', V: '#7438b5', C: '#74e5fc', c: '#b7ebfa', W: '#f8f1fa', K: '#f6adf5', M: '#e97bed' };
+const GNN_G = ['.11111.', '1111111', '11.....', '11.1111', '11...11', '1111111', '.11111.'], GNN_N = ['11...11', '111..11', '1111.11', '11.1111', '11..111', '11...11', '11...11'];
+const GNN = GNN_G.map((r, i) => [r, GNN_N[i], GNN_N[i]].join('..'));   // 25×7 格
+const pix = (g, rows, x, y, u, col, pad = 0) => { const v = (u * 7) / 8; rows.forEach((row, r) => { for (let i = 0; i < row.length; i++) { const c = row[i] !== '.' && col(row[i]); if (c) { g.fillStyle = c; g.fillRect(x + i * u - pad, y + r * v - pad, u + pad * 2, v + pad * 2); } } }); };
+const plate = (g, x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+function gnnCat(g, x, y, w) { const u = w / 11, X = x - w / 2, Y = y - u * 4.375; pix(g, CAT, X, Y, u, () => '#1a1140', u * 0.45); pix(g, CAT, X, Y, u, (k) => CAT_C[k], 0.3); }   // 只有貓臉，x,y 是中心
+let GNN_ART = null;                                              // 先畫在大張畫布再縮，格子之間才不會有細縫
+function gnnArt() {
+  if (GNN_ART) return GNN_ART;
+  const c = document.createElement('canvas'); c.width = 912; c.height = 848; const g = c.getContext('2d'); g.scale(2, 2); g.translate(228, 217);
+  for (const [p, col] of [[20, '#1a1140'], [10, '#fff']]) { pix(g, CAT, -110, -190, 20, () => col, p); plate(g, -200 - p, -32 - p, 400 + 2 * p, 206 + 2 * p, 14 + p, col); }
+  pix(g, CAT, -110, -190, 20, (k) => CAT_C[k], 0.25);            // 貓趴在紅色台標上，像坐在主播台後面
+  plate(g, -200, -32, 400, 206, 14, '#e8294f'); g.save(); g.beginPath(); g.roundRect(-200, -32, 400, 206, 14); g.clip(); g.fillStyle = '#1a1140'; g.fillRect(-200, 98, 400, 80); g.restore();
+  pix(g, GNN, -175, -12, 14, () => '#8f0f33', 0.25); pix(g, GNN, -175, -18, 14, () => '#fff', 0.25);
+  g.font = '900 48px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '6px'; g.fillStyle = '#fff'; g.fillText('格莉奇新聞台', 3, 137);
+  return (GNN_ART = c);
 }
-function gnnMark(g, x, y, s) {                                   // 圓角章：貓＋兩側電波＋GNN 紅帶；s 是邊長
-  g.save(); g.translate(x, y); g.scale(s / 340, s / 340);
-  const bg = g.createLinearGradient(0, -170, 0, 170); bg.addColorStop(0, '#3a2a9a'); bg.addColorStop(1, '#141c58');
-  g.fillStyle = bg; g.strokeStyle = '#8ef0ff'; g.lineWidth = 9; g.beginPath(); g.roundRect(-165, -165, 330, 330, 44); g.fill(); g.stroke();
-  g.lineCap = 'round'; g.lineWidth = 9; g.strokeStyle = '#ffe27a';
-  for (const sd of [-1, 1]) for (const r of [118, 142]) { g.beginPath(); g.arc(0, -46, r, sd > 0 ? -0.32 : Math.PI - 0.32, sd > 0 ? 0.32 : Math.PI + 0.32); g.stroke(); }
-  gnnCat(g, 0, -46, 186, 0.5);
-  g.fillStyle = '#e8294f'; g.beginPath(); g.roundRect(-132, 62, 264, 84, 16); g.fill();
-  txt(g, 'GNN', 0, 107, 78, '#fff', '#7a0020', 8);
-  g.restore();
-}
+function gnnMark(g, x, y, w) { const h = (w * 848) / 912; g.save(); g.imageSmoothingQuality = 'high'; g.drawImage(gnnArt(), x - w / 2, y - h / 2, w, h); g.restore(); }
+let GNN_TEX = null;
+function gnnTex() { if (!GNN_TEX) { const c = document.createElement('canvas'); c.width = 184; c.height = 171; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(gnnArt(), 0, 0, 184, 171); GNN_TEX = texture(c); } return GNN_TEX; }   // 貼在麥克風牌、記者證上的小台標
 function newsIdent(g) {                                          // 片頭：整面大台標
   const rg = g.createRadialGradient(W / 2, 330, 40, W / 2, 330, 700); rg.addColorStop(0, '#5a3ad0'); rg.addColorStop(1, '#0c1240'); g.fillStyle = rg; g.fillRect(0, 0, W, H);
   g.save(); g.translate(W / 2, 330); for (let i = 0; i < 24; i++) { g.rotate(Math.PI / 12); g.fillStyle = i % 2 ? 'rgba(142,240,255,.10)' : 'rgba(255,138,208,.10)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(900, -70); g.lineTo(900, 70); g.closePath(); g.fill(); } g.restore();
-  gnnCat(g, 330, 320, 400, 0.6);
-  g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = '900 250px "Noto Sans TC",sans-serif';
-  for (const [dx, c] of [[-9, '#36e6ff'], [9, '#ff5ac8']]) { g.fillStyle = c; g.fillText('GNN', 585 + dx, 270); }
-  g.fillStyle = '#fff'; g.fillText('GNN', 585, 270);
-  g.fillStyle = '#e8294f'; g.fillRect(590, 410, 570, 104); g.font = '900 78px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('格莉奇新聞台', 875, 464);
-  g.textAlign = 'center'; g.font = '700 40px "Noto Sans TC",sans-serif'; g.fillStyle = '#ffe27a'; g.fillText(NEWS.custom?.s || '', W / 2, 630);
+  gnnMark(g, W / 2, 300, 560);
+  g.textAlign = 'center'; g.font = '700 40px "Noto Sans TC",sans-serif'; g.fillStyle = '#ffe27a'; g.fillText(NEWS.custom?.s || '', W / 2, 640);
 }
 function newsTex() {                                             // 投影螢幕上的新聞圖卡，標題換了才重畫
   const n = newsNow(); if (NEWS.drawn === n && NEWS.tex) return NEWS.tex;
@@ -557,7 +557,7 @@ function newsTex() {                                             // 投影螢幕
   g.fillStyle = '#e8294f'; g.fillRect(0, 40, W, 120); txt(g, 'BREAKING NEWS ・ ' + n.k, W / 2, 100, 64, '#fff', '#7a0020', 8);
   if (n.icon === 'hole') drawHole(g, 290, 360, 1.5, 1, true);
   else if (n.icon === 'candy') { for (let i = 0; i < 7; i++) { g.save(); g.translate(150 + (i % 3) * 140, 330 + Math.floor(i / 3) * 120); g.rotate(i); g.fillStyle = ['#ff8ad0', '#8ef0ff', '#ffe27a', '#b79bff'][i % 4]; g.strokeStyle = '#4a1840'; g.lineWidth = 5; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 22, 0); g.lineTo(sd * 52, -22); g.lineTo(sd * 52, 22); g.closePath(); g.fill(); g.stroke(); } g.beginPath(); g.arc(0, 0, 30, 0, 7); g.fill(); g.stroke(); g.restore(); } }
-  else gnnMark(g, 290, 430, 370);
+  else gnnMark(g, 290, 440, 420);
   g.font = '900 86px "Noto Sans TC",sans-serif'; const lines = n.h.split(/(?<=，)/).flatMap((part) => wrap(g, part, 640)).slice(0, 3);   // 有逗號就在逗號後換行
   g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   lines.forEach((l, i) => { g.lineWidth = 10; g.strokeStyle = '#1b0f36'; g.strokeText(l, 570, 300 + i * 110); g.fillStyle = '#fff'; g.fillText(l, 570, 300 + i * 110); });
@@ -1168,7 +1168,9 @@ function body(x, y) {                                           // 呼吸、左�
 }
 // 換裝：assets 有「名字_造型」的圖就換，沒有就用平常的。姿勢圖連頭帶衣服畫死，沒有該造型的姿勢就改用表情代替，免得演到一半變裝
 const POSE_FACE = { think: 'flat', point: 'smug', cheeks: 'shy', peace: 'wink', head: 'shock', detective: 'smug', arms: 'pout', cheer: 'star', pray: 'shy', cool: 'smug', panic: 'shock', wait: 'surprise', hold: 'star' };
-const worn = (name) => (name === 'head' && S.hat && TEX['head_' + S.hat]) ? 'head_' + S.hat : wornBase(name);
+// 新聞台服裝：主播台穿主播裝，連線現場換記者裝（拿麥克風）；離開新聞版面自動換回來
+const newsWear = () => (S.layout === 'news' && TEX.body_anchor && TEX.body_reporter ? S.wear || 'anchor' : '');
+const worn = (name) => name === 'body' && newsWear() ? 'body_' + newsWear() : (name === 'head' && S.hat && TEX['head_' + S.hat]) ? 'head_' + S.hat : wornBase(name);
 const wornBase = (name) => (S.outfit && TEX[`${name}_${S.outfit}`] ? `${name}_${S.outfit}` : name);
 const CORD_LOOK = { '': { hole: '#c9b4e6', line: '#3e1e6e', cord: '#7044b2' }, xmas: { hole: '#e9dfe6', line: '#7a5a66', cord: '#fff6f4', pom: true } };
 const FLAKES = Array.from({ length: 70 }, (_, i) => [rnd(0, W), rnd(0, H), rnd(1.2, 4.2), rnd(0, 6.28), i % 3]);
@@ -1201,6 +1203,7 @@ function lamp(g, x, y, w, h, ang, col, k) {
 }
 function drawBodyFx(g) {                                        // 胸牌字、帽繩、背帶方塊、頸飾燈
   g.clearRect(0, 0, W, H);
+  if (newsWear()) { lamp(g, 1046, 527, 16, 10, 0, '#7ff6ff', 0.5 + 0.5 * Math.sin(S.t * 2.4)); return; }   // 西裝和背心沒有胸牌、帽繩、背帶
   const [text, color] = S.badge, bx = 999, by = 601, bw = 93, bh = 30, since = S.t - S.badgeAt;
   g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip(); g.font = '900 20px "Noto Sans TC",sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
   const w = g.measureText(text).width, x = w <= bw - 6 ? bx + (bw - w) / 2 : bx + bw - ((since * 62) % (w + bw));
@@ -1241,6 +1244,7 @@ function bars(g, front) {
 }
 function frame(dt) {
   S.t += dt;
+  if (S.layout !== 'news') S.wear = '';
   for (let i = timeline.length - 1; i >= 0; i--) if (timeline[i].t <= S.t) { const [e] = timeline.splice(i, 1); e.fn(); }
   // 彈簧、眨眼、眼神、嘴型
   S.ant.v += (-60 * S.ant.k - 4 * S.ant.v) * dt; S.ant.k += S.ant.v * dt; S.head.v += (-30 * S.head.a - 6 * S.head.v) * dt; S.head.a += S.head.v * dt;
@@ -1295,7 +1299,7 @@ function frame(dt) {
   camWorld = false;
   // 她
   const look = { add: S.add, tint: S.room === 'new' ? S.tint.map((v, i) => v * LIGHT.her[i]) : S.tint };
-  const poseImg = S.pose && worn('pose_' + S.pose), noPose = S.hat || (S.outfit && poseImg === 'pose_' + S.pose);
+  const poseImg = S.pose && worn('pose_' + S.pose), noPose = S.hat || newsWear() || (S.outfit && poseImg === 'pose_' + S.pose);
   const face0 = noPose ? S.expr || POSE_FACE[S.pose] : S.expr, eyesOnly = justSpoke(0.3) ? SPEAK_EYES[face0] : null;
   const expr = eyesOnly ? null : face0;
   const speaking = S.t - S.talkedAt < 2.5;   // 講完先合著嘴，過一下才回到原本的表情
@@ -1320,6 +1324,7 @@ function frame(dt) {
   }
   else {
     draw(TEX[worn('body')], A.at[worn('body')], { move: body, n: 8, ...look });
+    if (newsWear() === 'reporter') { const [ox, oy] = A.at.body_reporter; for (const [x, y, w] of [[196.5, 83.5, 52], [268, 209.5, 47]]) draw(gnnTex(), [ox + x - w / 2, oy + y - w * 0.465, w, w * 0.93], { move: body, n: 4, ...look }); }   // 麥克風牌、記者證
     drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: body, n: 8 });
     const part = (name) => draw(TEX[name], A.at[name], { move: headMove, n: name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
     part(worn('head'));
@@ -1338,8 +1343,8 @@ function frame(dt) {
   if (S.outfit === 'xmas') snowfall(g);
   drawProp(g);
   if (S.layout === 'ghost') ghostMood(g);
-  if (S.layout === 'news' && !(closeA > 0)) { newsDesk(g); newsHud(g); }
-  if (closeA > 0) closeupHud(g, closeA);
+  if (S.layout === 'news') { if (!(closeA > 0)) newsDesk(g); if (!(closeA > 0) || newsWear() === 'reporter') newsHud(g); }
+  if (closeA > 0 && newsWear() !== 'reporter') closeupHud(g, closeA);
   FX = FX.filter((e) => S.t < e.start + e.dur);
   const lk = smooth(S.lk), hz = 1 + (big.her - 1) * lk, hx = 1025 + (1272 - 215 * big.her - 1025) * lk;   // 跟 body() 同一組縮放
   for (const e of FX) if (S.t >= e.start) {
@@ -1598,6 +1603,7 @@ Object.assign(MOVES, {
     });
   },
 });
+const wear = (w) => { if ((S.wear || '') !== w) { S.wear = w; S.glitch = 0.35; } };
 // 直播用：大腦每句台詞帶一個 cue，播到那一句才換帽子、表情、道具；下一句的 cue 會收掉上一句的道具
 const book = (g) => { g.rotate(-0.07); g.fillStyle = '#ffd35a'; g.strokeStyle = '#2a1648'; g.lineWidth = 6; g.beginPath(); g.roundRect(-125, -165, 250, 330, 14); g.fill(); g.stroke(); g.fillStyle = '#ff6f7e'; g.fillRect(-125, -165, 26, 330); txt(g, '小學生', 12, -92, 46, '#fff'); txt(g, '數學', 12, -34, 58, '#fff'); txt(g, '1 + 1 = ?', 12, 72, 40, '#fff', '#2a1648', 7); };
 const card = (g) => { g.rotate(0.04); g.fillStyle = '#fffaf0'; g.strokeStyle = '#d8384f'; g.lineWidth = 8; g.beginPath(); g.roundRect(-220, -110, 440, 220, 14); g.fill(); g.stroke(); txt(g, '送給明年的我：', 0, -46, 34, '#d8384f', '#fffaf0', 2); txt(g, '這盒去年就打開過了。', 0, 24, 38, '#3a1d66', '#fffaf0', 2); };
@@ -1634,8 +1640,9 @@ const CUES = {
   pass() { cap('pass'); face('shock'); S.hop = S.t; S.shake = 0.8; badge('？？？', '#ff8a3a'); holeOn('過了。', 3); },
   six() { cap('pass'); face('shock'); S.shake = 0.5; badge('6 隻腳', '#ff8a3a'); holeOn('', 0); },
   'xmas-room'() { S.xmasRoom = true; HOLE.showUntil = 0; HOLE.lineUntil = 0; pose('cheer'); badge('HO HO H', '#ffd35a'); S.shake = 0.6; kick(2.4); },
-  close() { S.closeUntil = S.t + 6; face('star'); badge('HO HO H', '#ffd35a'); }, sign() { S.closeUntil = S.t + 6; face('smug'); badge('GNN', '#ff5a78'); },
-  anchor() { S.expr = null; badge('GNN', '#ff5a78'); },
+  close() { S.closeUntil = S.t + 6; face('star'); badge('HO HO H', '#ffd35a'); }, sign() { wear('reporter'); S.closeUntil = S.t + 6; face('smug'); },
+  reporter() { wear('reporter'); S.closeUntil = S.t + 14; S.expr = null; },
+  anchor() { wear(''); S.expr = null; },
   cheer() { pose('cheer'); badge('HO HO H', '#ffd35a'); }, star() { face('star'); }, wink() { face('wink'); },
   gift() { pose('hold'); badge('禮物', '#ff9ad8'); shake(); }, open() { face('star'); kick(2); },
   book() { face('surprise'); prop(book); }, flat() { face('flat'); badge('……', '#9ff7ff'); }, two() { face('smug'); prop(book); badge('2', '#8cffbe'); },
