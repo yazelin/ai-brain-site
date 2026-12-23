@@ -29,7 +29,7 @@ def align(name, base_a, reuse):
     return out
 A = json.load(open(f'{OUT}/assets.json')); BADGE[:] = [(0, '', RED)]
 for name, im in (('body', put_badge(align('body', BODY_A, False), 0.5)), ('head', degreen(align('head', HEAD_A, True), 520 + P)),
-                 *((f'pose_{k}', align(f'pose_{k}', HEAD_A if k == 'hold' else FULL_A, False)) for k in ('cheer', 'peace', 'hold', 'head'))):
+                 *((f'pose_{k}', align(f'pose_{k}', HEAD_A if k in ('hold', 'pray') else FULL_A, False)) for k in ('cheer', 'peace', 'hold', 'head', 'pray'))):
     w = warp(im); ys, xs = np.nonzero(w[..., 3] > 4); x0, y0 = max(0, xs.min() - 2), max(0, ys.min() - 2); c = w[y0:ys.max() + 3, x0:xs.max() + 3]
     k = f'{name}_xmas'; cv2.imwrite(f'{OUT}/{k}.webp', c, [cv2.IMWRITE_WEBP_QUALITY, 92]); A['img'][k] = f'{k}.webp'; A['at'][k] = [int(x0), int(y0), c.shape[1], c.shape[0]]; print(k, A['at'][k], '平常', A['at'].get(name))
 # 當機時的帽子：只換頭

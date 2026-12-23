@@ -31,6 +31,9 @@ with tempfile.TemporaryDirectory() as d:
     pages = sorted(glob.glob(f'{d}/p*.png'))
     for i, q in enumerate(pages): put(f'slide{i}', cv2.imread(q), 86)
 A['slides'] = len(pages); json.dump(A, open(f'{OUT}/assets.json', 'w')); print('slides', len(pages))
+p = f'{SRC}/roomx/room_a.png'                                    # 聖誕版房間
+if os.path.exists(p):
+    put('room_xmas', cv2.resize(cv2.imread(p), (1280, 853), interpolation=cv2.INTER_AREA)[30:750]); json.dump(A, open(f'{OUT}/assets.json', 'w'))
 p = f'{SRC}/room/room-warm.png'                                   # 暖色版傍晚（比較用）
 if os.path.exists(p):
     put('room_warm', cv2.resize(cv2.imread(p), (1280, 853), interpolation=cv2.INTER_AREA)[30:750]); json.dump(A, open(f'{OUT}/assets.json', 'w'))

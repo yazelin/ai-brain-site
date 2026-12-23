@@ -960,11 +960,12 @@ const TIMES = {
   dusk: { img: 'room2', room: [0.9, 0.9, 0.93], lamps: 1, her: [1, 1, 1] },
   warm: { img: 'room_warm', room: [0.93, 0.92, 0.92], lamps: 1.05, her: [1.04, 1.0, 0.95] },
   night: { img: 'room_night', room: [1.08, 1.06, 1.08], lamps: 1.9, her: [0.9, 0.9, 1.0] },
+  xmas: { img: 'room_xmas', room: [0.97, 0.95, 0.94], lamps: 1.05, her: [1.03, 1.0, 0.97] },   // 聖誕場：開場演到 xmas-room 那句才切過來，之後不分時段都用這間
   dark: { img: 'room_night', room: [0.55, 0.57, 0.68], lamps: 0.1, her: [0.72, 0.76, 0.94] },   // 關燈專注
 };
 const LIGHT = { lamps: 1, her: [1, 1, 1], now: 'dusk', from: 'dusk', mix: 1 };
 function updateLight(dt) {
-  const want = S.focus || S.layout === 'ghost' ? 'dark' : S.layout === 'web' ? 'day' : S.autoDark && S.layout !== 'chat' ? 'dark' : S.time;
+  const want = S.outfit === 'xmas' && S.xmasRoom && TEX.room_xmas ? 'xmas' : S.focus || S.layout === 'ghost' ? 'dark' : S.layout === 'web' ? 'day' : S.autoDark && S.layout !== 'chat' ? 'dark' : S.time;
   if (want !== LIGHT.now) { LIGHT.from = LIGHT.now; LIGHT.now = want; LIGHT.mix = 0; }
   LIGHT.mix = Math.min(1, LIGHT.mix + dt / 0.7);
   const a = TIMES[LIGHT.from], b = TIMES[LIGHT.now], k = smooth(LIGHT.mix);
@@ -1124,7 +1125,7 @@ function body(x, y) {                                           // 呼吸、左�
   return camMap(1025 + (ax - 1025) * k + (X - 1025) * z, 722 + 2 * k + (Y - 722) * z);   // 最後套鏡頭（特寫、推近）
 }
 // 換裝：assets 有「名字_造型」的圖就換，沒有就用平常的。姿勢圖連頭帶衣服畫死，沒有該造型的姿勢就改用表情代替，免得演到一半變裝
-const POSE_FACE = { think: 'flat', point: 'smug', cheeks: 'shy', peace: 'wink', head: 'shock', detective: 'smug', arms: 'pout', cheer: 'star', cool: 'smug', panic: 'shock', wait: 'surprise', hold: 'star' };
+const POSE_FACE = { think: 'flat', point: 'smug', cheeks: 'shy', peace: 'wink', head: 'shock', detective: 'smug', arms: 'pout', cheer: 'star', pray: 'shy', cool: 'smug', panic: 'shock', wait: 'surprise', hold: 'star' };
 const worn = (name) => (name === 'head' && S.hat && TEX['head_' + S.hat]) ? 'head_' + S.hat : wornBase(name);
 const wornBase = (name) => (S.outfit && TEX[`${name}_${S.outfit}`] ? `${name}_${S.outfit}` : name);
 const CORD_LOOK = { '': { hole: '#c9b4e6', line: '#3e1e6e', cord: '#7044b2' }, xmas: { hole: '#e9dfe6', line: '#7a5a66', cord: '#fff6f4', pom: true } };
@@ -1377,7 +1378,7 @@ function liveContent() {
   if (S.outfit === 'xmas' && !LIVE.opened) {
     const inWork = real && document.documentElement.dataset.layout === 'vn';
     if (!inWork) LIVE.workAt = 0; else LIVE.workAt ||= performance.now();
-    if (inWork && performance.now() - LIVE.workAt > 3000) LIVE.opened = true;
+    if (inWork && performance.now() - LIVE.workAt > 3000) LIVE.opened = S.xmasRoom = true;   // 進了作品一定是聖誕房間（直播頁中途重開也一樣）
     else return LIVE.xmas ||= texture(xmasCard());
   }
   if (!real) { if (!LIVE.idle) LIVE.idle = texture(liveCard); return LIVE.idle; }
@@ -1519,6 +1520,24 @@ Object.assign(MOVES, {
 // 直播用：大腦每句台詞帶一個 cue，播到那一句才換帽子、表情、道具；下一句的 cue 會收掉上一句的道具
 const book = (g) => { g.rotate(-0.07); g.fillStyle = '#ffd35a'; g.strokeStyle = '#2a1648'; g.lineWidth = 6; g.beginPath(); g.roundRect(-125, -165, 250, 330, 14); g.fill(); g.stroke(); g.fillStyle = '#ff6f7e'; g.fillRect(-125, -165, 26, 330); txt(g, '小學生', 12, -92, 46, '#fff'); txt(g, '數學', 12, -34, 58, '#fff'); txt(g, '1 + 1 = ?', 12, 72, 40, '#fff', '#2a1648', 7); };
 const card = (g) => { g.rotate(0.04); g.fillStyle = '#fffaf0'; g.strokeStyle = '#d8384f'; g.lineWidth = 8; g.beginPath(); g.roundRect(-220, -110, 440, 220, 14); g.fill(); g.stroke(); txt(g, '送給明年的我：', 0, -46, 34, '#d8384f', '#fffaf0', 2); txt(g, '這盒去年就打開過了。', 0, 24, 38, '#3a1d66', '#fffaf0', 2); };
+// 「我不是機器人」勾選框：空的→紅叉→綠勾，同一個框一路變；黑洞先生在場時縮小讓到右邊
+const CAP = { state: '', at: 0, x: 0, k: 1 };
+function captcha(g) {
+  const hole = S.t < HOLE.showUntil; CAP.x += ((hole ? 88 : 0) - CAP.x) * 0.14; CAP.k += ((hole ? 0.76 : 1) - CAP.k) * 0.14;
+  const u = S.t - CAP.at, col = { fail: '#e8364a', pass: '#1fa65a' }[CAP.state], jolt = CAP.state === 'fail' && u < 0.5 ? Math.sin(u * 60) * 12 * (1 - u * 2) : 0;
+  g.translate(CAP.x + jolt, 0); g.scale(CAP.k, CAP.k);
+  g.shadowColor = 'rgba(8,4,30,.6)'; g.shadowBlur = 30; g.fillStyle = '#fbfaff'; g.beginPath(); g.roundRect(-270, -105, 540, 210, 18); g.fill(); g.shadowBlur = 0;
+  g.strokeStyle = col || '#8f86b8'; g.lineWidth = 7; g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-235, -62, 96, 96, 12); g.fill(); g.lineWidth = 6; g.stroke();
+  txt(g, '我不是機器人', 60, -14, 54, '#2a1f4a', '#fbfaff', 2);
+  txt(g, { fail: '太像人了，像到很假', pass: '驗證成功，歡迎你，人類' }[CAP.state] || '請勾選方框', 0, 68, 28, col || '#8078a4', '#fbfaff', 2);
+  if (!col) return;
+  const p = clamp(u / 0.28), line = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+  g.strokeStyle = col; g.lineWidth = 19; g.lineCap = g.lineJoin = 'round';
+  if (CAP.state === 'fail') { line([[-217, -44], [-217 + 60 * p, -44 + 60 * p]]); if (u > 0.2) { const q = clamp((u - 0.2) / 0.2); line([[-157, -44], [-157 - 60 * q, -44 + 60 * q]]); } }
+  else line(p < 0.4 ? [[-222, -18], [-222 + 26 * p / 0.4, -18 + 32 * p / 0.4]] : [[-222, -18], [-196, 14], [-196 + 62 * (p - 0.4) / 0.6, 14 - 74 * (p - 0.4) / 0.6]]);
+}
+function cap(state) { if (CAP.state !== state) { CAP.state = state; CAP.at = S.t; } }
 function prop(draw) { if (S.prop?.draw !== draw) S.prop = draw ? { draw, at: S.t } : null; }
 function drawProp(g) {
   if (!S.prop) return;
@@ -1527,6 +1546,11 @@ function drawProp(g) {
 const holeOn = (line, sec = 4) => { HOLE.showUntil = S.t + 9; if (line) holeSay(line, sec); };
 const shake = () => { for (const t of [0.4, 0.8, 1.2]) at(t, () => { S.hop = S.t; }); };
 const CUES = {
+  // 開場「我不是機器人」
+  captcha() { cap(''); face('surprise'); badge('？？？', '#66e8ff'); }, human() { cap(''); pose('pray'); badge('拜託', '#ff9ad8'); },
+  fail() { cap('fail'); face('flat'); S.shake = 0.7; badge('ERROR', '#ff4a4a'); }, 'hole-try'() { cap(''); face('surprise'); badge('……', '#9ff7ff'); holeOn('讓我試試。', 3); },
+  pass() { cap('pass'); face('shock'); S.hop = S.t; S.shake = 0.8; badge('6 隻腳', '#ff8a3a'); holeOn('過了。', 3); },
+  'xmas-room'() { S.xmasRoom = true; HOLE.showUntil = 0; HOLE.lineUntil = 0; pose('cheer'); badge('HO HO H', '#ffd35a'); S.shake = 0.6; kick(2.4); },
   cheer() { pose('cheer'); badge('HO HO H', '#ffd35a'); }, star() { face('star'); }, wink() { face('wink'); },
   gift() { pose('hold'); badge('禮物', '#ff9ad8'); shake(); }, open() { face('star'); kick(2); },
   book() { face('surprise'); prop(book); }, flat() { face('flat'); prop(book); badge('……', '#9ff7ff'); }, two() { face('smug'); prop(book); badge('2', '#8cffbe'); },
@@ -1544,7 +1568,7 @@ function cue(name) {
   if (!Object.hasOwn(CUES, name)) return false;
   if (waitingMove || playingMove) cancelMoves();
   LIVE.cueAt = S.t;
-  prop({ book, flat: book, two: book, card, panic: card }[name] || null); S.pose = null; CUES[name](); return true;
+  prop({ captcha, human: captcha, fail: captcha, 'hole-try': captcha, pass: captcha, book, flat: book, two: book, card, panic: card }[name] || null); S.pose = null; CUES[name](); return true;
 }
 const XMAS = ['禮物一：給最聰明的 AI', '帽子變烤雞', '禮物二：黑洞先生送的', '戴到黑洞先生的帽子', '禮物三：給明年的我', '帽子材質遺失', '帽子變聖誕樹'];
 MOVES['聖誕橋段（整段）'] = () => {                               // 每拆一盒，帽子就壞一次
@@ -1637,7 +1661,7 @@ const liveApi = {
 /* ---------- 啟動 ---------- */
 const XMAS_ALL = ['聖誕橋段（整段）', ...XMAS];
 const BUTTONS = {
-  聖誕: [...XMAS_ALL.map((k) => [k, () => { reset(); S.outfit = 'xmas'; MOVES[k](); }]), ['穿聖誕裝', () => { reset(); S.outfit = 'xmas'; }], ['換回平常', () => { reset(); S.outfit = ''; }]],
+  聖誕: [...XMAS_ALL.map((k) => [k, () => { reset(); S.outfit = 'xmas'; MOVES[k](); }]), ['穿聖誕裝', () => { reset(); S.outfit = 'xmas'; }], ['聖誕房間', () => { S.xmasRoom = !S.xmasRoom; }, () => S.xmasRoom], ['換回平常', () => { reset(); S.outfit = ''; }]],
   招式: Object.keys(MOVES).filter((k) => !NEW_SMALL.includes(k) && !NEW_BIG.includes(k) && !XMAS_ALL.includes(k)).map((k) => [k, () => { reset(); MOVES[k](); }]),
   表情: Object.entries({ shy: '臉紅', surprise: '驚訝', dizzy: '眼睛轉圈', pout: '鼓臉', cry: '快哭', angry: '小生氣', smug: '得意', star: '星星眼', flat: '無言', wink: '眨單眼', sleepy: '愛睏', shock: '被電' }).map(([k, n]) => [n, () => { reset(); face(k, 4); }]),
   姿勢: Object.entries({ think: '想事情', point: '指鏡頭', cheeks: '捧臉', peace: '比 V', head: '抱頭', detective: '偵探', arms: '抱胸', cheer: '歡呼', cool: '指自己', panic: '硬撐', wait: '伸手擋', hold: '捧著光' }).map(([k, n]) => [n, () => { reset(); pose(k, 4); }]),

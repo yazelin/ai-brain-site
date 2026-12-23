@@ -293,7 +293,8 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
     box.classList.toggle('is-fault', seg.name === 'fault');
     clearInterval(timer);
     if (s.full) {
-      box.style.backgroundImage = s.art ? `url("${base}${s.art}")` : 'none';
+      const art = seg.name === 'standby' && new URLSearchParams(doc.defaultView?.location?.search ?? '').get('outfit') === 'xmas' ? 'standby_xmas.webp' : s.art;
+      box.style.backgroundImage = art ? `url("${base}${art}")` : 'none';
       title.textContent = s.title;
       note.textContent = seg.note ?? s.note ?? '';
       const tick = () => {
