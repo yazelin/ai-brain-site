@@ -6,7 +6,7 @@
    - #vn-screen（播放器真實畫面）→ 投影螢幕上的內容 */
 const ASSET_DIR = new URL('./show/lab/assets/', import.meta.url);
 let emoteSeq = 0;
-const EXPR = { happy: 'wink', error: 'dizzy', sleep: 'sleepy', thinking: 'flat' };
+const EXPR = { happy: 'wink', surprise: 'surprise', error: 'dizzy', sleep: 'sleepy', thinking: 'flat' };
 
 async function loadLab(petCanvas) {
   const assets = await (await fetch(new URL('assets.json', ASSET_DIR))).json();

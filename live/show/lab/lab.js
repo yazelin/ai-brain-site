@@ -89,7 +89,14 @@ function reset() {
   badge('ERROR', '#ff4a4a'); $('bubble').hidden = true;
 }
 function badge(text, color = '#8cffbe') { S.badge = [text, color]; S.badgeAt = S.t; }
-function face(e, dur) { S.expr = e; S.pose = null; S.glitch = 0.14; if (dur) at(dur, () => { if (S.expr === e) S.expr = null; }); }
+// 這幾張臉把嘴畫死在圖上（吐舌、小圓嘴），說話時只換眼睛，講完才露出整張表情 1.4 秒（亞澤 12-23：說話時漫畫嘴不能露出來）
+const SPEAK_EYES = { wink: 'happy', surprise: 'open', sleepy: 'half' };
+const justSpoke = (sec) => S.t - S.talkedAt < sec;
+function face(e, dur) {
+  S.expr = e; S.pose = null; S.glitch = 0.14;
+  const clear = () => { if (S.expr !== e) return; if (SPEAK_EYES[e] && justSpoke(1.7)) { at(0.2, clear); return; } S.expr = null; };
+  if (dur) at(dur, clear);
+}
 function pose(p, dur) { S.pose = p; S.expr = null; S.glitch = 0.18; if (dur) at(dur, () => { if (S.pose === p) { S.pose = null; S.glitch = 0.18; } }); }
 function say(text, sec) {
   if (LIVE_MODE && !say.real) return;             // 直播時字幕與聲音由大腦的 say 事件負責，招式裡的台詞不另外出聲
@@ -1258,7 +1265,8 @@ function frame(dt) {
   // 她
   const look = { add: S.add, tint: S.room === 'new' ? S.tint.map((v, i) => v * LIGHT.her[i]) : S.tint };
   const poseImg = S.pose && worn('pose_' + S.pose), noPose = S.hat || (S.outfit && poseImg === 'pose_' + S.pose);
-  const expr = noPose ? S.expr || POSE_FACE[S.pose] : S.expr;
+  const face0 = noPose ? S.expr || POSE_FACE[S.pose] : S.expr, eyesOnly = justSpoke(0.3) ? SPEAK_EYES[face0] : null;
+  const expr = eyesOnly ? null : face0;
   const speaking = S.t - S.talkedAt < 2.5;   // 講完先合著嘴，過一下才回到原本的表情
   const stretch = (key, move) => {
     const [x, y, w, h] = A.at['mouth_' + key], k = S.open;
@@ -1286,7 +1294,8 @@ function frame(dt) {
     part(worn('head'));
     const own = OWN_MOUTH.has(expr) && (STRETCH_MOUTH.has(expr) ? speaking : S.mouth !== 'closed');
     if (expr) part('expr_' + expr + (own ? '_nm' : ''));
-    if (!expr && eyes !== 'open') part('eyes_' + eyes);
+    const look0 = eyesOnly ?? eyes;
+    if (!expr && look0 !== 'open') part('eyes_' + look0);
     if (own && STRETCH_MOUTH.has(expr)) {
       stretch(expr, headMove);
     } else if (own) part('mouth_cut_' + S.mouth);
