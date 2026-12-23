@@ -8,9 +8,9 @@ const ASSET_DIR = new URL('./show/lab/assets/', import.meta.url);
 let emoteSeq = 0;
 const EXPR = { happy: 'wink', surprise: 'surprise', error: 'dizzy', sleep: 'sleepy', thinking: 'flat',
   // 玩作品時她看著畫面自己決定的心情（brain 的 MOODS）
-  smile: 'smile', excited: 'star', scared: 'shock', touched: 'cry', cry: 'cry', proud: 'smug', shy: 'shy', angry: 'angry', doubt: 'flat' };
-const HOLD = { touched: 6500, cry: 8000 };   // 感動的臉留久一點；其他 4 秒
-let moodExpr = null, moodUntil = 0, moodTimer;
+  smile: 'smile', laugh: 'smile', excited: 'star', scared: 'shock', touched: 'cry', cry: 'cry', proud: 'smug', shy: 'shy', angry: 'angry', doubt: 'flat' };
+const HOLD = { touched: 6500, cry: 8000, laugh: 4500 };   // 感動的臉留久一點；其他 4 秒
+let moodExpr = null, moodId = null, moodUntil = 0, moodTimer;
 
 async function loadLab(petCanvas) {
   const assets = await (await fetch(new URL('assets.json', ASSET_DIR))).json();
@@ -195,9 +195,9 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
       const expr = id ? EXPR[id] : null;
       if (id === 'error') L.move('被電到');          // 當機＝被電到：身體抖、輪廓被電得變形，先驚嚇再暈（原本只換成最後那個暈的表情）
       else if (expr) {
-        const ms = duration || HOLD[id] || 4000, same = LAB.S.expr === expr && moodExpr === expr;
-        if (!same) { L.face(expr); if (id === 'cry') L.tears?.(ms / 1000 + 1); }   // 同一則感想拆成幾句：表情接著，不重閃
-        moodExpr = expr; moodUntil = Date.now() + ms; clearTimeout(moodTimer);
+        const ms = duration || HOLD[id] || 4000, same = LAB.S.expr === expr && moodExpr === expr && moodId === id;
+        if (!same) { L.face(expr); if (id === 'cry') L.tears?.(ms / 1000 + 1); if (id === 'laugh') L.laugh?.(ms / 1000); }   // 同一則感想拆成幾句：表情接著，不重閃
+        moodExpr = expr; moodId = id; moodUntil = Date.now() + ms; clearTimeout(moodTimer);
         const end = () => { const rest = moodUntil - Date.now(); if (rest > 0) { moodTimer = setTimeout(end, rest); return; } if (LAB.S.expr === expr) LAB.S.expr = null; moodExpr = null; };
         moodTimer = setTimeout(end, ms);
       }

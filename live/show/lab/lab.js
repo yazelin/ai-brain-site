@@ -623,6 +623,15 @@ function tears(sec) {
     }
   });
 }
+// 笑到哭：看劇情時她自己用。笑眼＋身體抖＋眼角噴淚珠，不放「哈」字、不搶她正在說的話
+function laugh(sec = 4) {
+  const on = () => S.expr === 'smile';
+  badge('XDDD', '#ffe27a'); at(sec, () => { if (S.badge[0] === 'XDDD') badge('ERROR', '#ff4a4a'); });
+  for (let t = 0; t < sec - 0.4; t += 0.45) at(t, () => { if (on()) { S.hop = S.t; kick(1); } });
+  for (let i = 0; i * 0.32 < sec - 0.8; i++) { const d = i % 2 ? 1 : -1; fx(0.85, (g, u, left) => { if (!on()) return; const [x, y] = HP(1040 + d * 72, 412), z = HZ(), r = 8 * z;
+    g.save(); g.globalAlpha = clamp(left / 0.3); g.translate(x + d * u * 95 * z, y - Math.sin(u * 3) * 46 * z + u * u * 110 * z); g.rotate(d * (0.9 - u)); g.fillStyle = '#c9f2ff'; g.strokeStyle = 'rgba(70,130,200,.8)'; g.lineWidth = 1.8 * z;
+    g.beginPath(); g.moveTo(0, -r * 1.6); g.quadraticCurveTo(r * 1.1, 0, r * 0.75, r * 0.5); g.arc(0, r * 0.4, r * 0.78, 0.1, Math.PI - 0.1); g.quadraticCurveTo(-r * 1.1, 0, 0, -r * 1.6); g.fill(); g.stroke(); g.restore(); }, 0.2 + i * 0.32); }
+}
 const MOOD = { angry: ['#ff6a7a', '#5a0a1e'], cry: ['#7aa4ff', '#0e1a4a'], shy: ['#ffb0e0', '#5a1040'], shock: ['#f4f4ff', '#3a3a5a'], dizzy: ['#c9b0ff', '#2a1458'], star: ['#ffe9a0', '#6a3a00'], smug: ['#a8ffd0', '#0a3a2a'] };
 function closeupBack(g, a) {
   const [c0, c1] = MOOD[S.expr] || ['#d4bcff', '#2a1458'], [cx, cy] = camMap(...herRaw(1040, 380));
@@ -1812,7 +1821,7 @@ function performMove(move, report) {
   return move;
 }
 const liveApi = {
-  manual: performMove, chat: liveChat, face, tears, pose, reset, kick,
+  manual: performMove, chat: liveChat, face, tears, laugh, pose, reset, kick,
   move: (name) => { if (MOVES[name]) MOVES[name](); },     // 不先 reset，免得打斷正在講的話
   setScreen: (el) => { LIVE.screen = el; },
   setLevel: (v) => { LIVE.level = v; },
