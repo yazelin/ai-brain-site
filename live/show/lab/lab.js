@@ -1533,7 +1533,8 @@ function captcha(g) {
   g.strokeStyle = col || '#8f86b8'; g.lineWidth = 7; g.stroke();
   g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-235, -62, 96, 96, 12); g.fill(); g.lineWidth = 6; g.stroke();
   txt(g, '我不是機器人', 60, -14, 54, '#2a1f4a', '#fbfaff', 2);
-  txt(g, { fail: '太像人了，像到很假', pass: '驗證成功，歡迎你，人類' }[CAP.state] || (CAP.who ? `人味提供者：${CAP.who}` : '請勾選方框'), 0, 68, 28, col || (CAP.who ? '#c2367f' : '#8078a4'), '#fbfaff', 2);
+  const sub = CAP.state === 'fail' ? (CAP.who ? `這是${CAP.who}的，不是你的` : '裝得太假了') : CAP.state === 'pass' ? '驗證成功，歡迎你，人類' : CAP.who ? `人味提供者：${CAP.who}` : '請勾選方框';
+  g.font = '900 28px "Noto Sans TC",system-ui,sans-serif'; txt(g, sub, 0, 68, Math.min(28, 28 * 480 / Math.max(1, g.measureText(sub).width)), col || (CAP.who ? '#c2367f' : '#8078a4'), '#fbfaff', 2);
   if (!col) return;
   const p = clamp(u / 0.28), line = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
   g.strokeStyle = col; g.lineWidth = 19; g.lineCap = g.lineJoin = 'round';
@@ -1552,7 +1553,8 @@ const CUES = {
   // 開場「我不是機器人」
   captcha() { cap(''); face('surprise'); badge('？？？', '#66e8ff'); }, human() { cap(''); pose('pray'); badge('拜託', '#ff9ad8'); },
   fail() { cap('fail'); face('flat'); S.shake = 0.7; badge('ERROR', '#ff4a4a'); }, 'hole-try'() { cap(''); face('surprise'); badge('……', '#9ff7ff'); holeOn('讓我試試。', 3); },
-  pass() { cap('pass'); face('shock'); S.hop = S.t; S.shake = 0.8; badge('6 隻腳', '#ff8a3a'); holeOn('過了。', 3); },
+  pass() { cap('pass'); face('shock'); S.hop = S.t; S.shake = 0.8; badge('？？？', '#ff8a3a'); holeOn('過了。', 3); },
+  six() { cap('pass'); face('shock'); S.shake = 0.5; badge('6 隻腳', '#ff8a3a'); holeOn('', 0); },
   'xmas-room'() { S.xmasRoom = true; HOLE.showUntil = 0; HOLE.lineUntil = 0; pose('cheer'); badge('HO HO H', '#ffd35a'); S.shake = 0.6; kick(2.4); },
   cheer() { pose('cheer'); badge('HO HO H', '#ffd35a'); }, star() { face('star'); }, wink() { face('wink'); },
   gift() { pose('hold'); badge('禮物', '#ff9ad8'); shake(); }, open() { face('star'); kick(2); },
@@ -1573,7 +1575,7 @@ function cue(name, who) {
   if (waitingMove || playingMove) cancelMoves();
   LIVE.cueAt = S.t;
   const during = S.prop?.draw === captcha && ['flat', 'star'].includes(name);   // 勾選框還沒過關：板臉、星星眼時框要留著
-  prop(during ? captcha : { captcha, human: captcha, fail: captcha, 'hole-try': captcha, pass: captcha, book, flat: book, two: book, card, panic: card }[name] || null); S.pose = null; CUES[name](); return true;
+  prop(during ? captcha : { captcha, human: captcha, fail: captcha, 'hole-try': captcha, pass: captcha, six: captcha, book, flat: book, two: book, card, panic: card }[name] || null); S.pose = null; CUES[name](); return true;
 }
 // 同一段的下一句：表情不變。姿勢圖的嘴不會動，講話時先換成同一種表情，拜託的姿勢講完再擺回去等留言
 function cueFollow(sec = 2) {
