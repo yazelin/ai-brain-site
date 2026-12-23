@@ -62,8 +62,8 @@ const S = {
 };
 // 表情圖自帶漫畫嘴（12-22 亞澤：漫畫嘴要留，說話時不能露出原嘴，嘴一定要會動）。素材由 mouths.py 產生：
 // 張嘴的格子改畫補好皮膚的 expr_<表情>_nm，star、angry、shock 用自己的嘴照嘴型拉開，smug、shy 疊去底的一般嘴型；閉嘴時照原表情。
-const OWN_MOUTH = new Set(['smug', 'star', 'angry', 'shock', 'shy']);
-const STRETCH_MOUTH = new Set(['star', 'angry', 'shock']);
+const OWN_MOUTH = new Set(['smug', 'star', 'angry', 'shock', 'shy', 'cry', 'surprise']);
+const STRETCH_MOUTH = new Set(['star', 'angry', 'shock', 'surprise']);
 // 姿勢圖也照同一套：張嘴的拉開壓扁，一條線的疊一般嘴型。值是 mouths.py 切出來的嘴
 const POSE_STRETCH = new Set(['cheer_xmas', 'head_xmas', 'peace_xmas']);
 const SMILE_REST = new Set(['star', 'cheer_xmas', 'peace_xmas']);   // 合嘴時換成微笑線
@@ -90,7 +90,7 @@ function reset() {
 }
 function badge(text, color = '#8cffbe') { S.badge = [text, color]; S.badgeAt = S.t; }
 // 這幾張臉把嘴畫死在圖上（吐舌、小圓嘴），說話時只換眼睛，講完才露出整張表情 1.4 秒（亞澤 12-23：說話時漫畫嘴不能露出來）
-const SPEAK_EYES = { wink: 'happy', surprise: 'open', sleepy: 'half' };
+const SPEAK_EYES = { wink: 'happy', sleepy: 'half' };
 const justSpoke = (sec) => S.t - S.talkedAt < sec;
 function face(e, dur) {
   S.expr = e; S.pose = null; S.glitch = 0.14;
@@ -609,6 +609,20 @@ function newsHud(g) {                                            // 下標題、
 }
 
 /* ---------- 大頭特寫：漫畫反應背景，顏色跟著表情 ---------- */
+// 感動到掉淚：兩顆眼淚輪流從眼角滑下臉頰，說話時也看得清楚
+function tears(sec) {
+  fx(sec, (g, u, left) => {
+    if (S.expr !== 'cry') return;   // 換了表情就不再流
+    for (const [x, dx, delay] of [[968, -6, 0.2], [1108, 5, 1.1]]) {
+      const k = ((u - delay) % 2.2) / 2.2; if (u < delay || k < 0) continue;
+      const [px, py] = HP(x + dx * k, 420 + 62 * k * k), z = HZ(), r = 6.5 * z * Math.min(1, k * 5);
+      g.save(); g.globalAlpha = Math.min(1, left / 0.5) * (1 - smooth(clamp((k - 0.75) / 0.25))); g.translate(px, py);
+      g.beginPath(); g.moveTo(0, -r * 1.9); g.quadraticCurveTo(r * 1.15, -r * 0.1, r * 0.8, r * 0.5); g.arc(0, r * 0.4, r * 0.82, 0.1, Math.PI - 0.1); g.quadraticCurveTo(-r * 1.15, -r * 0.1, 0, -r * 1.9);
+      g.fillStyle = 'rgba(190,236,255,.92)'; g.fill(); g.strokeStyle = 'rgba(70,130,200,.75)'; g.lineWidth = 1.6 * z; g.stroke();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(-r * 0.25, r * 0.2, r * 0.24, 0, 7); g.fill(); g.restore();
+    }
+  });
+}
 const MOOD = { angry: ['#ff6a7a', '#5a0a1e'], cry: ['#7aa4ff', '#0e1a4a'], shy: ['#ffb0e0', '#5a1040'], shock: ['#f4f4ff', '#3a3a5a'], dizzy: ['#c9b0ff', '#2a1458'], star: ['#ffe9a0', '#6a3a00'], smug: ['#a8ffd0', '#0a3a2a'] };
 function closeupBack(g, a) {
   const [c0, c1] = MOOD[S.expr] || ['#d4bcff', '#2a1458'], [cx, cy] = camMap(...herRaw(1040, 380));
@@ -1309,7 +1323,7 @@ function frame(dt) {
   // 她
   const look = { add: S.add, tint: S.room === 'new' ? S.tint.map((v, i) => v * LIGHT.her[i]) : S.tint };
   const poseImg = S.pose && worn('pose_' + S.pose), noPose = S.hat || newsWear() || (S.outfit && poseImg === 'pose_' + S.pose);
-  const face0 = noPose ? S.expr || POSE_FACE[S.pose] : S.expr, eyesOnly = justSpoke(0.3) ? SPEAK_EYES[face0] : null;
+  const face0 = noPose ? S.expr || POSE_FACE[S.pose] : S.expr, eyesOnly = face0 === 'smile' ? 'happy' : justSpoke(0.3) ? SPEAK_EYES[face0] : null;   // smile＝笑眼配一般嘴，看劇情開心時用，不吐舌
   const expr = eyesOnly ? null : face0;
   const speaking = S.t - S.talkedAt < 2.5;   // 講完先合著嘴，過一下才回到原本的表情
   const stretch = (key, move) => {
@@ -1343,7 +1357,7 @@ function frame(dt) {
     if (!expr && look0 !== 'open') part('eyes_' + look0);
     if (own && STRETCH_MOUTH.has(expr)) {
       stretch(expr, headMove);
-    } else if (own) part('mouth_cut_' + S.mouth);
+    } else if (own) part('mouth_cut_' + (expr === 'cry' && S.mouth === 'a' ? 'e' : S.mouth));   // 快哭時不張大嘴笑
     else if (S.mouth !== 'closed') part('mouth_' + S.mouth);
   }
   if (PET_ONLY) return;
@@ -1798,7 +1812,7 @@ function performMove(move, report) {
   return move;
 }
 const liveApi = {
-  manual: performMove, chat: liveChat, face, pose, reset, kick,
+  manual: performMove, chat: liveChat, face, tears, pose, reset, kick,
   move: (name) => { if (MOVES[name]) MOVES[name](); },     // 不先 reset，免得打斷正在講的話
   setScreen: (el) => { LIVE.screen = el; },
   setLevel: (v) => { LIVE.level = v; },

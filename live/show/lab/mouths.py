@@ -8,6 +8,7 @@ smug、star、angry、shock、shy 的表情圖自己畫了嘴，直接疊 mouth_
   mouth_cut_<a…>   一般說話嘴型去掉方形膚色底（smug、shy 這種一條線的嘴，說話時疊在補好的臉上）
 """
 import json
+import sys
 import cv2
 import numpy as np
 
@@ -15,7 +16,8 @@ D = 'assets'
 A = json.load(open(f'{D}/assets.json'))
 # 畫布座標的嘴框（x0, y0, x1, y1），12-22 逐張放大量的
 BOX = {'smug': (1012, 434, 1078, 468), 'star': (1008, 443, 1071, 492), 'angry': (1014, 436, 1058, 484),
-       'shock': (999, 434, 1079, 494), 'shy': (1021, 444, 1062, 462)}
+       'shock': (999, 434, 1079, 494), 'shy': (1021, 444, 1062, 462),
+       'cry': (1018, 453, 1063, 469), 'surprise': (1026, 449, 1050, 477)}   # 12-23 加：看劇情感動、驚訝時要能邊說邊保持表情
 # 姿勢圖的嘴也畫死在圖上，說話時一動不動（12-23 亞澤：開張著講）。聖誕裝用得到的五張同樣處理
 POSE_BOX = {'cheer_xmas': (1012, 443, 1066, 494), 'head_xmas': (1006, 441, 1072, 491), 'hold_xmas': (1020, 453, 1062, 467),
             'peace_xmas': (1020, 446, 1062, 479), 'pray_xmas': (1018, 450, 1060, 464)}
@@ -58,8 +60,11 @@ def mouth_mask(bgr, alpha, core=None):
     return keep
 
 
+ONLY = set(sys.argv[1:])   # 指定名稱就只做那幾張，其他素材不重壓
 for kind, e, (x0, y0, x1, y1) in [('expr_', e, b) for e, b in BOX.items()] + [('pose_', e, b) for e, b in POSE_BOX.items()]:
     name = kind + e
+    if ONLY and e not in ONLY:
+        continue
     ex, ey, ew, eh = A['at'][name]
     im = load(name)
     assert im.shape[1] == ew and im.shape[0] == eh, name
@@ -86,7 +91,7 @@ for kind, e, (x0, y0, x1, y1) in [('expr_', e, b) for e, b in BOX.items()] + [('
     save('mouth_' + e, cut, (x0 + cx0, y0 + cy0, cx1 - cx0, cy1 - cy0))
 
 # 一般嘴型去掉膚色方底
-for k in 'aeiou':
+for k in '' if ONLY else 'aeiou':
     name = 'mouth_' + k
     im = load(name)
     m = mouth_mask(im[..., :3], im[..., 3])
