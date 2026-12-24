@@ -246,7 +246,8 @@ export function createShow(doc, { base = new URL('./', import.meta.url).href } =
     setTimeout(() => { barLine.textContent = lines[lineAt++ % lines.length]; barLine.style.opacity = 1; }, 400);
   };
   const setNow = (now) => {
-    if ((now?.url ?? null) === (playing?.url ?? null)) return;
+    // 作者名比作品名晚到，同一部再來一次時要更新（12-24 測試直播整場沒有作者）
+    if ((now?.url ?? null) === (playing?.url ?? null) && (now?.author ?? '') === (playing?.author ?? '')) return;
     playing = now;
     clearInterval(lineTimer);
     bar.classList.toggle('on', !!now);
