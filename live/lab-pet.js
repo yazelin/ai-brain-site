@@ -11,6 +11,7 @@ const EXPR = { happy: 'wink', surprise: 'surprise', error: 'dizzy', sleep: 'slee
   smile: 'smile', laugh: 'smile', excited: 'star', scared: 'shock', touched: 'cry', cry: 'cry', proud: 'smug', shy: 'shy', angry: 'angry', doubt: 'flat' };
 const HOLD = { touched: 6500, cry: 8000, laugh: 4500 };   // 感動的臉留久一點；其他 4 秒
 let moodExpr = null, moodId = null, moodUntil = 0, moodTimer;
+let restExpr = null, restShown = null, restUntil = 0;   // 心情的底色：這句的表情收掉後，臉先停在這裡再回平常（12-26）
 
 async function loadLab(petCanvas) {
   const assets = await (await fetch(new URL('assets.json', ASSET_DIR))).json();
@@ -198,7 +199,7 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
         const ms = duration || HOLD[id] || 4000, same = LAB.S.expr === expr && moodExpr === expr && moodId === id;
         if (!same) { L.face(expr); if (id === 'cry') L.tears?.(ms / 1000 + 1); if (id === 'laugh') L.laugh?.(ms / 1000); }   // 同一則感想拆成幾句：表情接著，不重閃
         moodExpr = expr; moodId = id; moodUntil = Date.now() + ms; clearTimeout(moodTimer);
-        const end = () => { const rest = moodUntil - Date.now(); if (rest > 0) { moodTimer = setTimeout(end, rest); return; } if (LAB.S.expr === expr) LAB.S.expr = null; moodExpr = null; };
+        const end = () => { const rest = moodUntil - Date.now(); if (rest > 0) { moodTimer = setTimeout(end, rest); return; } if (LAB.S.expr === expr) LAB.S.expr = null; moodExpr = null; settle(); };
         moodTimer = setTimeout(end, ms);
       }
       else if (!id && !(moodExpr && LAB.S.expr === moodExpr && Date.now() < moodUntil)) LAB.S.expr = null;   // 剛換的表情至少留滿時間，下一句沒帶表情也不馬上收
@@ -206,6 +207,12 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
       // 首頁用 onemote 讓畫布閃爍（glitching）。舊版角色會自己收尾，這邊沒人叫停就閃到下一次表情：時間到要自己通知結束
       const mine = ++emoteSeq;
       setTimeout(() => { if (emoteSeq === mine) handle.onemote?.(null); }, id === 'error' ? 1500 : (duration || 3500));
+    },
+    rest(face, ms) {
+      restExpr = (face && EXPR[face]) || null;
+      restUntil = restExpr ? Date.now() + ms : 0;
+      if (restShown && LAB.S.expr === restShown && restShown !== restExpr && !moodExpr) LAB.S.expr = null;
+      if (restShown !== restExpr) restShown = null;
     },
     gaze(x) {
       L.gaze(x == null || Math.abs(x) < 0.3 ? null : x < 0 ? 'left' : 'right');
@@ -225,5 +232,16 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
       else if (Math.abs(v.gazeX) > 0.8) L.gaze(v.gazeX < 0 ? 'left' : 'right');
     },
   };
+  // 招式和這句的表情優先；臉空下來才放底色，時間到只收自己放的
+  function settle() {
+    const S = LAB.S;
+    if (restExpr && Date.now() < restUntil) {
+      if (!S.expr && !S.pose && !['happy', 'up', 'down'].includes(S.gaze)) { S.expr = restExpr; restShown = restExpr; }
+    } else if (restShown) {
+      if (S.expr === restShown && !moodExpr) S.expr = null;
+      restShown = null; restExpr = null;
+    }
+  }
+  setInterval(settle, 250);
   return handle;
 }

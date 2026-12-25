@@ -353,6 +353,8 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         const follow = !job.cue && !job.replyTo && cueRun && root.dataset.layout === 'talk';
         const cued = job.cue ? pet?.cue?.(job.cue, job.who, job.board) : follow && pet?.cueFollow?.(job.duration);
         cueRun = !!cued;
+        // 她自己的話才更新底色；唸作品台詞不動它
+        if (!job.narrate) pet?.rest?.(job.rest?.face ?? null, (job.rest?.ms ?? 0) + (Number(job.duration) || 0) * 1000);
         if (pet && !motion.active && !cued) {
           pet.emote(job.emote ?? null);
           // 大腦送的 gaze 是 {x, y}；亞澤的回覆不帶 gaze，就看鏡頭。
