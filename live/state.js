@@ -36,6 +36,7 @@ const checks = {
   vn_votes: (e) => isStr(e.id) && isObj(e.counts),
   vn_result: (e) => isStr(e.id) && isNum(e.pick) && (e.by === 'viewers' || e.by === 'glitch')
     && isNum(e.votes) && typeof e.tie === 'boolean',
+  phone: (e) => ['ringing', 'on', 'off'].includes(e.state) && (e.name === undefined || isStr(e.name)),
   chat: (e) => isStr(e.id) && isStr(e.author) && isStr(e.text),
   // 正在玩哪一部；title 空字串＝收掉
   now_playing: (e) => isStr(e.title) && ['author', 'url', 'cover', 'qr'].every((k) => e[k] === undefined || isStr(e[k])) && (e.intro === undefined || (Array.isArray(e.intro) && e.intro.every(isStr))),
@@ -66,7 +67,7 @@ export function validateEvent(ev) {
 }
 
 export function emptyState() {
-  return { live: false, layout: 'vn', vn: null, choices: null, chat: [], emote: null, screen: null, bgm: null, segment: null, now: null };
+  return { live: false, layout: 'vn', vn: null, choices: null, chat: [], emote: null, screen: null, bgm: null, segment: null, now: null, phone: null };
 }
 
 export function applyEvent(state, ev) {
@@ -82,6 +83,8 @@ export function applyEvent(state, ev) {
       return { ...state, segment: { name: ev.name, note: ev.note, endsAt: ev.endsAt, ...(ev.hearts ? {hearts:ev.hearts} : {}) } };
     case 'now_playing':
       return { ...state, now: ev.title ? { title: ev.title, author: ev.author ?? '', url: ev.url ?? '', cover: ev.cover ?? '', qr: ev.qr ?? '', intro: ev.intro ?? [] } : null };
+    case 'phone':
+      return { ...state, phone: ev.state === 'off' ? null : { state: ev.state, name: ev.name ?? '' } };
     case 'say':
       return { ...state, emote: ev.emote ?? null };
     case 'vn_line':

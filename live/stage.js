@@ -602,6 +602,23 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
 
   const show = createShow(doc);
 
+  // 直播中打電話給亞澤：右上角一張電話牌，撥號中會晃，接通後計時
+  let phoneCard = null, phoneTimer = null;
+  function showPhone(p) {
+    clearInterval(phoneTimer); phoneCard?.remove(); phoneCard = null;
+    if (!p) return;
+    phoneCard = doc.createElement('div');
+    phoneCard.className = `phone-card ${p.state}`;
+    phoneCard.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:14px;padding:12px 26px;border-radius:99px;background:rgba(6,12,28,.88);border:2px solid #7cf3c0;box-shadow:0 0 24px rgba(124,243,192,.45);color:#eafcff;font:700 24px/1.2 system-ui,"Noto Sans TC",sans-serif;white-space:nowrap';
+    const dot = doc.createElement('i'), text = doc.createElement('span');
+    dot.style.cssText = `width:14px;height:14px;border-radius:50%;background:${p.state === 'on' ? '#7cf3c0' : '#ffd166'}`;
+    dot.animate?.([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: p.state === 'on' ? 1600 : 700, iterations: Infinity });
+    phoneCard.append(dot, text); doc.body.append(phoneCard);
+    const t0 = Date.now();
+    const tick = () => { const s = Math.floor((Date.now() - t0) / 1000); text.textContent = p.state === 'on' ? `和${p.name}通話中 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `正在打給${p.name}`; };
+    tick(); phoneTimer = setInterval(tick, 1000);
+  }
+
   function handle(ev) {
     if (!validateEvent(ev).ok) return console.warn('直播頁：略過看不懂的事件', ev);
     if (ev.type === 'vn_frame') {
@@ -615,6 +632,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
     if (ev.type === 'snapshot' && !state.segment && show.current()) show.clear();
     if (ev.type === 'segment' || ev.type === 'snapshot') show.apply(state.segment);
     if (ev.type === 'now_playing' || ev.type === 'snapshot') show.setNow?.(state.now);
+    if (ev.type === 'phone' || ev.type === 'snapshot') showPhone(state.phone);
     switch (ev.type) {
       case 'snapshot':
         // 剛連上或重連：畫面照快照，不補播之前的聲音和動作。
