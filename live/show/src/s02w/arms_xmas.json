@@ -1,0 +1,10 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_a8868957a22485590797b143",
+ "prompt": "Edit reference image 1. Repaint only her hoodie so that she wears exactly the red Christmas hoodie shown in reference image 2 (image 2 is a clothing layer without a head): warm Christmas red fabric, deep wine red stripes on the sleeves, fluffy white fur trim along the hood edge, small white and icy-blue pixel snowflakes on the sleeves in place of the pixel patches, ribbed deep wine red cuffs. The pixel cat face is white without a frame, as in image 2. The hoodie has no drawstrings at all: remove the two hanging cords, their ends and their round eyelets, and paint plain fabric with its folds where they were. She also wears the same red Santa hat as in reference image 3, in the same place between the two antennas, with the same tiny gold and pink fairy lights around the lower stem of each antenna; the ahoge curls out in front of the hat brim. Take only the clothes and the hat from the other images; the face, eyes, eyebrows, mouth and hands come from image 1. Everything else stays exactly as in image 1: her pose, both arms, both hands, every finger, anything she holds, her facial expression, eyes, eyebrows, mouth, hair, hair clips, antennas, choker, ERROR badge, pixel cat print, dark strap and dice cubes. Same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges. ",
+ "refs": [
+  "arms.png",
+  "body.png",
+  "head.png"
+ ]
+}

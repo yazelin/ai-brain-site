@@ -23,14 +23,31 @@ def feat(kd): return sift.detectAndCompute(g(kd[..., :3]), (kd[..., 3] > 128).as
 def fit(kd, ka, da):
     k2, d2 = feat(kd); good = [a for a, b in cv2.BFMatcher().knnMatch(d2, da, k=2) if a.distance < 0.8 * b.distance]
     M, inl = cv2.estimateAffinePartial2D(np.float32([k2[a.queryIdx].pt for a in good]), np.float32([ka[a.trainIdx].pt for a in good]), ransacReprojThreshold=4); return M, int(inl.sum())
-for tag in ('black', 'fox'):
-    for q in ('arms', 'cheeks', 'cheer', 'cool', 'detective', 'head', 'hold', 'panic', 'peace', 'point', 'think', 'wait'):
-        kd = keyim(cv2.resize(cv2.imread(f'{X}/{q}_{tag}.png'), (1536, 1024)))
-        if q not in REF: REF[q] = (*fit(src0(q), k1, d1), *feat(src0(q)))      # 同一姿勢兩套共用
-        MP, i1, k0, d0 = REF[q]; MQ, i2 = fit(kd, k0, d0)
-        w = warp_by(kd, ((np.vstack([M0, [0, 0, 1]]) @ np.vstack([MP, [0, 0, 1]]) @ np.vstack([MQ, [0, 0, 1]]))[:2]).astype(np.float32)); n = f'pose_{q}_{tag}'
-        if n in brow_color.POSE: w[..., :3] = brow_color.fix(w[..., :3], *brow_color.POSE[n])
-        ys, xs = np.nonzero(w[..., 3] > 4); x0, y0 = max(0, xs.min() - 2), max(0, ys.min() - 2); c = w[y0:ys.max() + 3, x0:xs.max() + 3]
-        cv2.imwrite(f'{OUT}/{n}.webp', c, [cv2.IMWRITE_WEBP_QUALITY, 92]); A['img'][n] = f'{n}.webp'; A['at'][n] = [int(x0), int(y0), c.shape[1], c.shape[0]]
-        print(n, '對位點', i1, i2, '轉', round(float(np.degrees(np.arctan2(MQ[1, 0], MQ[0, 0]))), 2), A['at'][n], '平常', A['at']['pose_' + q])
+Q12 = ('arms', 'cheeks', 'cheer', 'cool', 'detective', 'head', 'hold', 'panic', 'peace', 'point', 'think', 'wait'); XP = os.path.join(LAB, '../src/s02x'); CO = os.path.join(LAB, '../src/color_orig')
+# 四套補齊（12-27）：平常那套改沒有帽繩的 8 張＋雙手合十、聖誕裝 13 張、冬裝兩套的雙手合十
+JOBS = [(q, t) for t in ('black', 'fox') for q in Q12 + ('pray',)] + [(q, 'plain') for q in ('arms', 'cheer', 'cool', 'detective', 'head', 'peace', 'point', 'think', 'pray')] + [(q, 'xmas') for q in Q12 + ('pray',)]
+XMAS_SRC = {'cheer', 'head', 'hold', 'peace', 'pray'}      # 這幾張是從聖誕裝原圖改的，對位也對它
+def source(q, tag):
+    if q == 'pray' or (tag == 'xmas' and q in XMAS_SRC): return keyim(cv2.resize(cv2.imread(f'{XP}/pose_{q}.png'), (1536, 1024)))
+    return src0(q)
+full_M = lambda M: np.vstack([M, [0, 0, 1]])
+ONLY = set(sys.argv[1:])                                   # 指定 姿勢_衣服 就只做那幾張
+for q, tag in JOBS:
+    if ONLY and f'{q}_{tag}' not in ONLY: continue
+    kd = keyim(cv2.resize(cv2.imread(f'{X}/{q}_{tag}.png'), (1536, 1024))); r = (q, tag == 'xmas' and q in XMAS_SRC)
+    if r not in REF:
+        s0 = source(q, tag); near_ = 'hold' if q == 'pray' else q                          # 同一姿勢各套共用；聖誕原圖特徵太少，先對平常那張同姿勢（雙手合十當初是從捧著改的）
+        if r[1] or q == 'pray': sn = src0(near_); (Ma, ia), (Mb, ib) = fit(sn, k1, d1), fit(s0, *feat(sn)); REF[r] = ((full_M(Ma) @ full_M(Mb))[:2], min(ia, ib), *feat(s0), s0)
+        else: REF[r] = (*fit(s0, k1, d1), *feat(s0), s0)
+    MP, i1, k0, d0, s0 = REF[r]; MQ, i2 = fit(kd, k0, d0); base = (full_M(M0) @ full_M(MP))[:2]
+    w = warp_by(kd, (full_M(base) @ full_M(MQ))[:2].astype(np.float32)); n = f'pose_{q}' + ('' if tag == 'plain' else '_' + tag); same = 0
+    if (tag == 'plain' and q != 'pray') or (tag == 'xmas' and q in XMAS_SRC):              # 只拿掉帽繩的圖：沒改到的地方用原圖像素，臉才不會變
+        o = warp_by(s0, base.astype(np.float32)).astype(np.float32); d = cv2.GaussianBlur(np.abs(w[..., :3].astype(np.float32) - o[..., :3]).mean(2), (0, 0), 2.5)
+        m = ((d < 13) & (o[..., 3] > 250) & (w[..., 3] > 250)).astype(np.uint8); m = cv2.GaussianBlur(cv2.erode(m, np.ones((5, 5))).astype(np.float32), (0, 0), 2)[..., None]
+        same = round(float((m > .9).sum() / (w[..., 3] > 0).sum()), 2); w = (o * m + w * (1 - m)).round().astype(np.uint8)
+    if tag != 'plain' and n in brow_color.POSE: w[..., :3] = brow_color.fix(w[..., :3], *brow_color.POSE[n])
+    ys, xs = np.nonzero(w[..., 3] > 4); x0, y0 = max(0, xs.min() - 2), max(0, ys.min() - 2); c = w[y0:ys.max() + 3, x0:xs.max() + 3]
+    for dst in ([CO, OUT] if tag == 'plain' else [OUT]): cv2.imwrite(f'{dst}/{n}.webp', c, [cv2.IMWRITE_WEBP_QUALITY, 95 if tag == 'plain' else 92])   # 平常那套之後還要跑 recolor.py，從 color_orig 算
+    A['img'][n] = f'{n}.webp'; A['at'][n] = [int(x0), int(y0), c.shape[1], c.shape[0]]
+    print(n, '對位點', i1, i2, '轉', round(float(np.degrees(np.arctan2(MQ[1, 0], MQ[0, 0]))), 2), '縮', round(float(np.hypot(MQ[0, 0], MQ[1, 0])), 3), A['at'][n], '沿用原圖', same)
 json.dump(A, open(f'{OUT}/assets.json', 'w'))

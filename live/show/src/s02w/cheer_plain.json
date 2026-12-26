@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_2511898c686778b118688869",
+ "prompt": "Edit reference image 1. Change only small details of her lavender hoodie. The hoodie has no drawstrings at all: remove the two hanging cords, their ends and their round eyelets, and paint plain fabric with its folds where they were. Every visible sleeve cuff at the wrist is a ribbed dark indigo-purple cuff, the same dark colour as the stripes on the sleeves. Everything else stays exactly as in image 1: her pose, both arms, both hands, every finger, anything she holds or wears on her head, her facial expression, eyes, eyebrows, mouth, hair, hair clips, antennas, choker, ERROR badge, pixel cat print, dark strap and dice cubes. Same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges. ",
+ "refs": [
+  "cheer.png"
+ ]
+}

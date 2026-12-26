@@ -26,7 +26,8 @@ POSE_BOX = {'cheer_xmas': (1012, 443, 1066, 494), 'head_xmas': (1006, 441, 1072,
 # 12-26 冬裝兩套（跟平常那套對位後完全重合，框共用），平常那套也一起補
 for _q, _b in {'arms': (1027, 463, 1053, 474), 'cheeks': (1020, 451, 1062, 465), 'cheer': (1012, 443, 1066, 494), 'cool': (1019, 446, 1064, 459), 'detective': (1027, 432, 1080, 457), 'head': (1006, 441, 1072, 491),
                'hold': (1020, 453, 1062, 466), 'panic': (1012, 451, 1067, 466), 'peace': (1020, 446, 1062, 479), 'point': (1020, 454, 1059, 468), 'think': (1043, 442, 1056, 458), 'wait': (1016, 459, 1059, 478)}.items():
-    for _o in ('', '_black', '_fox'): POSE_BOX[_q + _o] = _b
+    for _o in ('', '_black', '_fox', '_xmas'): POSE_BOX.setdefault(_q + _o, _b)
+for _o in ('', '_black', '_fox'): POSE_BOX['pray' + _o] = POSE_BOX['pray_xmas']   # 12-27 四套都有雙手合十
 
 def load(name):
     im = cv2.imread(f'{D}/{name}.webp', cv2.IMREAD_UNCHANGED)

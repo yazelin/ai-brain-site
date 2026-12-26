@@ -1,0 +1,10 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_dd07139187a1ca9a3a362955",
+ "prompt": "Edit reference image 1. Repaint her red Christmas hoodie so that she wears exactly the lavender hoodie shown in reference image 2: light lavender-blue fabric, dark indigo-purple stripes on the sleeves and dark indigo-purple lining of the hood, a small dark square outline and scattered pink and cyan pixel patches on the sleeves, no fur anywhere. Cat print with its dark pixel frame as in image 2. Every visible sleeve cuff at the wrist is a ribbed dark indigo-purple cuff, the same dark colour as the stripes on the sleeves. Image 2 is a clothing layer without a head. Remove the Santa hat and the fairy lights: the top of her head, the ahoge and both antennas look exactly as in reference image 3. No red clothes, no snowflakes from image 1. The square cyan gadgets on her wrists stay. The hoodie has no drawstrings at all: remove the two hanging cords, their pom-poms and their round eyelets, and paint plain fabric with its folds where they were. Both hands stay pressed together palm to palm in front of her chest exactly as in image 1. Everything else stays exactly as in image 1: her pose, both arms, both hands, every finger, her facial expression, eyes, eyebrows, mouth, hair, hair clips, antennas, choker, ERROR badge, pixel cat print, dark strap and dice cubes. Same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges. ",
+ "refs": [
+  "pose_pray.png",
+  "layer_nostr.png",
+  "think.png"
+ ]
+}

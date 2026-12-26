@@ -1343,7 +1343,7 @@ function brows(eye, look) {
 }
 const worn = (name) => name === 'body' && newsWear() ? 'body_' + newsWear() : (name === 'head' && S.hat && TEX['head_' + S.hat]) ? 'head_' + S.hat : wornBase(name);
 const wornBase = (name) => (S.outfit && TEX[`${name}_${S.outfit}`] ? `${name}_${S.outfit}` : name);
-const CORD_LOOK = { '': { hole: '#c4cdf4', line: '#2c2858', cord: '#625ba0' }, xmas: { hole: '#e9dfe6', line: '#7a5a66', cord: '#fff6f4', pom: true },
+const CORD_LOOK = { '': { hole: '#c4cdf4', line: '#2c2858', cord: '#625ba0' }, xmas: { hole: '#e9dfe6', line: '#7a5a66', cord: '#fff6f4', fur: 46 },
   snow: { hole: '#f4f6ff', line: '#a9b4e0', cord: '#ffffff', fur: 54 }, cloud: { hole: '#f4f6ff', line: '#a9b4e0', cord: '#eaf3ff', fur: 58 }, fox: { hole: '#f6f0ff', line: '#a99bdc', cord: '#d9caff', fur: 56 }, black: { hole: '#e9ecfa', line: '#5a6088', cord: '#ffffff', fur: 54 } };   // fur＝毛球大小（冬裝 12-26）
 const FLAKES = Array.from({ length: 70 }, (_, i) => [rnd(0, W), rnd(0, H), rnd(1.2, 4.2), rnd(0, 6.28), i % 3]);
 function snowfall(g) {                                          // 飄雪：越大片越近、掉得越快；她臉前面不放大片的
@@ -1425,29 +1425,25 @@ function drawBodyFx(g) {                                        // 胸牌字、�
   lamp(g, 1046, 527, 16, 10, 0, '#7ff6ff', 0.5 + 0.5 * Math.sin(S.t * 2.4));
   drawCords(g, CORDS.map((c, i) => [i, ...c]));
 }
-// 姿勢圖上沒有畫帽繩的衣服：看得到繩孔的那幾條才畫 [左, 右]，被手臂擋住的不畫
-const CORDLESS = new Set(['black', 'fox']);
-const POSE_CORDS = { cheer: [1, 1], head: [1, 1], peace: [1, 1], arms: [1, 1], panic: [1, 1], cool: [1, 1], wait: [1, 1], detective: [1, 0], point: [1, 0], think: [1, 0], cheeks: [0, 0], hold: [0, 0] };
-const POSE_LEN = { panic: -46, arms: -40 };                                // 手在下面：繩子短一點，毛球不蓋住手
+// 姿勢圖上都沒有畫帽繩（12-27 四套補齊）：看得到繩孔的那幾條才畫 [左, 右]，被手臂擋住的不畫
+const POSE_CORDS = { cheer: [1, 1], head: [1, 1], peace: [1, 1], arms: [1, 1], panic: [1, 1], cool: [1, 1], wait: [1, 1], detective: [1, 0], point: [1, 0], think: [1, 0], cheeks: [0, 0], hold: [0, 0], pray: [1, 1] };
+const POSE_LEN = { panic: -46, arms: -52, pray: -64 };                                // 手在下面：繩子短一點，毛球不蓋住手
 const HAND = {                                                   // 手在帽繩前面的姿勢：手的外形（畫布座標），畫完繩子把這塊挖掉
+  cool_plain: [[888, 579], [920, 573], [932, 572], [942, 576], [952, 582], [970, 590], [990, 599], [996, 604], [994, 608], [986, 609], [970, 604], [941, 594], [949, 607], [948, 613], [939, 619], [937, 625], [929, 627], [919, 633], [905, 626], [888, 622]],
+  cool_xmas: [[888, 579], [920, 573], [932, 572], [942, 576], [952, 582], [970, 590], [990, 599], [996, 604], [994, 608], [986, 609], [970, 604], [941, 594], [949, 607], [948, 613], [939, 619], [937, 625], [929, 627], [919, 633], [905, 626], [888, 622]],
   cool_black: [[890, 580], [930, 575], [940, 578], [950, 584], [970, 591], [990, 600], [995, 605], [993, 609], [985, 610], [970, 606], [942, 596], [948, 609], [946, 616], [939, 620], [937, 626], [929, 628], [925, 633], [918, 634], [905, 627], [890, 624]],
   cool_fox: [[890, 588], [930, 583], [938, 584], [957, 591], [975, 598], [990, 604], [995, 608], [992, 612], [985, 612], [970, 607], [940, 598], [948, 612], [946, 619], [940, 622], [937, 628], [929, 631], [922, 636], [915, 635], [905, 628], [890, 626]] };
 function drawCords(g, list) {
   const look = CORD_LOOK[S.outfit] || CORD_LOOK[''];
   lureStep(); const tips = [];
   list.forEach(([s, ax, ay, len0, side, ph]) => {
-    const len = look.pom ? len0 + 28 : len0, sw = Math.sin(LURE.th[s]);
-    const up = Math.max(0, Math.sin((S.t * 6.283) / 5.2 + ph)) ** 6, pts = [];
+    const len = len0, sw = Math.sin(LURE.th[s]);
+    const up = Math.max(0, Math.sin((S.t * 6.283) / 5.2 + ph)) ** 6 * Math.min(1, len / 100) ** 2, pts = [];   // 短繩子飄得少，不然整條翻上去
     for (let k = 0; k <= 20; k++) { const q = k / 20, wig = len * 1.05 * sw * q ** 1.25 + 5 * q ** 1.3 * Math.sin(S.t * 2.4 - q * 4.2 + ph); pts.push([ax + side * (15 * q ** 2 + 28 * up * q ** 2.2) + wig, ay + len * q - 56 * up * q ** 2.6 + 3 * q * Math.sin(S.t * 2.3 + ph)]); }
     g.fillStyle = look.hole; g.strokeStyle = look.line; g.lineWidth = 2; g.beginPath(); g.arc(ax, ay, 8, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#28124a'; g.beginPath(); g.arc(ax, ay, 4.5, 0, 7); g.fill();
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (const [wd, col] of [[10, look.line], [7, look.cord]]) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
     const [a, b] = [pts[17], pts[20]], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ex = b[0] + ((b[0] - a[0]) / d) * 12, ey = b[1] + ((b[1] - a[1]) / d) * 12;
-    if (look.pom) {                                              // 白毛球：一圈小圓疊出毛邊
-      for (const [grow, col] of [[1.6, look.line], [0, '#fffafa']]) { g.fillStyle = col; for (let k = 0; k < 9; k++) { const a = k * 0.698; g.beginPath(); g.arc(ex + 7 * Math.cos(a), ey + 7 * Math.sin(a), 5 + grow, 0, 7); g.fill(); } g.beginPath(); g.arc(ex, ey, 9, 0, 7); g.fill(); }
-      g.fillStyle = 'rgba(214,190,206,.45)'; g.beginPath(); g.arc(ex + 2, ey + 5, 6, 0, 7); g.fill();
-      return;
-    }
     tips.push([s, ex, ey, Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2]);
   });
   if (S.lure && tips.length) { g.save(); g.globalCompositeOperation = 'destination-over'; for (const [s, x, y] of tips) lureLight(g, s, x, y); g.restore(); for (const t of tips) (look.fur ? furBall : lure)(g, ...t, look.fur); }
@@ -1549,9 +1545,9 @@ function frame(dt) {
       else if (S.mouth !== 'closed') draw(TEX['mouth_cut_' + S.mouth], A.at['mouth_cut_' + S.mouth], { move, n: 16, ...look });
       else draw(TEX['mouth_' + key], A.at['mouth_' + key], { move, n: 16, ...look });
     }
-    if (CORDLESS.has(S.outfit) && poseImg.endsWith('_' + S.outfit)) {
+    if (POSE_CORDS[S.pose]?.some(Boolean)) {
       const g = BODYFX.g; g.clearRect(0, 0, W, H); drawCords(g, CORDS.map(([x, y, len, ...c], i) => [i, x, y, len + (POSE_LEN[S.pose] || 0), ...c]).filter(([i]) => POSE_CORDS[S.pose]?.[i]));
-      const hand = HAND[`${S.pose}_${S.outfit}`]; if (hand) { g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); hand.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.restore(); }
+      const hand = HAND[`${S.pose}_${S.outfit || 'plain'}`]; if (hand) { g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); hand.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.restore(); }
       texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: body, n: 8 }); halos();
     }
   }
@@ -2046,7 +2042,7 @@ const BUTTONS = {
   聖誕: [...XMAS_ALL.concat(XMAS_SMALL).map((k) => [k, () => { reset(); S.outfit = 'xmas'; MOVES[k](); }]), ['穿聖誕裝', () => { reset(); S.outfit = 'xmas'; }], ['聖誕房間', () => { S.xmasRoom = !S.xmasRoom; }, () => S.xmasRoom], ['換回平常', () => { reset(); S.outfit = ''; }]],
   招式: Object.keys(MOVES).filter((k) => !NEW_SMALL.includes(k) && !NEW_BIG.includes(k) && !XMAS_ALL.includes(k) && !XMAS_SMALL.includes(k)).map((k) => [k, () => { reset(); MOVES[k](); }]),
   表情: Object.entries({ shy: '臉紅', surprise: '驚訝', dizzy: '眼睛轉圈', pout: '鼓臉', cry: '快哭', angry: '小生氣', huff: '氣鼓鼓', sulk: '委屈生氣', rage: '氣炸', smug: '得意', star: '星星眼', flat: '無言', wink: '眨單眼', sleepy: '愛睏', shock: '被電' }).map(([k, n]) => [n, () => { reset(); face(k, 4); }]),
-  姿勢: Object.entries({ think: '想事情', point: '指鏡頭', cheeks: '捧臉', peace: '比 V', head: '抱頭', detective: '偵探', arms: '抱胸', cheer: '歡呼', cool: '指自己', panic: '硬撐', wait: '伸手擋', hold: '捧著光' }).map(([k, n]) => [n, () => { reset(); pose(k, 4); }]),
+  姿勢: Object.entries({ think: '想事情', point: '指鏡頭', cheeks: '捧臉', peace: '比 V', head: '抱頭', detective: '偵探', arms: '抱胸', cheer: '歡呼', cool: '指自己', panic: '硬撐', wait: '伸手擋', hold: '捧著光', pray: '雙手合十' }).map(([k, n]) => [n, () => { reset(); pose(k, 4); }]),
   天線燈: Object.entries(LED_MODES).map(([k, m]) => [m.name, () => led(k, 8)]),
   小動作: Object.entries(GESTURES).map(([k, m]) => [m.name, () => gesture(k)]),
 };

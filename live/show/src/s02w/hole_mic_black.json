@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_509615e689f86aaae7abf392",
+ "prompt": "Edit reference image 1, a hand holding a microphone. Repaint only the sleeve so that it belongs to the hoodie shown in reference image 2: deep charcoal black fabric, thick fluffy snow-white fleece bands in place of the stripes, a few glowing pink and cyan pixel patches, ending at the wrist in a thick fluffy snow-white fleece cuff. The hand, every finger, the black microphone and the plain blank red cube on it stay exactly as in image 1, same place and size. Same line art and soft anime colouring, same framing, on a flat solid pure green #00FF00 background with clean edges. No text.",
+ "refs": [
+  "mic-hand.webp",
+  "body_D.png"
+ ]
+}
