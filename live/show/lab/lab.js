@@ -1329,7 +1329,8 @@ function body(x, y) {                                           // 呼吸、左�
 // 換裝：assets 有「名字_造型」的圖就換，沒有就用平常的。姿勢圖連頭帶衣服畫死，沒有該造型的姿勢就改用表情代替，免得演到一半變裝
 const POSE_FACE = { think: 'flat', point: 'smug', cheeks: 'shy', peace: 'wink', head: 'shock', detective: 'smug', arms: 'pout', cheer: 'star', pray: 'shy', cool: 'smug', panic: 'shock', wait: 'surprise', hold: 'star' };
 // 新聞台服裝：主播台穿主播裝，連線現場換記者裝（拿麥克風）；離開新聞版面自動換回來
-const newsWear = () => (S.layout === 'news' && TEX.body_anchor && TEX.body_reporter ? S.wear || 'anchor' : '');
+// S.newsOwn＝新聞台也穿自己選的衣服（S.outfit），不換主播裝、記者裝；沒選過就照節目流程自動換
+const newsWear = () => (S.layout === 'news' && !S.newsOwn && TEX.body_anchor && TEX.body_reporter ? S.wear || 'anchor' : '');
 // 平常的眉毛是一層：nobrow 把畫死在頭上的那對補成頭髮，再畫會動的左右眉。說話有力就抬、眨眼和笑會跟著動，歪頭時一高一低
 const BROW = { l: 0, r: 0, t: 0 };
 function brows(eye, look) {
@@ -2021,7 +2022,7 @@ const liveApi = {
 /* ---------- 啟動 ---------- */
 const XMAS_ALL = ['聖誕橋段（整段）', ...XMAS];
 const BUTTONS = {
-  衣服: [['平常', ''], ['黑底白刷毛', 'black'], ['白色羊羔絨', 'snow'], ['白色厚毛邊', 'cloud'], ['白色長毛', 'fox'], ['聖誕裝', 'xmas']].map(([t, o]) => [t, () => { S.outfit = o; S.glitch = 0.2; }, () => (S.outfit || '') === o]),
+  衣服: [['平常', ''], ['黑底白刷毛', 'black'], ['白色羊羔絨', 'snow'], ['白色厚毛邊', 'cloud'], ['白色長毛', 'fox'], ['聖誕裝', 'xmas']].map(([t, o]) => [t, () => { S.outfit = o; S.newsOwn = true; S.glitch = 0.2; }, () => !newsWear() && (S.outfit || '') === o]).concat([['主播裝', 'anchor'], ['記者裝', 'reporter']].map(([t, w]) => [t, () => { S.layout = 'news'; S.newsOwn = false; S.wear = w; S.glitch = 0.2; }, () => newsWear() === w])),
   聖誕: [...XMAS_ALL.concat(XMAS_SMALL).map((k) => [k, () => { reset(); S.outfit = 'xmas'; MOVES[k](); }]), ['穿聖誕裝', () => { reset(); S.outfit = 'xmas'; }], ['聖誕房間', () => { S.xmasRoom = !S.xmasRoom; }, () => S.xmasRoom], ['換回平常', () => { reset(); S.outfit = ''; }]],
   招式: Object.keys(MOVES).filter((k) => !NEW_SMALL.includes(k) && !NEW_BIG.includes(k) && !XMAS_ALL.includes(k) && !XMAS_SMALL.includes(k)).map((k) => [k, () => { reset(); MOVES[k](); }]),
   表情: Object.entries({ shy: '臉紅', surprise: '驚訝', dizzy: '眼睛轉圈', pout: '鼓臉', cry: '快哭', angry: '小生氣', huff: '氣鼓鼓', sulk: '委屈生氣', rage: '氣炸', smug: '得意', star: '星星眼', flat: '無言', wink: '眨單眼', sleepy: '愛睏', shock: '被電' }).map(([k, n]) => [n, () => { reset(); face(k, 4); }]),
@@ -2069,7 +2070,7 @@ let pending = names.length;
 function start() {
   dotTex = texture(DOT);
   let last = performance.now();
-  window.LAB = { live: liveApi, outfit: (name = '') => { S.outfit = name; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+  window.LAB = { live: liveApi, outfit: (name = '', inNews = !!S.newsOwn) => { S.outfit = name; S.newsOwn = inNews; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
   const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   window.dispatchEvent(new Event('lab-ready'));
