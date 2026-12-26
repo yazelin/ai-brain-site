@@ -6,7 +6,7 @@ import cv2, json, os, shutil, sys
 import numpy as np
 import brow_color
 os.chdir(os.path.dirname(os.path.abspath(__file__))); A = json.load(open('assets/assets.json')); O = '../src/color_orig'; os.makedirs(O, exist_ok=True)
-NAMES = ['body'] + sorted(k for k in A['img'] if k.startswith('pose_') and not k.endswith('_nm') and '_xmas' not in k)
+NAMES = ['body'] + sorted(k for k in A['img'] if k.startswith('pose_') and not k.endswith('_nm') and not k.endswith(('_xmas', '_black', '_fox')))
 # 進來的亮度 → 定稿顏色（RGB）
 BAND = [(0, (12, 10, 26)), (35, (43, 40, 84)), (82, (90, 84, 152)), (130, (129, 122, 190)), (165, (168, 160, 229)), (188, (189, 190, 242)), (207, (205, 219, 252)), (228, (220, 238, 255)), (255, (255, 255, 255))]
 # 畫布座標：袖子蓋在頭髮前面的範圍（頭的圖層裡，只有這些地方算衣服）與不是衣服的範圍（帽子）

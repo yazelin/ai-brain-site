@@ -12,6 +12,8 @@ python3 face_one.py 名稱=圖.png                   # 只加或換一個表情�
 python3 face_one.py --brows                      # 重做平常的眉毛層；眉毛規則：平常的眉毛是獨立一層，做表情時不畫，表情補丁要蓋滿整個額頭
 python3 recolor.py 檢查圖.jpg                     # 衣服調回定稿的冰藍白（12-26）；加了新姿勢圖要跑，原圖在 src/color_orig
 python3 leds.py                                   # 量天線燈片的外框；加了新的頭部圖、姿勢圖要重跑（12-26）
+S02=<src/s02 絕對路徑> python3 export_winter.py    # 冬裝（12-26）：很冷穿 fox 白色長毛、沒那麼冷穿 black 黑底白刷毛；各 12 個姿勢。產圖在 ../src/s02w/gen.py
+                                                 # 衣服圖一律不畫帽繩，繩子和毛球由 lab.js drawCords 畫；之後要重跑 leds.py 和 mouths.py 姿勢名
 python3 build.py                                 # 併成單一 HTML（輸出在 ~/Downloads）
 ```
 

@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_0e9c3143929fbbc775055a70",
+ "prompt": "Edit reference image 1. Repaint only her hoodie so that she wears exactly the hoodie shown in reference image 2 (image 2 is a clothing layer without a head). Inverted-colour winter edition of the same oversized hoodie. Everything that is light lavender-blue fabric in image 1 (body, sleeves, outside of the hood, cuffs) becomes deep charcoal black fabric, almost pure black, with soft cool dark-navy highlights on the folds so the shape stays readable. Everything that is dark purple in image 1 (the sleeve stripes, the small square mark on the sleeve, the inside lining of the hood) becomes thick fluffy snow-white brushed fleece with a visible soft fuzzy pile and fuzzy edges that stand out slightly from the black fabric. A band of the white fluffy lining also shows along the hood opening. The scattered pixel patches on the sleeves stay as pink and cyan glowing pixels. The pixel cat print stays white with pink and cyan and gets a white outline so it reads on black. The hoodie has no drawstrings at all: remove the two cords and their eyelets from image 1, the chest beside the badge is plain fabric with only its folds. The cuffs match the hoodie. Her pose, both arms, both hands, every finger, anything she holds or wears on her head, her facial expression, eyes, eyebrows, mouth, hair, hair clips, antennas, choker, ERROR badge, pixel cat print, dark strap and dice cubes stay exactly as in image 1. Same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges. ",
+ "refs": [
+  "detective.png",
+  "body_D.png"
+ ]
+}

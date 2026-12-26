@@ -22,5 +22,16 @@ for k, t in NOSTR.items():
         "The neck, choker, badge, strap, dice cubes, shape, folds and outline stay exactly in the same places as in image 1; the fluff may stick out a little past the outline. There is still no head and no hair. The white stays clean, bright snow white. "
         "Same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges. ")
 X.P['pom'] = ([], "One single round fluffy snow-white fur pom-pom, seen from the front, anime cel-shaded illustration with soft clean line art and fine fur tufts all around its outline, shading in very pale icy blue at the bottom, bright white on top. It is centred and fills about 60 percent of the picture height. No cord, no string, no loop, no shadow, nothing else in the picture. Flat solid pure green #00FF00 background with clean edges.")
+# 12 個姿勢（12-26 亞澤選黑底白刷毛＋白色長毛）：衣服照沒有帽繩的身體圖畫，帽繩與毛球由 lab.js 畫
+POSES = ['arms', 'cheeks', 'cheer', 'cool', 'detective', 'head', 'hold', 'panic', 'peace', 'point', 'think', 'wait']
+for tag, kd in (('black', 'D'), ('fox', 'C')):
+    for q in POSES:
+        arm = {'cheeks': "Both elbows are bent: each forearm in its thick sleeve rises in front of the chest from the bottom of the picture up to the cheek, clearly drawn on top of the hood and the chest exactly as in image 1, ending in a cuff at the wrist just below each hand. ",
+               'peace': "She has exactly two arms: the arm at the left side of the picture hangs down, the arm at the right side is bent and raised with the V sign beside her eye, its elbow at the lower right. The chest beside the badge at the right side is plain hoodie fabric that continues straight into that one raised sleeve. ",
+               'head': "Both arms are raised: the sleeves go up beside the head exactly as in image 1. ", 'arms': "Both arms are crossed in front of the chest exactly as in image 1, covering the cat print. "}.get(q, '')
+        X.P[f'{q}_{tag}'] = ([f'pose/{q}.png', os.path.abspath(f'body_{kd}.png')], "Edit reference image 1. Repaint only her hoodie so that she wears exactly the hoodie shown in reference image 2 (image 2 is a clothing layer without a head). " + NOSTR[kd] +
+            "The hoodie has no drawstrings at all: remove the two cords and their eyelets from image 1, the chest beside the badge is plain fabric with only its folds. Both sleeve cuffs at the wrists are thick fluffy snow-white fleece bands, the same on both arms. "
+            + arm + "Her pose, both arms, both hands, every finger, anything she holds or wears on her head, her facial expression, eyes, eyebrows, mouth, hair, hair clips, antennas, choker, ERROR badge, pixel cat print, dark strap and dice cubes stay exactly as in image 1. "
+            "Same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges. ")
 if __name__ == '__main__':
-    with ThreadPoolExecutor(3) as ex: list(ex.map(X.gen, sys.argv[1:]))
+    with ThreadPoolExecutor(4) as ex: list(ex.map(X.gen, sys.argv[1:]))

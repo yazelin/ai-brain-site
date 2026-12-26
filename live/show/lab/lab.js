@@ -65,8 +65,8 @@ const S = {
 const OWN_MOUTH = new Set(['smug', 'star', 'angry', 'shock', 'shy', 'cry', 'surprise', 'huff', 'sulk', 'rage']);
 const STRETCH_MOUTH = new Set(['star', 'angry', 'rage', 'shock', 'surprise']);
 // 姿勢圖也照同一套：張嘴的拉開壓扁，一條線的疊一般嘴型。值是 mouths.py 切出來的嘴
-const POSE_STRETCH = new Set(['cheer_xmas', 'head_xmas', 'peace_xmas']);
-const SMILE_REST = new Set(['star', 'cheer_xmas', 'peace_xmas']);   // 合嘴時換成微笑線
+const POSE_STRETCH = new Set(['', '_xmas', '_black', '_fox'].flatMap((o) => ['cheer', 'head', 'peace', 'wait'].map((q) => q + o)));
+const SMILE_REST = new Set(['star', ...['', '_xmas', '_black', '_fox'].flatMap((o) => ['cheer' + o, 'peace' + o])]);   // 合嘴時換成微笑線
 const OPEN = { a: 1.05, o: 0.85, e: 0.65, i: 0.4, u: 0.5, closed: 0 };   // 張開幾成；從合嘴到全開都要有，不然看起來一直張著講（12-23）
 let FX = [];                     // 進行中的效果
 let timeline = [];               // 排好時間的動作
@@ -1423,9 +1423,19 @@ function drawBodyFx(g) {                                        // 胸牌字、�
   const lamps = [[964, 644, '#ff7ae8'], [978, 670, '#8cd8ff'], [993, 697, '#66f0ff']];
   lamps.forEach(([x, y, c], i) => lamp(g, x, y, 30, 23, -0.46, c, Math.max(0, Math.cos((S.t * 1.6 - (2 - i) / 3) * 6.283)) ** 3 + (S.talk ? 0.35 : 0)));
   lamp(g, 1046, 527, 16, 10, 0, '#7ff6ff', 0.5 + 0.5 * Math.sin(S.t * 2.4));
+  drawCords(g, CORDS.map((c, i) => [i, ...c]));
+}
+// 姿勢圖上沒有畫帽繩的衣服：看得到繩孔的那幾條才畫 [左, 右]，被手臂擋住的不畫
+const CORDLESS = new Set(['black', 'fox']);
+const POSE_CORDS = { cheer: [1, 1], head: [1, 1], peace: [1, 1], arms: [1, 1], panic: [1, 1], cool: [1, 1], wait: [1, 1], detective: [1, 0], point: [1, 0], think: [1, 0], cheeks: [0, 0], hold: [0, 0] };
+const POSE_LEN = { panic: -46, arms: -40 };                                // 手在下面：繩子短一點，毛球不蓋住手
+const HAND = {                                                   // 手在帽繩前面的姿勢：手的外形（畫布座標），畫完繩子把這塊挖掉
+  cool_black: [[890, 580], [930, 575], [940, 578], [950, 584], [970, 591], [990, 600], [995, 605], [993, 609], [985, 610], [970, 606], [942, 596], [948, 609], [946, 616], [939, 620], [937, 626], [929, 628], [925, 633], [918, 634], [905, 627], [890, 624]],
+  cool_fox: [[890, 588], [930, 583], [938, 584], [957, 591], [975, 598], [990, 604], [995, 608], [992, 612], [985, 612], [970, 607], [940, 598], [948, 612], [946, 619], [940, 622], [937, 628], [929, 631], [922, 636], [915, 635], [905, 628], [890, 626]] };
+function drawCords(g, list) {
   const look = CORD_LOOK[S.outfit] || CORD_LOOK[''];
   lureStep(); const tips = [];
-  CORDS.forEach(([ax, ay, len0, side, ph], s) => {
+  list.forEach(([s, ax, ay, len0, side, ph]) => {
     const len = look.pom ? len0 + 28 : len0, sw = Math.sin(LURE.th[s]);
     const up = Math.max(0, Math.sin((S.t * 6.283) / 5.2 + ph)) ** 6, pts = [];
     for (let k = 0; k <= 20; k++) { const q = k / 20, wig = len * 1.05 * sw * q ** 1.25 + 5 * q ** 1.3 * Math.sin(S.t * 2.4 - q * 4.2 + ph); pts.push([ax + side * (15 * q ** 2 + 28 * up * q ** 2.2) + wig, ay + len * q - 56 * up * q ** 2.6 + 3 * q * Math.sin(S.t * 2.3 + ph)]); }
@@ -1442,7 +1452,7 @@ function drawBodyFx(g) {                                        // 胸牌字、�
   });
   if (S.lure && tips.length) { g.save(); g.globalCompositeOperation = 'destination-over'; for (const [s, x, y] of tips) lureLight(g, s, x, y); g.restore(); for (const t of tips) (look.fur ? furBall : lure)(g, ...t, look.fur); }
   else for (const t of tips) (look.fur ? plainBall : aglet)(g, ...t, look.fur);
-  LURE.on = !!S.lure && tips.length > 0;
+  LURE.on = S.lure && tips.length ? tips.map((t) => t[0]) : false;
 }
 const BARS = [[868, 190, 22, 0, 0, 0], [1247, 262, 17, 1, 0, 1.7], [880, 420, 14, 2, 1, 3.1], [1236, 196, 19, 3, 1, 4.4], [1252, 470, 25, 0, 1, 2.2], [846, 560, 18, 1, 0, 5.3], [905, 128, 12, 2, 0, 0.9]];
 const PAL = ['#8cf0f5', '#fa91eb', '#c396ff', '#a0ffd7'];
@@ -1529,6 +1539,7 @@ function frame(dt) {
     const fw = 0.78 + 0.22 * Math.min(1, k), fh = Math.max(0.2, k);
     draw(TEX['mouth_' + key], [x + (w * (1 - fw)) / 2, y + h * 0.12 * (1 - Math.min(1, k)), w * fw, h * fh], { move, n: 16, ...look });
   };
+  const halos = () => { if (LURE.on) for (const s of LURE.on) { const [x, y] = LURE.at[s]; draw(haloTex(), [x - 70, y - 70, 140, 140], { move: body, n: 2, additive: true, alpha: 0.5 * LURE.lv[s], tint: LURE.col[s] }); } };   // 燈球外圈的光暈
   if (S.pose && !noPose) {
     const move = (x, y) => body(...antMove(x, y)), key = poseImg.slice(5);
     draw(TEX[poseImg], A.at[poseImg], { move, n: 48, ...look }); drawLeds(poseImg, move, look);
@@ -1538,12 +1549,17 @@ function frame(dt) {
       else if (S.mouth !== 'closed') draw(TEX['mouth_cut_' + S.mouth], A.at['mouth_cut_' + S.mouth], { move, n: 16, ...look });
       else draw(TEX['mouth_' + key], A.at['mouth_' + key], { move, n: 16, ...look });
     }
+    if (CORDLESS.has(S.outfit) && poseImg.endsWith('_' + S.outfit)) {
+      const g = BODYFX.g; g.clearRect(0, 0, W, H); drawCords(g, CORDS.map(([x, y, len, ...c], i) => [i, x, y, len + (POSE_LEN[S.pose] || 0), ...c]).filter(([i]) => POSE_CORDS[S.pose]?.[i]));
+      const hand = HAND[`${S.pose}_${S.outfit}`]; if (hand) { g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); hand.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.restore(); }
+      texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: body, n: 8 }); halos();
+    }
   }
   else {
     draw(TEX[worn('body')], A.at[worn('body')], { move: body, n: 8, ...look });
     if (newsWear() === 'reporter') { const [ox, oy] = A.at.body_reporter; for (const [x, y, w] of [[196.5, 83.5, 52], [268, 209.5, 47]]) draw(gnnTex(), [ox + x - w / 2, oy + y - w * 0.465, w, w * 0.93], { move: body, n: 4, ...look }); }   // 麥克風牌、記者證
     drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: body, n: 8 });
-    if (LURE.on) for (const s of [0, 1]) { const [x, y] = LURE.at[s]; draw(haloTex(), [x - 70, y - 70, 140, 140], { move: body, n: 2, additive: true, alpha: 0.5 * LURE.lv[s], tint: LURE.col[s] }); }   // 燈球外圈的光暈
+    halos();
     const part = (name) => draw(TEX[name], A.at[name], { move: headMove, n: name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
     part(worn('head')); drawLeds(worn('head'), headMove, look);
     const own = OWN_MOUTH.has(expr) && (STRETCH_MOUTH.has(expr) ? speaking : S.mouth !== 'closed');
