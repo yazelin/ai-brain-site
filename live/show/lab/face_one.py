@@ -2,6 +2,7 @@
 輸出到 assets/expr_<名稱>.webp 並更新 assets.json；接著要跑 mouths.py <名稱> 做說話用的嘴。
 不給名稱，或加 --brows：重做平常的眉毛層（nobrow、brow_l、brow_r）。"""
 import os, sys
+import brow_color
 LAB = os.path.dirname(os.path.abspath(__file__)); jobs = [(k, os.path.abspath(p)) for k, p in (a.split('=', 1) for a in sys.argv[1:] if '=' in a)]
 code = open(os.path.join(LAB, 'export.py')).read(); s02 = os.path.join(LAB, '../src/s02'); sys.path[:0] = [s02]
 G = {'__file__': os.path.join(LAB, 'export.py'), '__name__': 'export'}
@@ -30,6 +31,7 @@ if not jobs or '--brows' in sys.argv:   # 平常的眉毛拆成一層：nobrow�
 for k, path in jobs:
     e = G['load'](os.path.splitext(path)[0]); big = k in ('pout', 'shock', 'surprise', 'huff')
     m = np.maximum(G['region']([((548, 500), (400, 300) if big else (345, 245))]), BROWZONE)   # 一定要含整個額頭：平常的眉毛要蓋掉、表情自己抬高的眉毛不能切掉（12-26 雙層眉毛）
+    if k in brow_color.FACE: e = brow_color.fix(e, *brow_color.FACE[k], 2)
     pasted = G['base'].copy(); pasted[y1:y2, x1:x2] = cv2.resize((e * m + G['face'] * (1 - m)).astype(np.uint8), (x2 - x1, y2 - y1), interpolation=cv2.INTER_AREA)
     mc = np.zeros(G['C'].shape[:2], np.float32); mc[y1 + P:y2 + P, x1:x2] = cv2.resize(m[..., 0], (x2 - x1, y2 - y1))
     out = G['HEAD_A'].copy(); out[..., :3] = (G['pad'](pasted) * mc[..., None] + out[..., :3] * (1 - mc[..., None])).astype(np.uint8); w = G['warp'](out)
