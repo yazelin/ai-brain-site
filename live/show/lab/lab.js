@@ -85,6 +85,7 @@ const at = (sec, fn) => {
   timeline.push({ t: S.t + sec, fn: job ? () => during(job, fn) : fn });
 };
 function reset() {
+  LED.manual = null; GEST.name = null;
   FX = []; timeline = []; Object.assign(S, { hat: null, prop: null, expr: null, pose: null, talk: null, solo: 0, shake: 0, glitch: 0, tint: [1, 1, 1], add: [0, 0, 0], dark: 0, spot: 0, gaze: null });
   badge('ERROR', '#ff4a4a'); $('bubble').hidden = true;
 }
@@ -93,6 +94,7 @@ function badge(text, color = '#8cffbe') { S.badge = [text, color]; S.badgeAt = S
 const SPEAK_EYES = { wink: 'happy', sleepy: 'half' };
 const justSpoke = (sec) => S.t - S.talkedAt < sec;
 function face(e, dur) {
+  if (e !== S.expr && GEST_OF[e]) gesture(GEST_OF[e]);
   S.expr = e; S.pose = null; S.glitch = 0.14;
   const clear = () => { if (S.expr !== e) return; if (SPEAK_EYES[e] && justSpoke(1.7)) { at(0.2, clear); return; } S.expr = null; };
   if (dur) at(dur, clear);
@@ -626,6 +628,7 @@ function tears(sec) {
 // 笑到哭：看劇情時她自己用。笑眼＋身體抖＋眼角噴淚珠，不放「哈」字、不搶她正在說的話
 function laugh(sec = 4) {
   const on = () => S.expr === 'smile';
+  led('hop', sec); gesture('giggle'); at(2.2, () => { if (on()) gesture('giggle'); });
   badge('XDDD', '#ffe27a'); at(sec, () => { if (S.badge[0] === 'XDDD') badge('ERROR', '#ff4a4a'); });
   for (let t = 0; t < sec - 0.4; t += 0.45) at(t, () => { if (on()) { S.hop = S.t; kick(1); } });
   for (let i = 0; i * 0.32 < sec - 0.8; i++) { const d = i % 2 ? 1 : -1; fx(0.85, (g, u, left) => { if (!on()) return; const [x, y] = HP(1040 + d * 72, 412), z = HZ(), r = 8 * z;
@@ -1188,11 +1191,139 @@ function ghostMood(g) {
   g.fillStyle = 'rgba(232,224,255,.4)'; g.font = '12px sans-serif'; g.textAlign = 'right'; g.fillText('示意故事', x1 - 10, y1 - 10); g.restore();
 }
 
+/* ========== 12-26 加：天線燈與頭部動作（亞澤：天線除了會動，也要以不同方式閃或亮） ==========
+   燈片直接從頭部圖、姿勢圖裡分出來：先蓋一層關燈的底，再照模式把光加回去，所以換造型、換姿勢都不用另外準備圖。
+   LED_MODES[模式](side, seg, u) 回傳亮度 0～1.3：side 0 左 1 右；seg 0～3 是燈片從根部到尖端四段；u 是這個模式開始後的秒數。
+   整片燈一秒最多明滅三次，避免閃爍不適。 */
+const ANT = [{ c: [874.4, 233.1], j: [899, 260], s: -1 }, { c: [1161.1, 222.8], j: [1138, 251], s: 1 }].map((o) => {
+  const d = [o.c[0] - o.j[0], o.c[1] - o.j[1]], n = Math.hypot(...d); return { ...o, u: [d[0] / n, d[1] / n] };
+});
+const CYAN = [0.1, 0.95, 1], beat = (u, hz, sharp = 3) => (0.5 + 0.5 * Math.cos(u * hz * 6.283)) ** sharp;
+const hash = (n) => { const r = Math.sin(n * 12.9898) * 43758.5453; return r - Math.floor(r); };
+const HUE = (h) => [0, 4, 2].map((o) => 0.04 + 0.96 * clamp(Math.abs(((h * 6 + o) % 6) - 3) - 1));
+const LED_MODES = {
+  breathe: { name: '呼吸', col: CYAN, f: (s, g, u) => 0.8 + 0.2 * Math.sin(u * 1.7) },
+  voice: { name: '跟聲音亮', col: CYAN, f: (s, g) => 0.3 + 1.0 * clamp(S.open * 4.4 - g * 0.8) },
+  think: { name: '左右輪流', col: [0.35, 0.8, 1], f: (s, g, u) => 0.18 + 1.0 * smooth(0.5 + 1.6 * Math.sin(u * 5.2 + s * Math.PI)) },
+  scan: { name: '接收訊號', col: [0.3, 1, 0.75], f: (s, g, u) => 0.2 + 1.1 * Math.max(0, Math.cos((u * 1.5 + g * 0.19) * 6.283)) ** 4 },
+  charge: { name: '充電', col: [0.45, 1, 0.55], f: (s, g, u) => { const k = (u % 2.6) / 2; return k > 1 ? 1.25 : 0.12 + 1.0 * smooth(k * 4.6 - g); } },
+  flash: { name: '爆閃三下', col: [0.75, 1, 1], f: (s, g, u) => (u < 1.05 ? 0.1 + 1.25 * beat(u, 2.85, 2) : 1.05) },
+  hop: { name: '左右跳閃', col: [1, 0.72, 0.08], f: (s, g, u) => 0.3 + 1.0 * beat(u + s * 0.225, 2.22, 2) },
+  rainbow: { name: '彩虹流動', col: (s, g, u) => HUE((u * 0.42 + g * 0.11 + s * 0.12) % 1), f: () => 1.1 },
+  gold: { name: '金光', col: [1, 0.66, 0.05], f: (s, g, u) => 0.8 + 0.5 * Math.max(0, Math.cos((u * 0.7 - g * 0.12) * 6.283)) ** 6 },
+  heart: { name: '心跳', col: [1, 0.36, 0.66], f: (s, g, u) => { const p = (u * 1.15) % 1; return 0.35 + 0.95 * Math.max(Math.exp(-((p - 0.12) ** 2) / 0.004), 0.75 * Math.exp(-((p - 0.38) ** 2) / 0.006)); } },
+  alarm: { name: '紅色警示', col: [1, 0.16, 0.2], f: (s, g, u) => 0.35 + 0.95 * beat(u, 2, 1.4) },
+  dim: { name: '變暗', col: [0.25, 0.45, 1], f: (s, g, u) => 0.24 + 0.1 * Math.sin(u * 1.2) },
+  sleep: { name: '快睡著', col: [0.55, 0.45, 1], f: (s, g, u) => 0.06 + 0.42 * Math.max(0, Math.sin(u * 1.05)) ** 2 },
+  error: { name: '當機亂閃', col: (s, g, u) => [[1, 0.25, 0.75], CYAN, [1, 0.3, 0.2]][Math.floor(hash(Math.floor(u * 2.4) + s * 7 + g) * 3)], f: (s, g, u) => (hash(Math.floor(u * 5) * 3.1 + s * 17 + g * 5) > 0.45 ? 1.1 : 0.08) },
+  off: { name: '關燈', col: CYAN, f: () => 0.02 },
+};
+// 每張臉配哪種燈、天線往上翹還是垂下來（度），亞澤 12-26 同意的對照
+const LED_OF = { smile: ['breathe', 6], wink: ['hop', 10], star: ['rainbow', 16], surprise: ['flash', 20], shock: ['flash', 24], cry: ['dim', -22], smug: ['gold', 8], shy: ['heart', -8], angry: ['alarm', 14], pout: ['alarm', -6], flat: ['think', -4], dizzy: ['error', -12], sleepy: ['sleep', -24] };
+const LED = { mode: 'breathe', since: 0, manual: null, until: 0, col: [CYAN, CYAN].map((c) => [0, 1, 2, 3].map(() => [...c])), lv: [[0.7, 0.7, 0.7, 0.7], [0.7, 0.7, 0.7, 0.7]], ang: [0, 0], vel: [0, 0] };
+function led(mode, sec = 4) { LED.manual = LED_MODES[mode] ? mode : null; LED.until = S.t + sec; }
+function ledStep(dt) {
+  const key = S.expr || (S.pose && POSE_FACE[S.pose]), [auto, lift] = LED_OF[key] || [S.talk ? 'voice' : 'breathe', 0];
+  if (S.t > LED.until) LED.manual = null;
+  const mode = LED.manual || auto;
+  if (mode !== LED.mode) { LED.mode = mode; LED.since = S.t; }
+  const M = LED_MODES[mode], u = S.t - LED.since, soft = Math.min(1, dt * 9), quick = Math.min(1, dt * 26);
+  for (const s of [0, 1]) {
+    for (let g = 0; g < 4; g++) {
+      const c = typeof M.col === 'function' ? M.col(s, g, u) : M.col;
+      for (let i = 0; i < 3; i++) LED.col[s][g][i] += (c[i] - LED.col[s][g][i]) * soft;
+      const v = M.f(s, g, u) + (S.talk && mode !== 'voice' ? S.open * 0.22 : 0);     // 帶表情講話時，燈也跟著聲音多亮一點
+      LED.lv[s][g] += (v - LED.lv[s][g]) * quick;
+    }
+    // 天線角度：表情給的位置＋動作給的位置，用彈簧過去才有彈性；思考、跳閃時左右輪流翹
+    const alt = mode === 'think' ? 7 * Math.sin(u * 5.2 + s * Math.PI) : mode === 'hop' ? 6 * Math.sin(u * 13.9 + s * Math.PI) : mode === 'error' ? 9 * (hash(Math.floor(u * 6) + s * 3) - 0.5) : 0;
+    const want = lift + alt + (GEST.now.ant?.[s] ?? 0);
+    LED.vel[s] += (150 * (want - LED.ang[s]) - 13 * LED.vel[s]) * dt; LED.ang[s] = clamp(LED.ang[s] + LED.vel[s] * dt, -34, 34);
+  }
+}
+// 天線繞根部轉：只動天線那一塊，離得越遠越不受影響，不會扯到頭髮
+function antMove(x, y) {
+  for (const s of [0, 1]) {
+    const { j, u, s: side } = ANT[s], rx = x - j[0], ry = y - j[1], along = rx * u[0] + ry * u[1], across = Math.abs(rx * u[1] - ry * u[0]);
+    const w = smooth((along + 4) / 22) * (1 - smooth((across - 40) / 28)) * (1 - smooth((along - 105) / 40)); if (w <= 0) continue;
+    const a = (-side * LED.ang[s] * w * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a); return [j[0] + rx * c - ry * n, j[1] + rx * n + ry * c];
+  }
+  return [x, y];
+}
+// 從一張圖分出燈片：off＝關燈的底，lit[段]＝有顏色的光（灰階，畫的時候上色），core[段]＝中間白色菱形
+const LEDTEX = {};
+function ledTex(name) {
+  if (LEDTEX[name]) return LEDTEX[name];
+  const [ix, iy, iw, ih] = A.at[name];
+  return (LEDTEX[name] = ANT.map((ant) => {
+    const w = 84, h = 84, x0 = Math.round(ant.c[0] - w / 2), y0 = Math.round(ant.c[1] - h / 2), c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(IMG[name], ix - x0, iy - y0, iw, ih);
+    const src = g.getImageData(0, 0, w, h), d = src.data, n = w * h, hit = new Uint8Array(n);
+    for (let i = 0; i < n; i++) hit[i] = d[i * 4 + 3] > 200 && Math.min(d[i * 4 + 1], d[i * 4 + 2]) - d[i * 4] > 62 && d[i * 4 + 1] > 150 ? 1 : 0;
+    // 每列、每行都夾在燈色之間的點也算燈片（中間的白菱形）
+    const span = (get, len, put) => { let a = -1, b = -1; for (let i = 0; i < len; i++) if (get(i)) { if (a < 0) a = i; b = i; } for (let i = a; a >= 0 && i <= b; i++) put(i); };
+    const row = new Uint8Array(n), col = new Uint8Array(n);
+    for (let y = 0; y < h; y++) span((i) => hit[y * w + i], w, (i) => { row[y * w + i] = 1; });
+    for (let x = 0; x < w; x++) span((i) => hit[i * w + x], h, (i) => { col[i * w + x] = 1; });
+    let mask = new Float32Array(n); for (let i = 0; i < n; i++) mask[i] = row[i] && col[i] && d[i * 4 + 3] > 120 ? 1 : 0;
+    const blur = new Float32Array(n); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { let v = 0; for (const o of [-w - 1, -w, -w + 1, -1, 0, 1, w - 1, w, w + 1]) v += mask[y * w + x + o]; blur[y * w + x] = v / 9; } mask = blur;
+    const make = (fn) => { const k = document.createElement('canvas'); k.width = w; k.height = h; const q = k.getContext('2d'), o = q.createImageData(w, h); for (let i = 0; i < n; i++) fn(i, o.data); q.putImageData(o, 0, 0); return texture(k); };
+    const seg = (i) => clamp((((i % w) + x0 - ant.j[0]) * ant.u[0] + (Math.floor(i / w) + y0 - ant.j[1]) * ant.u[1] - 14) / 46) * 3;
+    const part = (k, core) => make((i, o) => { const r = d[i * 4], b = Math.max(d[i * 4 + 1], d[i * 4 + 2]), white = r / 255, v = core ? white * white : (b / 255) * (1 - white * white); o[i * 4] = o[i * 4 + 1] = o[i * 4 + 2] = 255 * v; o[i * 4 + 3] = 255 * mask[i] * clamp(1 - Math.abs(seg(i) - k)); });
+    return { at: [x0, y0, w, h], off: make((i, o) => { const b = d[i * 4 + 1] / 255; o[i * 4] = 18 + 22 * b; o[i * 4 + 1] = 12 + 20 * b; o[i * 4 + 2] = 38 + 34 * b; o[i * 4 + 3] = 255 * mask[i]; }), lit: [0, 1, 2, 3].map((k) => part(k, false)), core: [0, 1, 2, 3].map((k) => part(k, true)) };
+  }));
+}
+function drawLeds(name, move, look) {
+  if (!IMG[name] || !A.at[name]) return;
+  ledTex(name).forEach((t, s) => {
+    draw(t.off, t.at, { move, n: 12, ...look });
+    let sum = 0; const mid = [0, 0, 0];
+    for (let g = 0; g < 4; g++) {
+      const lv = LED.lv[s][g], c = LED.col[s][g]; sum += lv / 4; for (let i = 0; i < 3; i++) mid[i] += c[i] / 4;
+      draw(t.lit[g], t.at, { move, n: 12, tint: c, alpha: Math.min(1, lv), additive: true });
+      draw(t.core[g], t.at, { move, n: 12, tint: [1, 1, 1], alpha: Math.min(1, lv * lv), additive: true });
+    }
+    const [x, y] = move(...ANT[s].c), z = HZ(), r = (96 + 60 * sum) * z;                 // 光暈：亮的時候才散出去
+    draw(dotTex, [x - r / 2, y - r / 2, r, r], { tint: mid, alpha: 0.24 * smooth((sum - 0.25) / 0.9), additive: true });
+  });
+}
+
+/* ---------- 頭部與身體的小動作：每個函式收 u（0～1 的進度）與 t（秒），回傳目標位置，畫的時候再平滑過去 ----------
+   a 歪頭（度，正＝往畫面右）、yaw 左右轉、pitch 上下、lean 靠近鏡頭（比例）、x／y 整個人移動、ant 左右天線角度 */
+const bell = (u) => Math.sin(Math.PI * clamp(u)) , holdIn = (u, k = 0.18) => smooth(u / k) * (1 - smooth((u - 1 + k) / k));
+const GESTURES = {
+  nod: { name: '點頭', dur: 1.1, f: (u, t) => ({ pitch: 15 * Math.sin(t * 11.4) * bell(u) + 5 * bell(u), ant: [6, 6].map((v) => v * Math.sin(t * 11.4 - 1)) }) },
+  bignod: { name: '用力點頭', dur: 1.5, f: (u, t) => ({ pitch: 26 * Math.sin(t * 8.4) * bell(u), y: 7 * Math.sin(t * 8.4) * bell(u) }) },
+  no: { name: '搖頭', dur: 1.3, f: (u, t) => ({ yaw: 22 * Math.sin(t * 9.6) * bell(u), a: 2.5 * Math.sin(t * 9.6) * bell(u) }) },
+  tilt: { name: '歪頭', dur: 2.2, f: (u) => ({ a: 11 * holdIn(u), yaw: 5 * holdIn(u), ant: [-10 * holdIn(u), 12 * holdIn(u)] }) },
+  tiltL: { name: '往另一邊歪', dur: 2.2, f: (u) => ({ a: -11 * holdIn(u), yaw: -5 * holdIn(u), ant: [12 * holdIn(u), -10 * holdIn(u)] }) },
+  peer: { name: '湊近看', dur: 2.6, f: (u, t) => ({ lean: 0.17 * holdIn(u, 0.2), pitch: 8 * holdIn(u), yaw: 7 * Math.sin(t * 2.6) * holdIn(u), ant: [14 * holdIn(u), 14 * holdIn(u)] }) },
+  back: { name: '往後縮', dur: 1.8, f: (u) => ({ lean: -0.1 * holdIn(u, 0.1), pitch: -11 * holdIn(u, 0.1), y: 6 * holdIn(u, 0.1), ant: [-14 * holdIn(u, 0.1), -14 * holdIn(u, 0.1)] }) },
+  giggle: { name: '笑到抖', dur: 2.4, f: (u, t) => ({ pitch: (7 + 5 * Math.sin(t * 25)) * holdIn(u), y: 3.5 * Math.sin(t * 25) * holdIn(u), a: 3.5 * Math.sin(t * 5) * holdIn(u), ant: [9, -9].map((v) => v * Math.sin(t * 25) * holdIn(u)) }) },
+  sigh: { name: '嘆氣垂頭', dur: 2.8, f: (u) => ({ pitch: -7 * bell(u / 0.35) + 22 * holdIn((u - 0.25) / 0.75, 0.25), y: -5 * bell(u / 0.35) + 12 * holdIn((u - 0.25) / 0.75, 0.25), ant: [-22, -22].map((v) => v * holdIn((u - 0.25) / 0.75, 0.25)) }) },
+  doze: { name: '打瞌睡', dur: 4.2, f: (u) => ({ pitch: u < 0.78 ? 30 * (u / 0.78) ** 2.2 : -9 * bell((u - 0.78) / 0.22), a: u < 0.78 ? 7 * (u / 0.78) ** 2 : 0, ant: [-1, -1].map((v) => (u < 0.78 ? v * 26 * (u / 0.78) : 24 * bell((u - 0.78) / 0.22))) }) },
+  bounce: { name: '開心搖擺', dur: 2.6, f: (u, t) => ({ a: 7 * Math.sin(t * 7.2) * holdIn(u), x: 9 * Math.sin(t * 7.2) * holdIn(u), y: -7 * Math.abs(Math.sin(t * 7.2)) * holdIn(u), ant: [10, -10].map((v) => v * Math.sin(t * 7.2 - 0.9)) }) },
+  lookaround: { name: '左右張望', dur: 2.8, f: (u, t) => ({ yaw: 20 * Math.sin(u * 6.283) * holdIn(u, 0.1), a: -3 * Math.sin(u * 6.283), ant: [13 * Math.sin(u * 6.283), -13 * Math.sin(u * 6.283)] }) },
+  radar: { name: '天線轉一圈', dur: 2.4, f: (u, t) => ({ ant: [20 * Math.sin(t * 7.8), 20 * Math.sin(t * 7.8 + 1.57)].map((v) => v * holdIn(u)) }) },
+  perk: { name: '天線豎起來', dur: 1.6, f: (u) => ({ pitch: -7 * holdIn(u, 0.12), y: -5 * holdIn(u, 0.12), ant: [26 * holdIn(u, 0.12), 26 * holdIn(u, 0.12)] }) },
+};
+const GEST = { name: null, t0: 0, now: { a: 0, yaw: 0, pitch: 0, lean: 0, x: 0, y: 0, ant: [0, 0] } };
+function gesture(name) { if (GESTURES[name]) { GEST.name = name; GEST.t0 = S.t; } }
+function gestStep(dt) {
+  const G = GESTURES[GEST.name], u = G ? (S.t - GEST.t0) / G.dur : 1; if (u >= 1) GEST.name = null;
+  const w = GEST.name ? G.f(u, S.t - GEST.t0) : {}, k = Math.min(1, dt * 24), n = GEST.now;
+  for (const key of ['a', 'yaw', 'pitch', 'lean', 'x', 'y']) n[key] += ((w[key] || 0) - n[key]) * k;
+  n.ant = [0, 1].map((s) => n.ant[s] + ((w.ant?.[s] || 0) - n.ant[s]) * k);
+}
+// 換表情時順手帶的小動作；同一張臉接著講不重做
+const GEST_OF = { smile: 'nod', star: 'bounce', surprise: 'back', shock: 'back', cry: 'sigh', smug: 'tilt', shy: 'tiltL', angry: 'bignod', pout: 'tiltL', flat: 'tilt', sleepy: 'doze' };
+
 /* ---------- 每一格 ---------- */
 const PIV_HEAD = [1026, 515];
 function body(x, y) {                                           // 呼吸、左右晃、彈跳
   const hu = S.t - (S.hop ?? -9);
   if (hu < 1) { const k = hu < 0.14 ? -(hu / 0.14) : -Math.cos((hu - 0.14) * 17) * Math.exp(-(hu - 0.14) * 6); x = 1025 + (x - 1025) * (1 - 0.09 * k); y = 722 + (y - 722) * (1 + 0.13 * k) - Math.max(0, k) * 26; }
+  const G = GEST.now, le = 1 + G.lean; x = 1025 + (x - 1025) * le + G.x * smooth((722 - y) / 200); y = 722 + (y - 722) * le + G.y * smooth((722 - y) / 120);   // 小動作：靠近、移動（腰部以下不動）
   const s = 1 + 0.004 * Math.sin(S.t * 2.1), a = (0.6 * Math.sin(S.t * 1.1) * Math.PI) / 180, dx = x - 1025, dy = y - 722;
   const X = 1025 + (dx * Math.cos(a) + dy * Math.sin(a)) * s + S.sx, Y = 722 + (-dx * Math.sin(a) + dy * Math.cos(a)) * s + 1.5 * Math.sin(S.t * 2.1) + S.sy;
   const k = smooth(S.lk), z = 1 + (big.her - 1) * k, ax = 1272 - 215 * big.her;   // 大螢幕版面：靠右下角
@@ -1217,7 +1348,8 @@ function snowfall(g) {                                          // 飄雪：越�
 }
 const near = (x, y, cx, cy, r) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r));
 function headMove(x, y) {
-  const a = ((S.head.a + 2.2 * Math.sin(S.t * 0.8) + 1.2 * Math.sin(S.t * 1.7)) * Math.PI) / 180;
+  [x, y] = antMove(x, y);
+  const G = GEST.now, a = ((S.head.a + G.a + 2.2 * Math.sin(S.t * 0.8) + 1.2 * Math.sin(S.t * 1.7)) * Math.PI) / 180;
   let dx = 0, dy = 0;
   const sway = S.ant.k + 3 * Math.sin(S.t * 2.3);
   const al = near(x, y, 858, 220, 62), ar = near(x, y, 1166, 208, 62), ah = near(x, y, 1008, 178, 46);
@@ -1226,6 +1358,8 @@ function headMove(x, y) {
   const hair = smooth((y - 420) / 130) * smooth((Math.abs(x - 1030) - 60) / 120); dx += hair * 3 * Math.sin(S.t * 1.9 + x * 0.02);
   if (S.zap > S.t) { const out = Math.hypot(x - 1030, y - 380); const k = smooth((out - 110) / 90) * 30 * Math.abs(Math.sin(x * 0.11 + y * 0.13 + Math.floor(S.t * 20))); dx += ((x - 1030) / out) * k; dy += ((y - 380) / out) * k; }
   if (S.pat !== undefined && S.t - S.pat < 2) { dy += smooth((330 - y) / 120) * 8 * Math.abs(Math.sin((S.t - S.pat) * 7)); }
+  const face = near(x, y, 1026, 400, 120), up = smooth((545 - y) / 90);   // 五官動得比頭多，看起來就有轉頭、低頭的立體感
+  dx += G.yaw * (0.35 * up + 0.65 * face); dy += G.pitch * (0.4 * up + 0.6 * face);
   const rx = x - PIV_HEAD[0], ry = y - PIV_HEAD[1], c = Math.cos(a), s = Math.sin(a);
   return body(PIV_HEAD[0] + rx * c - ry * s + dx, PIV_HEAD[1] + rx * s + ry * c + dy);
 }
@@ -1280,6 +1414,7 @@ function frame(dt) {
   for (let i = timeline.length - 1; i >= 0; i--) if (timeline[i].t <= S.t) { const [e] = timeline.splice(i, 1); e.fn(); }
   // 彈簧、眨眼、眼神、嘴型
   S.ant.v += (-60 * S.ant.k - 4 * S.ant.v) * dt; S.ant.k += S.ant.v * dt; S.head.v += (-30 * S.head.a - 6 * S.head.v) * dt; S.head.a += S.head.v * dt;
+  gestStep(dt); ledStep(dt);
   S.shake = Math.max(0, S.shake - dt); S.glitch = Math.max(0, S.glitch - dt);
   if (S.t > S.nextBlink) { S.blink = S.t; S.nextBlink = S.t + rnd(2, 4.5); }
   const watchingScreen = window.LAB_LIVE && (S.layout !== 'chat' || document.documentElement.classList.contains('mv-playing') || document.documentElement.classList.contains('real-screen'));
@@ -1345,8 +1480,8 @@ function frame(dt) {
     draw(TEX['mouth_' + key], [x + (w * (1 - fw)) / 2, y + h * 0.12 * (1 - Math.min(1, k)), w * fw, h * fh], { move, n: 16, ...look });
   };
   if (S.pose && !noPose) {
-    const move = (x, y) => body(x, y), key = poseImg.slice(5);
-    draw(TEX[poseImg], A.at[poseImg], { move, n: 20, ...look });
+    const move = (x, y) => body(...antMove(x, y)), key = poseImg.slice(5);
+    draw(TEX[poseImg], A.at[poseImg], { move, n: 48, ...look }); drawLeds(poseImg, move, look);
     if (speaking && A.at[poseImg + '_nm']) {
       draw(TEX[poseImg + '_nm'], A.at[poseImg + '_nm'], { move, n: 16, ...look });
       if (POSE_STRETCH.has(key)) stretch(key, move);
@@ -1359,7 +1494,7 @@ function frame(dt) {
     if (newsWear() === 'reporter') { const [ox, oy] = A.at.body_reporter; for (const [x, y, w] of [[196.5, 83.5, 52], [268, 209.5, 47]]) draw(gnnTex(), [ox + x - w / 2, oy + y - w * 0.465, w, w * 0.93], { move: body, n: 4, ...look }); }   // 麥克風牌、記者證
     drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: body, n: 8 });
     const part = (name) => draw(TEX[name], A.at[name], { move: headMove, n: name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
-    part(worn('head'));
+    part(worn('head')); drawLeds(worn('head'), headMove, look);
     const own = OWN_MOUTH.has(expr) && (STRETCH_MOUTH.has(expr) ? speaking : S.mouth !== 'closed');
     if (expr) part('expr_' + expr + (own ? '_nm' : ''));
     const look0 = eyesOnly ?? eyes;
@@ -1821,7 +1956,7 @@ function performMove(move, report) {
   return move;
 }
 const liveApi = {
-  manual: performMove, chat: liveChat, face, tears, laugh, pose, reset, kick,
+  manual: performMove, chat: liveChat, face, tears, laugh, pose, reset, kick, led, gesture,
   move: (name) => { if (MOVES[name]) MOVES[name](); },     // 不先 reset，免得打斷正在講的話
   setScreen: (el) => { LIVE.screen = el; },
   setLevel: (v) => { LIVE.level = v; },
@@ -1843,11 +1978,13 @@ const BUTTONS = {
   招式: Object.keys(MOVES).filter((k) => !NEW_SMALL.includes(k) && !NEW_BIG.includes(k) && !XMAS_ALL.includes(k) && !XMAS_SMALL.includes(k)).map((k) => [k, () => { reset(); MOVES[k](); }]),
   表情: Object.entries({ shy: '臉紅', surprise: '驚訝', dizzy: '眼睛轉圈', pout: '鼓臉', cry: '快哭', angry: '小生氣', smug: '得意', star: '星星眼', flat: '無言', wink: '眨單眼', sleepy: '愛睏', shock: '被電' }).map(([k, n]) => [n, () => { reset(); face(k, 4); }]),
   姿勢: Object.entries({ think: '想事情', point: '指鏡頭', cheeks: '捧臉', peace: '比 V', head: '抱頭', detective: '偵探', arms: '抱胸', cheer: '歡呼', cool: '指自己', panic: '硬撐', wait: '伸手擋', hold: '捧著光' }).map(([k, n]) => [n, () => { reset(); pose(k, 4); }]),
+  天線燈: Object.entries(LED_MODES).map(([k, m]) => [m.name, () => led(k, 8)]),
+  小動作: Object.entries(GESTURES).map(([k, m]) => [m.name, () => gesture(k)]),
 };
 if (!LIVE_MODE) for (const [title, list] of Object.entries(BUTTONS)) {
   const row = document.createElement('div'); row.className = 'row'; row.innerHTML = `<em>${title}</em>`;
   for (const [name, fn] of list) { const b = document.createElement('button'); b.textContent = name; b.onclick = fn; row.append(b); }
-  $('panel').append(row);
+  if (title === '天線燈' || title === '小動作') $('panel').prepend(row); else $('panel').append(row);
 }
 if (!LIVE_MODE) $('form').onsubmit = (e) => { e.preventDefault(); const m = $('msg').value.trim(); if (!m) return; chat($('name').value.trim() || '路人', m); $('msg').value = ''; };
 if (!LIVE_MODE) $('stop').onclick = reset;
