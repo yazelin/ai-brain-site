@@ -1207,7 +1207,7 @@ const LED_MODES = {
   think: { name: '左右輪流', col: [0.35, 0.8, 1], f: (s, g, u) => 0.18 + 1.0 * smooth(0.5 + 1.6 * Math.sin(u * 5.2 + s * Math.PI)) },
   scan: { name: '接收訊號', col: [0.3, 1, 0.75], f: (s, g, u) => 0.2 + 1.1 * Math.max(0, Math.cos((u * 1.5 + g * 0.19) * 6.283)) ** 4 },
   charge: { name: '充電', col: [0.45, 1, 0.55], f: (s, g, u) => { const k = (u % 2.6) / 2; return k > 1 ? 1.25 : 0.12 + 1.0 * smooth(k * 4.6 - g); } },
-  flash: { name: '爆閃三下', col: [0.75, 1, 1], f: (s, g, u) => (u < 1.05 ? 0.1 + 1.25 * beat(u, 2.85, 2) : 1.05) },
+  flash: { name: '爆閃三下', col: [0.3, 0.92, 1], f: (s, g, u) => (u < 1.05 ? 0.1 + 1.25 * beat(u, 2.85, 2) : 1.05) },
   hop: { name: '左右跳閃', col: [1, 0.72, 0.08], f: (s, g, u) => 0.3 + 1.0 * beat(u + s * 0.225, 2.22, 2) },
   rainbow: { name: '彩虹流動', col: (s, g, u) => HUE((u * 0.42 + g * 0.11 + s * 0.12) % 1), f: () => 1.1 },
   gold: { name: '金光', col: [1, 0.66, 0.05], f: (s, g, u) => 0.8 + 0.5 * Math.max(0, Math.cos((u * 0.7 - g * 0.12) * 6.283)) ** 6 },
@@ -1250,7 +1250,7 @@ function antMove(x, y) {
   }
   return [x, y];
 }
-// 從一張圖分出燈片：off＝關燈的底，lit[段]＝有顏色的光（灰階，畫的時候上色），core[段]＝中間白色菱形
+// 從一張圖分出燈片：off＝關燈的底，lit[段]＝光（灰階，畫的時候上色），core[段]＝中間白色菱形
 const LEDTEX = {};
 function ledTex(name) {
   if (LEDTEX[name]) return LEDTEX[name];
@@ -1258,23 +1258,19 @@ function ledTex(name) {
   return (LEDTEX[name] = ANT.map((ant) => {
     const w = 84, h = 84, x0 = Math.round(ant.c[0] - w / 2), y0 = Math.round(ant.c[1] - h / 2), c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(IMG[name], ix - x0, iy - y0, iw, ih);
-    const src = g.getImageData(0, 0, w, h), d = src.data, n = w * h, hit = new Uint8Array(n);
-    for (let i = 0; i < n; i++) hit[i] = d[i * 4 + 3] > 200 && Math.min(d[i * 4 + 1], d[i * 4 + 2]) - d[i * 4] > 62 && d[i * 4 + 1] > 150 ? 1 : 0;
-    // 每列、每行都夾在燈色之間的點也算燈片（中間的白菱形）
-    const span = (get, len, put) => { let a = -1, b = -1; for (let i = 0; i < len; i++) if (get(i)) { if (a < 0) a = i; b = i; } for (let i = a; a >= 0 && i <= b; i++) put(i); };
-    const row = new Uint8Array(n), col = new Uint8Array(n);
-    for (let y = 0; y < h; y++) span((i) => hit[y * w + i], w, (i) => { row[y * w + i] = 1; });
-    for (let x = 0; x < w; x++) span((i) => hit[i * w + x], h, (i) => { col[i * w + x] = 1; });
-    let mask = new Float32Array(n); for (let i = 0; i < n; i++) mask[i] = row[i] && col[i] && d[i * 4 + 3] > 120 ? 1 : 0;
-    const blur = new Float32Array(n); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { let v = 0; for (const o of [-w - 1, -w, -w + 1, -1, 0, 1, w - 1, w, w + 1]) v += mask[y * w + x + o]; blur[y * w + x] = v / 9; } mask = blur;
-    const make = (fn) => { const k = document.createElement('canvas'); k.width = w; k.height = h; const q = k.getContext('2d'), o = q.createImageData(w, h); for (let i = 0; i < n; i++) fn(i, o.data); q.putImageData(o, 0, 0); return texture(k); };
-    const seg = (i) => clamp((((i % w) + x0 - ant.j[0]) * ant.u[0] + (Math.floor(i / w) + y0 - ant.j[1]) * ant.u[1] - 14) / 46) * 3;
-    const part = (k, core) => make((i, o) => { const r = d[i * 4], b = Math.max(d[i * 4 + 1], d[i * 4 + 2]), white = r / 255, v = core ? white * white : (b / 255) * (1 - white * white); o[i * 4] = o[i * 4 + 1] = o[i * 4 + 2] = 255 * v; o[i * 4 + 3] = 255 * mask[i] * clamp(1 - Math.abs(seg(i) - k)); });
-    return { at: [x0, y0, w, h], off: make((i, o) => { const b = d[i * 4 + 1] / 255; o[i * 4] = 18 + 22 * b; o[i * 4 + 1] = 12 + 20 * b; o[i * 4 + 2] = 38 + 34 * b; o[i * 4 + 3] = 255 * mask[i]; }), lit: [0, 1, 2, 3].map((k) => part(k, false)), core: [0, 1, 2, 3].map((k) => part(k, true)) };
+    const d = g.getImageData(0, 0, w, h).data, n = w * h, hull = A.leds[name][ant.s > 0 ? 1 : 0].map(([x, y]) => [x - x0, y - y0]);   // 燈片外框由 leds.py 對每張圖量好
+    const shape = (grow, blur) => { const k = document.createElement('canvas'); k.width = w; k.height = h; const q = k.getContext('2d'); if (blur) q.filter = `blur(${blur}px)`; q.beginPath(); hull.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y))); q.closePath(); q.fill(); if (grow) { q.lineJoin = 'round'; q.lineWidth = grow * 2; q.stroke(); } const e = q.getImageData(0, 0, w, h).data; return (i) => e[i * 4 + 3] / 255; };
+    const inner = shape(0, 0), ring = shape(5, 1);
+    // 框線上混到的青色：算出含多少青（cy），底色把它拿掉，亮的時候換成現在的燈色加回去，就不會留一圈舊顏色
+    const make = (fn) => { const k = document.createElement('canvas'); k.width = w; k.height = h; const q = k.getContext('2d'), o = q.createImageData(w, h); for (let i = 0; i < n; i++) { const r = d[i * 4], g1 = d[i * 4 + 1], b = d[i * 4 + 2], [c0, c1, c2, al] = fn(i, r, g1, b, Math.max(0, Math.min(g1, b) - r), inner(i)); o.data[i * 4] = c0; o.data[i * 4 + 1] = c1; o.data[i * 4 + 2] = c2; o.data[i * 4 + 3] = al * d[i * 4 + 3] * ring(i); } q.putImageData(o, 0, 0); return texture(k); };
+    const seg = (i) => clamp((((i % w) + x0 - ant.j[0]) * ant.u[0] + (Math.floor(i / w) + y0 - ant.j[1]) * ant.u[1] - 14) / 46) * 3, mix = (m, p, q) => m * p + (1 - m) * q;
+    const part = (k, core) => make((i, r, g1, b, cy, m) => { const v = core ? 255 * m * (r / 255) ** 3 : mix(m, 0.86 * Math.max(g1, b), cy); return [v, v, v, clamp(1 - Math.abs(seg(i) - k))]; });
+    const off = make((i, r, g1, b, cy, m) => { const q = g1 / 255; return [mix(m, 16 + 26 * q, r), mix(m, 10 + 24 * q, g1 - cy), mix(m, 36 + 38 * q, b - cy), 1]; });
+    return { at: [x0, y0, w, h], off, lit: [0, 1, 2, 3].map((k) => part(k, false)), core: [0, 1, 2, 3].map((k) => part(k, true)) };
   }));
 }
 function drawLeds(name, move, look) {
-  if (!IMG[name] || !A.at[name]) return;
+  if (!IMG[name] || !A.leds?.[name]) return;
   ledTex(name).forEach((t, s) => {
     draw(t.off, t.at, { move, n: 12, ...look });
     let sum = 0; const mid = [0, 0, 0];
@@ -1284,7 +1280,7 @@ function drawLeds(name, move, look) {
       draw(t.core[g], t.at, { move, n: 12, tint: [1, 1, 1], alpha: Math.min(1, lv * lv), additive: true });
     }
     const [x, y] = move(...ANT[s].c), z = HZ(), r = (96 + 60 * sum) * z;                 // 光暈：亮的時候才散出去
-    draw(dotTex, [x - r / 2, y - r / 2, r, r], { tint: mid, alpha: 0.24 * smooth((sum - 0.25) / 0.9), additive: true });
+    draw(dotTex, [x - r / 2, y - r / 2, r, r], { tint: mid, alpha: 0.18 * smooth((sum - 0.25) / 0.9), additive: true });
   });
 }
 
