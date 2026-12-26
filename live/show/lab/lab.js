@@ -1342,7 +1342,7 @@ function brows(eye, look) {
 }
 const worn = (name) => name === 'body' && newsWear() ? 'body_' + newsWear() : (name === 'head' && S.hat && TEX['head_' + S.hat]) ? 'head_' + S.hat : wornBase(name);
 const wornBase = (name) => (S.outfit && TEX[`${name}_${S.outfit}`] ? `${name}_${S.outfit}` : name);
-const CORD_LOOK = { '': { hole: '#c3cbe6', line: '#2a2a44', cord: '#565778' }, xmas: { hole: '#e9dfe6', line: '#7a5a66', cord: '#fff6f4', pom: true } };
+const CORD_LOOK = { '': { hole: '#c4cdf4', line: '#2c2858', cord: '#625ba0' }, xmas: { hole: '#e9dfe6', line: '#7a5a66', cord: '#fff6f4', pom: true } };
 const FLAKES = Array.from({ length: 70 }, (_, i) => [rnd(0, W), rnd(0, H), rnd(1.2, 4.2), rnd(0, 6.28), i % 3]);
 function snowfall(g) {                                          // 飄雪：越大片越近、掉得越快；她臉前面不放大片的
   g.save(); g.fillStyle = '#fff';

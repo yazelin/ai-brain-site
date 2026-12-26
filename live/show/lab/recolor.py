@@ -1,5 +1,5 @@
 """把衣服顏色調回定稿（12-26 亞澤：有幾張發紫，格莉奇本來不是那種色的衣服）。
-定稿＝images/avatar.webp 與 glitch-vn/art/sprite-glitch.png：冰藍白帽 T、偏灰的深藍紫條紋與帽裡。直播這套從底圖就偏淡紫，姿勢圖又各偏各的。
+定稿＝全身立繪 glitch-vn/art/sprite-glitch.png：亮面冰藍、陰影淡紫、條紋與帽裡藍紫。不要照 images/avatar.webp（暗背景、衣服偏灰），照它調會整件變灰。直播這套從底圖就偏淡紫，姿勢圖又各偏各的。
 做法：衣服上藍紫色的像素，照明暗換成定稿的顏色（所有圖用同一條色帶，自然就一致）；粉色、青色像素點、膚色、頭髮、臉不動。
 原圖留在 src/color_orig/，每次都從原圖算，可以重跑：python3 recolor.py [檢查圖.jpg]。新姿勢圖直接放進 assets 後跑一次即可。"""
 import cv2, json, os, shutil, sys
@@ -8,8 +8,9 @@ import brow_color
 os.chdir(os.path.dirname(os.path.abspath(__file__))); A = json.load(open('assets/assets.json')); O = '../src/color_orig'; os.makedirs(O, exist_ok=True)
 NAMES = ['body'] + sorted(k for k in A['img'] if k.startswith('pose_') and not k.endswith('_nm') and '_xmas' not in k)
 # 進來的亮度 → 定稿顏色（RGB）
-BAND = [(0, (10, 9, 20)), (35, (38, 37, 60)), (82, (77, 76, 116)), (130, (128, 133, 180)), (165, (172, 181, 219)), (188, (203, 214, 241)), (207, (219, 229, 249)), (228, (232, 239, 252)), (255, (255, 255, 255))]
+BAND = [(0, (12, 10, 26)), (35, (43, 40, 84)), (82, (90, 84, 152)), (130, (129, 122, 190)), (165, (168, 160, 229)), (188, (189, 190, 242)), (207, (205, 219, 252)), (228, (220, 238, 255)), (255, (255, 255, 255))]
 # 畫布座標：袖子蓋在頭髮前面的範圍（頭的圖層裡，只有這些地方算衣服）與不是衣服的範圍（帽子）
+PUNCH = float(os.environ.get('PUNCH', 1.3))
 SLEEVE = {
     'pose_cheeks': [[[903, 503], [1000, 503], [1000, 545], [903, 545]], [[1070, 503], [1162, 503], [1162, 545], [1070, 545]]],
     'pose_cheer': [[[907, 484], [935, 489], [962, 499], [962, 512], [907, 512]]],
@@ -47,6 +48,8 @@ for k in NAMES:
     cloth[:0 if k == 'body' else NOT_ABOVE.get(k, 365)] = 0; w = w * cv2.GaussianBlur(cloth.astype(np.float32), (0, 0), .6) * (cloth > 0)
     Y = .299 * r + .587 * g + .114 * b; med = np.median(Y[(w > .9) & (Y > 150)]); REF = REF or med   # 淺色布料的亮度也對齊平常那張（偵探畫得比較暗）
     Y = Y * (1 + (REF / med - 1) * np.clip((Y - 90) / 60, 0, 1)); new = np.stack([np.interp(Y, xs, cols[:, i]) for i in range(3)], 2)
+    # 立繪的帽 T 是上面冰藍、往下淡紫的漸層；直播房間的光會把顏色吃淡，所以彩度補 PUNCH 倍
+    t = np.clip((np.arange(900)[:, None, None] - 540) / 200, 0, 1) * np.clip((Y[..., None] - 140) / 50, 0, 1); new = new + t * np.array([4, -9, 1]); gray = new.mean(2, keepdims=True); new = gray + (new - gray) * PUNCH
     out = c.copy(); out[..., 2::-1] = (rgb * (1 - w[..., None]) + new * w[..., None]).round().clip(0, 255).astype(np.uint8)
     # 膚色：只有交叉手整張臉偏粉，量下巴照比例調回。其他逐張看過正常（張嘴的圖下巴那塊會量到嘴，不能自動判）
     if k in SKIN_FIX:
