@@ -40,7 +40,7 @@ kx = (x2 - x1) / 1024
 for p in sorted(glob.glob('expr/*.png')):
     k = os.path.basename(p)[:-4]
     if k == 'sheet': continue
-    e = load(f'expr/{k}'); big = k in ('pout', 'shock', 'surprise')
+    e = load(f'expr/{k}'); big = k in ('pout', 'shock', 'surprise', 'huff')
     m = region([((548, 500), (400, 300) if big else (345, 245))])
     pasted = base.copy(); mixed = (e * m + face * (1 - m)).astype(np.uint8)
     pasted[y1:y2, x1:x2] = cv2.resize(mixed, (x2 - x1, y2 - y1), interpolation=cv2.INTER_AREA)
