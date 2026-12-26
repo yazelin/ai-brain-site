@@ -1333,6 +1333,7 @@ const newsWear = () => (S.layout === 'news' && TEX.body_anchor && TEX.body_repor
 // 平常的眉毛是一層：nobrow 把畫死在頭上的那對補成頭髮，再畫會動的左右眉。說話有力就抬、眨眼和笑會跟著動，歪頭時一高一低
 const BROW = { l: 0, r: 0, t: 0 };
 function brows(eye, look) {
+  if (!TEX.nobrow || !TEX.brow_l || !TEX.brow_r) return;   // 圖沒載到就維持頭上原本畫的那對，不要出現黑塊
   const dt = Math.max(0, Math.min(0.1, S.t - BROW.t)), k = 1 - Math.exp(-dt * 14); BROW.t = S.t;
   const base = { up: -4, happy: -2.5, half: 1.2, blink: 1.8, down: 1.5 }[eye] ?? 0, voice = -3.2 * Math.min(1, S.open || 0), tilt = Math.max(-2.5, Math.min(2.5, (S.head.a + GEST.now.a) * 0.2));
   BROW.l += (base + voice + tilt - BROW.l) * k; BROW.r += (base + voice - tilt - BROW.r) * k;
@@ -2023,7 +2024,7 @@ if (!LIVE_MODE) {
   }
 }
 
-const names = Object.keys(A.img).filter((n) => !PET_ONLY || (/^(body|head|expr_|eyes_|mouth_|pose_)/.test(n) && !/_xmas$|^head_/.test(n)));   // 桌寵只載角色的圖
+const names = Object.keys(A.img).filter((n) => !PET_ONLY || (/^(body|head|expr_|eyes_|mouth_|pose_|nobrow|brow_)/.test(n) && !/_xmas$|^head_/.test(n)));   // 桌寵只載角色的圖
 let pending = names.length;
 function start() {
   dotTex = texture(DOT);
