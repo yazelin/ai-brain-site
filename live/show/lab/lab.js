@@ -1330,6 +1330,15 @@ function body(x, y) {                                           // 呼吸、左�
 const POSE_FACE = { think: 'flat', point: 'smug', cheeks: 'shy', peace: 'wink', head: 'shock', detective: 'smug', arms: 'pout', cheer: 'star', pray: 'shy', cool: 'smug', panic: 'shock', wait: 'surprise', hold: 'star' };
 // 新聞台服裝：主播台穿主播裝，連線現場換記者裝（拿麥克風）；離開新聞版面自動換回來
 const newsWear = () => (S.layout === 'news' && TEX.body_anchor && TEX.body_reporter ? S.wear || 'anchor' : '');
+// 平常的眉毛是一層：nobrow 把畫死在頭上的那對補成頭髮，再畫會動的左右眉。說話有力就抬、眨眼和笑會跟著動，歪頭時一高一低
+const BROW = { l: 0, r: 0, t: 0 };
+function brows(eye, look) {
+  const dt = Math.max(0, Math.min(0.1, S.t - BROW.t)), k = 1 - Math.exp(-dt * 14); BROW.t = S.t;
+  const base = { up: -4, happy: -2.5, half: 1.2, blink: 1.8, down: 1.5 }[eye] ?? 0, voice = -3.2 * Math.min(1, S.open || 0), tilt = Math.max(-2.5, Math.min(2.5, (S.head.a + GEST.now.a) * 0.2));
+  BROW.l += (base + voice + tilt - BROW.l) * k; BROW.r += (base + voice - tilt - BROW.r) * k;
+  draw(TEX.nobrow, A.at.nobrow, { move: headMove, n: 16, ...look });
+  for (const d of ['l', 'r']) draw(TEX['brow_' + d], A.at['brow_' + d], { move: (x, y) => headMove(x, y + BROW[d]), n: 16, ...look });
+}
 const worn = (name) => name === 'body' && newsWear() ? 'body_' + newsWear() : (name === 'head' && S.hat && TEX['head_' + S.hat]) ? 'head_' + S.hat : wornBase(name);
 const wornBase = (name) => (S.outfit && TEX[`${name}_${S.outfit}`] ? `${name}_${S.outfit}` : name);
 const CORD_LOOK = { '': { hole: '#c9b4e6', line: '#3e1e6e', cord: '#7044b2' }, xmas: { hole: '#e9dfe6', line: '#7a5a66', cord: '#fff6f4', pom: true } };
@@ -1496,6 +1505,7 @@ function frame(dt) {
     if (expr) part('expr_' + expr + (own ? '_nm' : ''));
     const look0 = eyesOnly ?? eyes;
     if (!expr && look0 !== 'open') part('eyes_' + look0);
+    if (!expr) brows(look0, look);   // 做表情時用表情自己畫的那對，平常的眉毛不能留著（12-26 雙層眉毛）
     if (own && STRETCH_MOUTH.has(expr)) {
       stretch(expr, headMove);
     } else if (own) part('mouth_cut_' + (expr === 'cry' && S.mouth === 'a' ? 'e' : (expr === 'huff' || expr === 'sulk') ? { a: 'o', e: 'o', i: 'u' }[S.mouth] || S.mouth : S.mouth));   // 快哭時不張大嘴笑

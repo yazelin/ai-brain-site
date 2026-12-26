@@ -41,7 +41,7 @@ for p in sorted(glob.glob('expr/*.png')):
     k = os.path.basename(p)[:-4]
     if k == 'sheet': continue
     e = load(f'expr/{k}'); big = k in ('pout', 'shock', 'surprise', 'huff')
-    m = region([((548, 500), (400, 300) if big else (345, 245))])
+    m = region([((548, 500), (400, 300) if big else (345, 245))])   # 只留給整批重做時占位；之後要再跑 face_one.py 全部表情，額頭範圍以那支為準
     pasted = base.copy(); mixed = (e * m + face * (1 - m)).astype(np.uint8)
     pasted[y1:y2, x1:x2] = cv2.resize(mixed, (x2 - x1, y2 - y1), interpolation=cv2.INTER_AREA)
     mc = np.zeros(C.shape[:2], np.float32); mc[y1 + P:y2 + P, x1:x2] = cv2.resize(m[..., 0], (x2 - x1, y2 - y1))
