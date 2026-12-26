@@ -1405,6 +1405,9 @@ const FUR = []; function furBall(g, s, x, y, ang, size) {        // 會發光的
   q.globalCompositeOperation = 'destination-in'; q.drawImage(im, 0, 0, N, h);
   const k = size / N; g.save(); g.translate(x, y); g.rotate(ang); g.shadowColor = lureRgb(s, 0.95); g.shadowBlur = 5 + 16 * l; g.drawImage(c, -size / 2, (-h * k) / 2, size, 140 * k); g.restore();
 }
+// 不發光的末端（預設；S.lure 開了才發光，亞澤 12-26）
+function plainBall(g, s, x, y, ang, size) { const im = IMG.pom, h = (size * im.height) / im.width; g.save(); g.translate(x, y); g.rotate(ang); g.shadowColor = 'rgba(40,36,80,.45)'; g.shadowBlur = 5; g.shadowOffsetY = 2; g.drawImage(im, -size / 2, -h / 2, size, h); g.restore(); }
+function aglet(g, s, x, y, ang) { g.save(); g.translate(x, y); g.rotate(ang); g.lineCap = 'round'; for (const [wd, col] of [[12, '#2c2858'], [9, '#c9d6f4']]) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.moveTo(0, -11); g.lineTo(0, 1); g.stroke(); } g.restore(); }
 function lureLight(g, s, x, y) {                                // 照在衣服上的光：跟著燈球跑
   const l = LURE.lv[s], c = g.createRadialGradient(x, y, 4, x, y, 92); c.addColorStop(0, lureRgb(s, 0.62 * l)); c.addColorStop(0.35, lureRgb(s, 0.34 * l)); c.addColorStop(1, lureRgb(s, 0)); g.fillStyle = c; g.beginPath(); g.arc(x, y, 92, 0, 7); g.fill();
 }
@@ -1437,8 +1440,9 @@ function drawBodyFx(g) {                                        // 胸牌字、�
     }
     tips.push([s, ex, ey, Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2]);
   });
-  if (tips.length) { g.save(); g.globalCompositeOperation = 'destination-over'; for (const [s, x, y] of tips) lureLight(g, s, x, y); g.restore(); for (const t of tips) (look.fur ? furBall : lure)(g, ...t, look.fur); }
-  LURE.on = tips.length > 0;
+  if (S.lure && tips.length) { g.save(); g.globalCompositeOperation = 'destination-over'; for (const [s, x, y] of tips) lureLight(g, s, x, y); g.restore(); for (const t of tips) (look.fur ? furBall : lure)(g, ...t, look.fur); }
+  else for (const t of tips) (look.fur ? plainBall : aglet)(g, ...t, look.fur);
+  LURE.on = !!S.lure && tips.length > 0;
 }
 const BARS = [[868, 190, 22, 0, 0, 0], [1247, 262, 17, 1, 0, 1.7], [880, 420, 14, 2, 1, 3.1], [1236, 196, 19, 3, 1, 4.4], [1252, 470, 25, 0, 1, 2.2], [846, 560, 18, 1, 0, 5.3], [905, 128, 12, 2, 0, 0.9]];
 const PAL = ['#8cf0f5', '#fa91eb', '#c396ff', '#a0ffd7'];
@@ -2022,7 +2026,7 @@ const liveApi = {
 /* ---------- 啟動 ---------- */
 const XMAS_ALL = ['聖誕橋段（整段）', ...XMAS];
 const BUTTONS = {
-  衣服: [['平常', ''], ['黑底白刷毛', 'black'], ['白色羊羔絨', 'snow'], ['白色厚毛邊', 'cloud'], ['白色長毛', 'fox'], ['聖誕裝', 'xmas']].map(([t, o]) => [t, () => { S.outfit = o; S.newsOwn = true; S.glitch = 0.2; }, () => !newsWear() && (S.outfit || '') === o]).concat([['主播裝', 'anchor'], ['記者裝', 'reporter']].map(([t, w]) => [t, () => { S.layout = 'news'; S.newsOwn = false; S.wear = w; S.glitch = 0.2; }, () => newsWear() === w])),
+  衣服: [['平常', ''], ['黑底白刷毛', 'black'], ['白色羊羔絨', 'snow'], ['白色厚毛邊', 'cloud'], ['白色長毛', 'fox'], ['聖誕裝', 'xmas']].map(([t, o]) => [t, () => { S.outfit = o; S.newsOwn = true; S.glitch = 0.2; }, () => !newsWear() && (S.outfit || '') === o]).concat([['主播裝', 'anchor'], ['記者裝', 'reporter']].map(([t, w]) => [t, () => { S.layout = 'news'; S.newsOwn = false; S.wear = w; S.glitch = 0.2; }, () => newsWear() === w]), [['帽繩發光', () => { S.lure = !S.lure; }, () => !!S.lure]]),
   聖誕: [...XMAS_ALL.concat(XMAS_SMALL).map((k) => [k, () => { reset(); S.outfit = 'xmas'; MOVES[k](); }]), ['穿聖誕裝', () => { reset(); S.outfit = 'xmas'; }], ['聖誕房間', () => { S.xmasRoom = !S.xmasRoom; }, () => S.xmasRoom], ['換回平常', () => { reset(); S.outfit = ''; }]],
   招式: Object.keys(MOVES).filter((k) => !NEW_SMALL.includes(k) && !NEW_BIG.includes(k) && !XMAS_ALL.includes(k) && !XMAS_SMALL.includes(k)).map((k) => [k, () => { reset(); MOVES[k](); }]),
   表情: Object.entries({ shy: '臉紅', surprise: '驚訝', dizzy: '眼睛轉圈', pout: '鼓臉', cry: '快哭', angry: '小生氣', huff: '氣鼓鼓', sulk: '委屈生氣', rage: '氣炸', smug: '得意', star: '星星眼', flat: '無言', wink: '眨單眼', sleepy: '愛睏', shock: '被電' }).map(([k, n]) => [n, () => { reset(); face(k, 4); }]),
