@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_91d5b2de3806da716b50fcea",
+ "prompt": "Edit reference image 1. Change only the facial expression (eyes, eyebrows, mouth, cheeks) to: earnestly concentrating: eyes open, upper eyelids lowered just a little, both irises parallel and centred in the eyes as in image 1 looking straight at the viewer, with bright highlights, eyebrows lowered slightly and level, a tiny closed mouth pressed into a short line with a hint of a pout, faint blush. Earnest and adorable. She has exactly one pair of eyebrows: thin, soft pale blue like her hair, drawn over the bangs; the eyebrows from image 1 are gone and replaced by the new pair. Eyelashes and eye outlines keep the same dark violet line style and the irises keep the same blue. The mouth shows no row of teeth. Keep the head at exactly the same angle, size and position, and keep the hair, bangs, face outline, skin tone, the cyan pixel stickers on the cheek, clothes, colours, line style and green background exactly the same. Cute polished anime style.",
+ "refs": [
+  "face.png"
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_44b713544f6c14b354d506bb",
+ "prompt": "Edit reference image 1. Repaint only her hoodie so that she wears exactly the hoodie shown in reference image 2 (image 2 is a clothing layer without a head). Winter limited edition of the same oversized hoodie: the whole garment is long plush snow-white faux fur like a fluffy white arctic fox, very soft tufts along the outline of the hood, shoulders and sleeves, the sleeve stripes become soft lavender fur bands, the hood lining becomes lavender plush, a few tiny icy-blue sparkles on the fur. Both sleeve cuffs at the wrists are thick fluffy snow-white fleece bands, the same on both arms. The hoodie has no drawstrings at all: remove the two hanging cords, their ends and their round eyelets, and paint plain fabric with its folds where they were. Take only the clothes from the other images; the face, eyes, eyebrows, mouth, arms and hands come from image 1. Everything else stays exactly as in image 1: her pose, both arms, both hands, every finger, her facial expression, eyes, eyebrows, mouth, hair, hair clips, antennas, choker, ERROR badge, pixel cat print, dark strap and dice cubes. Same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges. ",
+ "refs": [
+  "wave_plain.png",
+  "body_C.png"
+ ]
+}

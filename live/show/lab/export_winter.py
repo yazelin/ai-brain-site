@@ -25,9 +25,11 @@ def fit(kd, ka, da):
     M, inl = cv2.estimateAffinePartial2D(np.float32([k2[a.queryIdx].pt for a in good]), np.float32([ka[a.trainIdx].pt for a in good]), ransacReprojThreshold=4); return M, int(inl.sum())
 Q12 = ('arms', 'cheeks', 'cheer', 'cool', 'detective', 'head', 'hold', 'panic', 'peace', 'point', 'think', 'wait'); XP = os.path.join(LAB, '../src/s02x'); CO = os.path.join(LAB, '../src/color_orig')
 # 四套補齊（12-27）：平常那套改沒有帽繩的 8 張＋雙手合十、聖誕裝 13 張、冬裝兩套的雙手合十
-JOBS = [(q, t) for t in ('black', 'fox') for q in Q12 + ('pray',)] + [(q, 'plain') for q in ('arms', 'cheer', 'cool', 'detective', 'head', 'peace', 'point', 'think', 'pray')] + [(q, 'xmas') for q in Q12 + ('pray',)]
+NEWQ = ('wave', 'clap', 'tehe', 'wipe', 'ganba')          # 12-27 新姿勢：平常那張直接從全圖改，對位對全圖；其他三套對平常那張
+JOBS = [(q, t) for q in NEWQ for t in ('plain', 'xmas', 'black', 'fox')] + [(q, t) for t in ('black', 'fox') for q in Q12 + ('pray',)] + [(q, 'plain') for q in ('arms', 'cheer', 'cool', 'detective', 'head', 'peace', 'point', 'think', 'pray')] + [(q, 'xmas') for q in Q12 + ('pray',)]
 XMAS_SRC = {'cheer', 'head', 'hold', 'peace', 'pray'}      # 這幾張是從聖誕裝原圖改的，對位也對它
 def source(q, tag):
+    if q in NEWQ: return keyim(cv2.resize(cv2.imread(f'{X}/{q}_plain.png'), (1536, 1024)))
     if q == 'pray' or (tag == 'xmas' and q in XMAS_SRC): return keyim(cv2.resize(cv2.imread(f'{XP}/pose_{q}.png'), (1536, 1024)))
     return src0(q)
 full_M = lambda M: np.vstack([M, [0, 0, 1]])
@@ -41,7 +43,7 @@ for q, tag in JOBS:
         else: REF[r] = (*fit(s0, k1, d1), *feat(s0), s0)
     MP, i1, k0, d0, s0 = REF[r]; MQ, i2 = fit(kd, k0, d0); base = (full_M(M0) @ full_M(MP))[:2]
     w = warp_by(kd, (full_M(base) @ full_M(MQ))[:2].astype(np.float32)); n = f'pose_{q}' + ('' if tag == 'plain' else '_' + tag); same = 0
-    if (tag == 'plain' and q != 'pray') or (tag == 'xmas' and q in XMAS_SRC):              # 只拿掉帽繩的圖：沒改到的地方用原圖像素，臉才不會變
+    if (tag == 'plain' and q != 'pray' and q not in NEWQ) or (tag == 'xmas' and q in XMAS_SRC):              # 只拿掉帽繩的圖：沒改到的地方用原圖像素，臉才不會變
         o = warp_by(s0, base.astype(np.float32)).astype(np.float32); d = cv2.GaussianBlur(np.abs(w[..., :3].astype(np.float32) - o[..., :3]).mean(2), (0, 0), 2.5)
         m = ((d < 13) & (o[..., 3] > 250) & (w[..., 3] > 250)).astype(np.uint8); m = cv2.GaussianBlur(cv2.erode(m, np.ones((5, 5))).astype(np.float32), (0, 0), 2)[..., None]
         same = round(float((m > .9).sum() / (w[..., 3] > 0).sum()), 2); w = (o * m + w * (1 - m)).round().astype(np.uint8)

@@ -8,7 +8,10 @@ const ASSET_DIR = new URL('./show/lab/assets/', import.meta.url);
 let emoteSeq = 0;
 const EXPR = { happy: 'wink', surprise: 'surprise', error: 'dizzy', sleep: 'sleepy', thinking: 'flat',
   // 玩作品時她看著畫面自己決定的心情（brain 的 MOODS）
-  smile: 'smile', laugh: 'smile', excited: 'star', scared: 'shock', touched: 'cry', cry: 'cry', proud: 'smug', shy: 'shy', angry: 'angry', doubt: 'flat' };
+  smile: 'smile', laugh: 'laugh', excited: 'star', scared: 'shock', touched: 'happycry', cry: 'cry', proud: 'smug', shy: 'shy', angry: 'angry', doubt: 'confused',
+  // 12-27 第二批表情：大腦之後可以直接叫這些名字
+  holdlaugh: 'holdlaugh', wry: 'wry', mischief: 'mischief', worry: 'worry', confused: 'confused', focus: 'focus', guilty: 'guilty', grudge: 'grudge', relief: 'relief', blank: 'blank' };
+const REST = { laugh: 'smile' };   // 心情底色要停很久：大笑收成微笑，不一直張著嘴
 const HOLD = { touched: 6500, cry: 8000, laugh: 4500 };   // 感動的臉留久一點；其他 4 秒
 let moodExpr = null, moodId = null, moodUntil = 0, moodTimer;
 let restExpr = null, restShown = null, restUntil = 0;   // 心情的底色：這句的表情收掉後，臉先停在這裡再回平常（12-26）
@@ -209,7 +212,7 @@ export async function mountLabPet(canvas, { doc = document, pet = false } = {}) 
       setTimeout(() => { if (emoteSeq === mine) handle.onemote?.(null); }, id === 'error' ? 1500 : (duration || 3500));
     },
     rest(face, ms) {
-      restExpr = (face && EXPR[face]) || null;
+      restExpr = (face && (REST[face] || EXPR[face])) || null;
       restUntil = restExpr ? Date.now() + ms : 0;
       if (restShown && LAB.S.expr === restShown && restShown !== restExpr && !moodExpr) LAB.S.expr = null;
       if (restShown !== restExpr) restShown = null;

@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_101f531a6326c92870227a21",
+ "prompt": "Edit reference image 1. Change only her arms and her facial expression. The arm at the left side of the picture is bent and its hand is a firm small fist held up in front of her shoulder at the left side of the picture, at chin height, the curled fingers facing the viewer, a 'you can do it' cheering gesture. The fist leaves the whole face uncovered. The other arm hangs down as in image 1. Each visible hand has exactly four fingers and one thumb, slim natural anime hands with the same skin tone as her face and short plain natural nails, drawn in the same style and size as the hands in reference image 2. Facial expression: determined and encouraging: eyes open and bright, looking at the viewer, eyebrows lowered confidently, a small confident closed smile. She has exactly one pair of thin, soft pale blue eyebrows. The mouth shows no row of teeth. The hoodie has no drawstrings at all: remove the two hanging cords, their ends and their round eyelets, and paint plain fabric with its folds where they were. Every visible sleeve cuff at the wrist is a ribbed dark indigo-purple cuff, the same dark colour as the stripes on the sleeves. She has exactly two arms. The head keeps exactly the same angle, size and position as in image 1. Hair, hair clips, antennas, face outline, the cyan pixel stickers on the cheek, choker, ERROR badge, pixel cat print, dark strap and dice cubes stay the same and in the same places. The sleeves have the same lavender-blue fabric with dark stripes and pixel patches. Same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges. ",
+ "refs": [
+  "full_in.png",
+  "cheer.png"
+ ]
+}

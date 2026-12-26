@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_a8a6e447e1914dc299485f00",
+ "prompt": "Edit reference image 1. Change only the facial expression (eyes, eyebrows, mouth, cheeks) to: worried about someone: eyes open and round, looking straight at the viewer with slightly trembling highlights, inner ends of the eyebrows clearly tilted up, a small slightly open mouth with the corners down. No tears, no sweat. She has exactly one pair of eyebrows: thin, soft pale blue like her hair, drawn over the bangs; the eyebrows from image 1 are gone and replaced by the new pair. Eyelashes and eye outlines keep the same dark violet line style and the irises keep the same blue. The mouth shows no row of teeth. Keep the head at exactly the same angle, size and position, and keep the hair, bangs, face outline, skin tone, the cyan pixel stickers on the cheek, clothes, colours, line style and green background exactly the same. Cute polished anime style.",
+ "refs": [
+  "face.png"
+ ]
+}
