@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_14be1e3ee0d4c6cc1699e234",
+ "prompt": "Edit reference image 1, a headless clothing layer without drawstrings. Repaint the hoodie in place so that it is the same winter hoodie as in reference image 2. Winter limited edition of the same oversized hoodie: the whole garment is long plush snow-white faux fur like a fluffy white arctic fox, very soft tufts along the outline of the hood, shoulders and sleeves, the sleeve stripes become soft lavender fur bands, the hood lining becomes lavender plush, a few tiny icy-blue sparkles on the fur. Unlike image 2, there are no drawstrings, no cords, no pom-poms and no eyelet holes: the chest beside the badge is plain white, as in image 1. The neck, choker, badge, strap, dice cubes, shape, folds and outline stay exactly in the same places as in image 1; the fluff may stick out a little past the outline. There is still no head and no hair. The white stays clean, bright snow white with pale icy-blue shadows. Same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges. ",
+ "refs": [
+  "layer_nostr.png",
+  "C.png"
+ ]
+}

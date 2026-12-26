@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_86b2511e144ce1cf299b74cc",
+ "prompt": "Edit reference image 1. Change only her clothes. Winter limited edition of the same oversized hoodie: bright snow-white fabric, with very thick long fluffy white fur trim all around the hood edge framing her neck like a big soft cloud, fluffy white fur panels on the shoulders, the sleeve stripes become clear periwinkle-blue, the hood lining becomes icy-blue plush, the drawstrings end in big fluffy white pom-poms, the scattered pixel patches on the sleeves become small icy-blue and pink pixel snowflakes. The black badge with red ERROR letters, the pixel cat print, the diagonal dark strap with its pink and blue dice cubes and the black choker with cyan light stay the same and in the same places. The white stays clean, bright snow white; its soft shadows are pale icy blue with a hint of pink. Pose, face, expression, hair, hair clips and both antennas stay exactly as in image 1. Same character, same face, same hair colours, same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges. ",
+ "refs": [
+  "full_in.png"
+ ]
+}

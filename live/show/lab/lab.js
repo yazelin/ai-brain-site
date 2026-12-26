@@ -1342,7 +1342,8 @@ function brows(eye, look) {
 }
 const worn = (name) => name === 'body' && newsWear() ? 'body_' + newsWear() : (name === 'head' && S.hat && TEX['head_' + S.hat]) ? 'head_' + S.hat : wornBase(name);
 const wornBase = (name) => (S.outfit && TEX[`${name}_${S.outfit}`] ? `${name}_${S.outfit}` : name);
-const CORD_LOOK = { '': { hole: '#c4cdf4', line: '#2c2858', cord: '#625ba0' }, xmas: { hole: '#e9dfe6', line: '#7a5a66', cord: '#fff6f4', pom: true } };
+const CORD_LOOK = { '': { hole: '#c4cdf4', line: '#2c2858', cord: '#625ba0' }, xmas: { hole: '#e9dfe6', line: '#7a5a66', cord: '#fff6f4', pom: true },
+  snow: { hole: '#f4f6ff', line: '#a9b4e0', cord: '#ffffff', fur: 54 }, cloud: { hole: '#f4f6ff', line: '#a9b4e0', cord: '#eaf3ff', fur: 58 }, fox: { hole: '#f6f0ff', line: '#a99bdc', cord: '#d9caff', fur: 56 }, black: { hole: '#e9ecfa', line: '#5a6088', cord: '#ffffff', fur: 54 } };   // fur＝毛球大小（冬裝 12-26）
 const FLAKES = Array.from({ length: 70 }, (_, i) => [rnd(0, W), rnd(0, H), rnd(1.2, 4.2), rnd(0, 6.28), i % 3]);
 function snowfall(g) {                                          // 飄雪：越大片越近、掉得越快；她臉前面不放大片的
   g.save(); g.fillStyle = '#fff';
@@ -1374,8 +1375,42 @@ function lamp(g, x, y, w, h, ang, col, k) {
   g.save(); g.translate(x, y); g.rotate(ang); g.globalCompositeOperation = 'source-over';
   g.shadowColor = col; g.shadowBlur = 18 * k; g.fillStyle = col; g.globalAlpha = 0.5 * k; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 6); g.fill(); g.restore();
 }
+// 帽繩末端的燈球（12-26 亞澤：像燈籠魚，動來動去有光影）：繩子是單擺，被她身體的移動帶著甩；顏色與明暗跟天線燈同一組，慢半拍
+const LURE = { th: [0, 0], om: [0, 0], px: [null, null], vx: [0, 0], t: 0, lv: [0.7, 0.7], col: [[...CYAN], [...CYAN]], at: [[0, 0], [0, 0]] };
+const CORDS = [[982, 560, 100, -1, 0], [1106, 560, 108, 1, 2.3]];
+function lureStep() {
+  const dt = Math.min(0.05, Math.max(0, S.t - LURE.t)); LURE.t = S.t; if (!dt) return;
+  CORDS.forEach(([ax, ay], s) => {
+    const x = body(ax, ay)[0] + (S.head.a + GEST.now.a) * 1.6 + GEST.now.yaw * 0.8, v = LURE.px[s] === null ? 0 : (x - LURE.px[s]) / dt, acc = clamp((v - LURE.vx[s]) / dt, -2600, 2600); LURE.px[s] = x; LURE.vx[s] = v;
+    LURE.om[s] += (-46 * LURE.th[s] - 2.3 * LURE.om[s] - acc * 0.011) * dt; LURE.th[s] = clamp(LURE.th[s] + LURE.om[s] * dt, -0.75, 0.75);
+    const c = LED.col[s][1], l = Math.max(...LED.lv[s]), k = 1 - Math.exp(-dt * 7); LURE.lv[s] += (l - LURE.lv[s]) * k; for (let i = 0; i < 3; i++) LURE.col[s][i] += (c[i] - LURE.col[s][i]) * k;
+  });
+}
+const lureRgb = (s, a, up = 0) => `rgba(${LURE.col[s].map((v) => Math.round(255 * Math.min(1, v + (1 - v) * up))).join()},${a})`;
+function lure(g, s, x, y, ang) {                                // 燈球：小蓋子、玻璃球、亮芯
+  const l = LURE.lv[s]; LURE.at[s] = [x, y];
+  g.save(); g.translate(x, y); g.rotate(ang);
+  g.fillStyle = '#2c2858'; g.beginPath(); g.roundRect(-6.5, -14, 13, 7, 3); g.fill();
+  g.shadowColor = lureRgb(s, 1); g.shadowBlur = 8 + 16 * l; g.fillStyle = lureRgb(s, 1, 0.12 * l); g.beginPath(); g.ellipse(0, 0, 10, 10.5, 0, 0, 7); g.fill(); g.shadowBlur = 0;
+  g.strokeStyle = '#2c2858'; g.lineWidth = 1.8; g.stroke();
+  const c = g.createRadialGradient(0, 1, 0, 0, 1, 6.5); c.addColorStop(0, `rgba(255,255,255,${0.3 + 0.6 * l})`); c.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = c; g.beginPath(); g.arc(0, 1, 8, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(-4, -4.5, 2.4, 1.6, -0.7, 0, 7); g.fill(); g.restore();
+}
+const FUR = []; function furBall(g, s, x, y, ang, size) {        // 會發光的毛球：毛是獨立的圖，光用相乘染上去，毛絲還看得見
+  const l = LURE.lv[s], im = IMG.pom, N = 128, h = (N * im.height) / im.width, c = FUR[s] || (FUR[s] = Object.assign(document.createElement('canvas'), { width: N, height: 140 })), q = c.getContext('2d'); LURE.at[s] = [x, y];
+  q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, N, 140); q.drawImage(im, 0, 0, N, h);
+  const m = q.createRadialGradient(64, 68, 4, 64, 68, 66); m.addColorStop(0, '#fff'); m.addColorStop(0.45, lureRgb(s, 0.5 * l, 0.45)); m.addColorStop(1, lureRgb(s, 0.95 * l, 0.2)); q.globalCompositeOperation = 'multiply'; q.fillStyle = m; q.fillRect(0, 0, N, 140);
+  const b = q.createRadialGradient(64, 66, 0, 64, 66, 34); b.addColorStop(0, `rgba(255,255,255,${0.7 * l})`); b.addColorStop(1, 'rgba(255,255,255,0)'); q.globalCompositeOperation = 'source-over'; q.fillStyle = b; q.fillRect(0, 0, N, 140);
+  q.globalCompositeOperation = 'destination-in'; q.drawImage(im, 0, 0, N, h);
+  const k = size / N; g.save(); g.translate(x, y); g.rotate(ang); g.shadowColor = lureRgb(s, 0.95); g.shadowBlur = 5 + 16 * l; g.drawImage(c, -size / 2, (-h * k) / 2, size, 140 * k); g.restore();
+}
+function lureLight(g, s, x, y) {                                // 照在衣服上的光：跟著燈球跑
+  const l = LURE.lv[s], c = g.createRadialGradient(x, y, 4, x, y, 92); c.addColorStop(0, lureRgb(s, 0.62 * l)); c.addColorStop(0.35, lureRgb(s, 0.34 * l)); c.addColorStop(1, lureRgb(s, 0)); g.fillStyle = c; g.beginPath(); g.arc(x, y, 92, 0, 7); g.fill();
+}
+let HALO; const haloTex = () => { if (!HALO) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), d = g.createRadialGradient(64, 64, 0, 64, 64, 64); d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(0.3, 'rgba(255,255,255,.32)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 128, 128); HALO = texture(c); } return HALO; };
 function drawBodyFx(g) {                                        // 胸牌字、帽繩、背帶方塊、頸飾燈
   g.clearRect(0, 0, W, H);
+  LURE.on = false;
   if (newsWear()) { lamp(g, 1046, 527, 16, 10, 0, '#7ff6ff', 0.5 + 0.5 * Math.sin(S.t * 2.4)); return; }   // 西裝和背心沒有胸牌、帽繩、背帶
   const [text, color] = S.badge, bx = 999, by = 601, bw = 93, bh = 30, since = S.t - S.badgeAt;
   g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip(); g.font = '900 20px "Noto Sans TC",sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
@@ -1385,9 +1420,11 @@ function drawBodyFx(g) {                                        // 胸牌字、�
   lamps.forEach(([x, y, c], i) => lamp(g, x, y, 30, 23, -0.46, c, Math.max(0, Math.cos((S.t * 1.6 - (2 - i) / 3) * 6.283)) ** 3 + (S.talk ? 0.35 : 0)));
   lamp(g, 1046, 527, 16, 10, 0, '#7ff6ff', 0.5 + 0.5 * Math.sin(S.t * 2.4));
   const look = CORD_LOOK[S.outfit] || CORD_LOOK[''];
-  [[982, 560, 128, -1, 0], [1106, 560, 136, 1, 2.3]].forEach(([ax, ay, len, side, ph]) => {
+  lureStep(); const tips = [];
+  CORDS.forEach(([ax, ay, len0, side, ph], s) => {
+    const len = look.pom ? len0 + 28 : len0, sw = Math.sin(LURE.th[s]);
     const up = Math.max(0, Math.sin((S.t * 6.283) / 5.2 + ph)) ** 6, pts = [];
-    for (let k = 0; k <= 20; k++) { const q = k / 20, wig = 8 * q ** 1.3 * Math.sin(S.t * 2.4 - q * 4.2 + ph); pts.push([ax + side * (15 * q ** 2 + 28 * up * q ** 2.2) + wig, ay + len * q - 56 * up * q ** 2.6 + 3 * q * Math.sin(S.t * 2.3 + ph)]); }
+    for (let k = 0; k <= 20; k++) { const q = k / 20, wig = len * 1.05 * sw * q ** 1.25 + 5 * q ** 1.3 * Math.sin(S.t * 2.4 - q * 4.2 + ph); pts.push([ax + side * (15 * q ** 2 + 28 * up * q ** 2.2) + wig, ay + len * q - 56 * up * q ** 2.6 + 3 * q * Math.sin(S.t * 2.3 + ph)]); }
     g.fillStyle = look.hole; g.strokeStyle = look.line; g.lineWidth = 2; g.beginPath(); g.arc(ax, ay, 8, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#28124a'; g.beginPath(); g.arc(ax, ay, 4.5, 0, 7); g.fill();
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (const [wd, col] of [[10, look.line], [7, look.cord]]) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
@@ -1397,9 +1434,10 @@ function drawBodyFx(g) {                                        // 胸牌字、�
       g.fillStyle = 'rgba(214,190,206,.45)'; g.beginPath(); g.arc(ex + 2, ey + 5, 6, 0, 7); g.fill();
       return;
     }
-    for (const [wd, col] of [[12, '#3e1e6e'], [9, '#becdf0']]) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(ex, ey); g.stroke(); }
-    g.fillStyle = '#78f0ff'; g.beginPath(); g.arc(ex, ey, 3, 0, 7); g.fill();
+    tips.push([s, ex, ey, Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2]);
   });
+  if (tips.length) { g.save(); g.globalCompositeOperation = 'destination-over'; for (const [s, x, y] of tips) lureLight(g, s, x, y); g.restore(); for (const t of tips) (look.fur ? furBall : lure)(g, ...t, look.fur); }
+  LURE.on = tips.length > 0;
 }
 const BARS = [[868, 190, 22, 0, 0, 0], [1247, 262, 17, 1, 0, 1.7], [880, 420, 14, 2, 1, 3.1], [1236, 196, 19, 3, 1, 4.4], [1252, 470, 25, 0, 1, 2.2], [846, 560, 18, 1, 0, 5.3], [905, 128, 12, 2, 0, 0.9]];
 const PAL = ['#8cf0f5', '#fa91eb', '#c396ff', '#a0ffd7'];
@@ -1500,6 +1538,7 @@ function frame(dt) {
     draw(TEX[worn('body')], A.at[worn('body')], { move: body, n: 8, ...look });
     if (newsWear() === 'reporter') { const [ox, oy] = A.at.body_reporter; for (const [x, y, w] of [[196.5, 83.5, 52], [268, 209.5, 47]]) draw(gnnTex(), [ox + x - w / 2, oy + y - w * 0.465, w, w * 0.93], { move: body, n: 4, ...look }); }   // 麥克風牌、記者證
     drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: body, n: 8 });
+    if (LURE.on) for (const s of [0, 1]) { const [x, y] = LURE.at[s]; draw(haloTex(), [x - 70, y - 70, 140, 140], { move: body, n: 2, additive: true, alpha: 0.5 * LURE.lv[s], tint: LURE.col[s] }); }   // 燈球外圈的光暈
     const part = (name) => draw(TEX[name], A.at[name], { move: headMove, n: name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
     part(worn('head')); drawLeds(worn('head'), headMove, look);
     const own = OWN_MOUTH.has(expr) && (STRETCH_MOUTH.has(expr) ? speaking : S.mouth !== 'closed');
@@ -1982,6 +2021,7 @@ const liveApi = {
 /* ---------- 啟動 ---------- */
 const XMAS_ALL = ['聖誕橋段（整段）', ...XMAS];
 const BUTTONS = {
+  衣服: [['平常', ''], ['黑底白刷毛', 'black'], ['白色羊羔絨', 'snow'], ['白色厚毛邊', 'cloud'], ['白色長毛', 'fox'], ['聖誕裝', 'xmas']].map(([t, o]) => [t, () => { S.outfit = o; S.glitch = 0.2; }, () => (S.outfit || '') === o]),
   聖誕: [...XMAS_ALL.concat(XMAS_SMALL).map((k) => [k, () => { reset(); S.outfit = 'xmas'; MOVES[k](); }]), ['穿聖誕裝', () => { reset(); S.outfit = 'xmas'; }], ['聖誕房間', () => { S.xmasRoom = !S.xmasRoom; }, () => S.xmasRoom], ['換回平常', () => { reset(); S.outfit = ''; }]],
   招式: Object.keys(MOVES).filter((k) => !NEW_SMALL.includes(k) && !NEW_BIG.includes(k) && !XMAS_ALL.includes(k) && !XMAS_SMALL.includes(k)).map((k) => [k, () => { reset(); MOVES[k](); }]),
   表情: Object.entries({ shy: '臉紅', surprise: '驚訝', dizzy: '眼睛轉圈', pout: '鼓臉', cry: '快哭', angry: '小生氣', huff: '氣鼓鼓', sulk: '委屈生氣', rage: '氣炸', smug: '得意', star: '星星眼', flat: '無言', wink: '眨單眼', sleepy: '愛睏', shock: '被電' }).map(([k, n]) => [n, () => { reset(); face(k, 4); }]),
@@ -1992,7 +2032,7 @@ const BUTTONS = {
 if (!LIVE_MODE) for (const [title, list] of Object.entries(BUTTONS)) {
   const row = document.createElement('div'); row.className = 'row'; row.innerHTML = `<em>${title}</em>`;
   for (const [name, fn] of list) { const b = document.createElement('button'); b.textContent = name; b.onclick = fn; row.append(b); }
-  if (title === '天線燈' || title === '小動作') $('panel').prepend(row); else $('panel').append(row);
+  if (title === '天線燈' || title === '小動作' || title === '衣服') $('panel').prepend(row); else $('panel').append(row);
 }
 if (!LIVE_MODE) $('form').onsubmit = (e) => { e.preventDefault(); const m = $('msg').value.trim(); if (!m) return; chat($('name').value.trim() || '路人', m); $('msg').value = ''; };
 if (!LIVE_MODE) $('stop').onclick = reset;
@@ -2024,7 +2064,7 @@ if (!LIVE_MODE) {
   }
 }
 
-const names = Object.keys(A.img).filter((n) => !PET_ONLY || (/^(body|head|expr_|eyes_|mouth_|pose_|nobrow|brow_)/.test(n) && !/_xmas$|^head_/.test(n)));   // 桌寵只載角色的圖
+const names = Object.keys(A.img).filter((n) => !PET_ONLY || (/^(body|head|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n) && !/_xmas$|^head_/.test(n)));   // 桌寵只載角色的圖
 let pending = names.length;
 function start() {
   dotTex = texture(DOT);

@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_24df2382faba3eb5fc766caa",
+ "prompt": "Edit reference image 1. Change only her clothes. Inverted-colour winter edition of the same oversized hoodie. Everything that is light lavender-blue fabric in image 1 (body, sleeves, outside of the hood, cuffs) becomes deep charcoal black fabric, almost pure black, with soft cool dark-navy highlights on the folds so the shape stays readable. Everything that is dark purple in image 1 (the sleeve stripes, the small square mark on the sleeve, the inside lining of the hood) becomes thick fluffy snow-white brushed fleece with a visible soft fuzzy pile and fuzzy edges that stand out slightly from the black fabric. A band of the white fluffy lining also shows along the hood opening. The drawstrings become white cords ending in small fluffy white pom-poms. The scattered pixel patches on the sleeves stay as pink and cyan glowing pixels. The pixel cat print stays white with pink and cyan and gets a white outline so it reads on black. The black badge with red ERROR letters, the pixel cat print, the diagonal dark strap with its pink and blue dice cubes and the black choker with cyan light stay the same and in the same places. The black stays neutral and dark, not purple; the white fleece stays clean bright snow white. Pose, face, expression, hair, hair clips and both antennas stay exactly as in image 1. Same character, same face, same hair colours, same line art and soft anime colouring, same size, same position, same framing, on a flat solid pure green #00FF00 background with clean edges. ",
+ "refs": [
+  "full_in.png"
+ ]
+}

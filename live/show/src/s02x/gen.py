@@ -45,7 +45,7 @@ for k in ('body_reporter', 'body_reporter_b'):
             "The arm at the left side of the picture is bent and its hand comes up in front of the chest, holding a black handheld microphone upright with a natural closed grip, exactly one hand with four fingers and a thumb wrapped around the handle. The round foam top of the microphone is just below the chin, at the height of the choker and a little to the left of the neck, and does not cover the neck. Around the microphone neck is a plain blank red cube-shaped microphone flag whose flat square front faces the viewer. The other arm hangs down, no other hand visible. " + NEWS_KEEP)
 def gen(k):
     refs, prompt = P[k]
-    refs = [r[2:] if r.startswith('X/') else SRC + r for r in refs]
+    refs = [r[2:] if r.startswith('X/') else r if r.startswith('/') else SRC + r for r in refs]   # 絕對路徑照用（冬裝 s02w 用）
     tag = Q._queue()
     try:
         job = Q.call('POST', '/v1/images/jobs', {'prompt': prompt, 'size': '1024x1536' if k.startswith('hole') else '1536x1024', 'quality': 'high', 'count': 1, **({'reference_images_base64': [b64(r) for r in refs]} if refs else {})})['id']
