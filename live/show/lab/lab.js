@@ -1354,9 +1354,9 @@ if (window.LAB_LIVE) S.newsOwn = true;
 const reporting = () => S.layout === 'news' && S.wear === 'reporter';   // 連線現場（不管穿哪套）
 const FOX_SHIFT = () => (S.outfit === 'fox' && !newsWear() ? 98 : 0);   // 白色長毛的圖只畫到右緣，連線時人往右移，切口才不會露出來
 const newsWear = () => (S.layout === 'news' && !S.newsOwn && TEX.body_anchor && TEX.body_reporter ? S.wear || 'anchor' : '');
-// 眉毛自己一層（12-28）：所有表情圖都把眉毛補掉了，由這裡照 A.brows 的形狀畫，任何表情都能配任何眉毛，換表情時眉形滑過去。
+// 眉毛自己一層（12-28）：所有表情圖都沒有眉毛，由這裡照 A.brows 的形狀畫，任何表情都能配任何眉毛，換表情時眉形滑過去。
 // S.brow＝指定眉毛（表情名稱，或 '左|右' 兩邊不同，例如 'angry|worry'）；沒指定就用那張表情自己的眉毛。
-// 說話有力就抬、眨眼和笑會跟著動，歪頭時一高一低。平常的頭另外要 nobrow（把畫死的那對補掉）和 brow_hair（瀏海髮線蓋在眉毛上，只跟著頭動）
+// 說話有力就抬、眨眼和笑會跟著動，歪頭時一高一低。平常的臉另外要 brow_hair（瀏海髮線蓋在眉毛上，只跟著頭動）
 const BROW = { l: 0, r: 0, t: -9, cur: null, last: '', c: null, tex: null, at: [928, 296, 200, 116], z: 4 };
 function brows(eye, look, face, onHead) {
   const B = A.brows; if (!B || !TEX.nobrow) return;                 // 圖沒載到就維持頭上原本畫的那對，不要出現黑塊
@@ -1378,7 +1378,6 @@ function brows(eye, look, face, onHead) {
     }
     BROW.tex = texture(BROW.c, BROW.tex || undefined);
   }
-  if (onHead) draw(TEX.nobrow, A.at.nobrow, { move: headMove, n: 16, ...look });
   draw(BROW.tex, BROW.at, { move: headMove, n: 16, ...look });
   if (onHead && TEX.brow_hair) draw(TEX.brow_hair, A.at.brow_hair, { move: headMove, n: 16, ...look });
 }
@@ -1600,9 +1599,10 @@ function frame(dt) {
     const part = (name) => draw(TEX[name], A.at[name], { move: headMove, n: name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
     part(worn('head')); drawLeds(worn('head'), headMove, look);
     const own = OWN_MOUTH.has(expr) && (STRETCH_MOUTH.has(expr) ? speaking : S.mouth !== 'closed');
+    if (TEX.nobrow) part('nobrow');                                 // 乾淨的頭髮與額頭墊在下面；之後每張臉在頭髮的位置都是透明的，眨眼、換表情動不到頭髮（12-28）
     if (expr) part('expr_' + expr + (own ? '_nm' : ''));
     const look0 = eyesOnly ?? eyes;
-    if (!expr && look0 !== 'open') part('eyes_' + look0);
+    if (!expr) part('eyes_' + look0);
     brows(look0, look, face0, !expr);
     if (own && STRETCH_MOUTH.has(expr)) {
       stretch(expr, headMove);

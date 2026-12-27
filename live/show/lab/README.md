@@ -9,8 +9,9 @@ python3 ../src/restore.py                        # WebP 原圖轉回 PNG
 PYTHONPATH=../src/s02 python3 export.py          # 匯出圖層與房間素材到 assets/
 python3 mouths.py                                 # 接著跑：自帶漫畫嘴的表情做補臉版與可開合的嘴（12-22）
 (cd ../src/s02 && python3 expr_nobrow.py 名稱)      # 新表情先放 src/s02/expr/，這支在 .11 重生成「沒有眉毛」的 expr_nb/（12-28）。表情圖一律不畫眉毛，不用程式擦、補
+(cd ../src/s02 && python3 face_layers.py 名稱)       # 再重生成「臉上沒有頭髮」的 layers/（12-28）。圖層由下到上：臉 → 側髮 → 眼睛睫毛 → 瀏海 → 眉毛；頭髮只有 layers/hair 一份，合成在 face_hair.py
 python3 face_one.py 名稱                          # 再匯出一個表情（不給名稱＝全部），之後跑 mouths.py 名稱；新表情要在 brow_shapes.json 加同名眉形
-python3 face_one.py --brows                      # 重做平常臉的 nobrow、brow_hair，並把 brow_shapes.json 寫進 assets.json
+python3 face_one.py --brows                      # 重做平常臉：nobrow（乾淨的頭髮與額頭，墊在每張臉下面）、eyes_*、brow_hair，並把 brow_shapes.json 寫進 assets.json
                                                  # 眉毛是獨立一層：LAB.brow('worry') 換眉毛、LAB.brow('angry|worry', 2) 左右不同維持 2 秒；換表情會還原。姿勢圖的眉毛還是畫死的
 python3 recolor.py 檢查圖.jpg                     # 衣服調回定稿的冰藍白（12-26）；加了新姿勢圖要跑，原圖在 src/color_orig
 python3 leds.py                                   # 量天線燈片的外框；加了新的頭部圖、姿勢圖要重跑（12-26）
