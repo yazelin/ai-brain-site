@@ -27,7 +27,7 @@ async function loadLab(petCanvas) {
   const assets = await (await fetch(new URL('assets.json', ASSET_DIR))).json();
   for (const k of Object.keys(assets.img)) assets.img[k] = new URL(assets.img[k], ASSET_DIR).href;
   window.ASSETS = assets;
-  if (petCanvas) { window.LAB_PET = true; window.LAB_OUTFIT = petOutfit(); window.LAB_CANVAS = petCanvas.id; } else window.LAB_LIVE = true;
+  if (petCanvas) { window.LAB_PET = true; window.LAB_CANVAS = petCanvas.id; } else window.LAB_LIVE = true;
   await new Promise((resolve, reject) => {
     window.addEventListener('lab-ready', resolve, { once: true });
     const s = document.createElement('script');
@@ -38,7 +38,8 @@ async function loadLab(petCanvas) {
   return window.LAB;
 }
 
-export async function mountLabPet(canvas, { doc = document, pet = false } = {}) {
+export async function mountLabPet(canvas, { doc = document, pet = false, byDate = false } = {}) {
+  if (byDate) { window.LAB_LEAN = true; window.LAB_OUTFIT = petOutfit(); }   // 首頁用：照日期穿、只載那一套
   if (pet) {
     canvas.width = 1280; canvas.height = 720;      // lab.js 照 1280×720 畫
     if (!doc.getElementById('bubble')) { const b = doc.createElement('div'); b.id = 'bubble'; b.hidden = true; b.style.display = 'none'; doc.body.append(b); }

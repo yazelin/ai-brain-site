@@ -1839,7 +1839,7 @@ function useOldRig(){
   }).catch(e=>console.warn('桌寵骨架載入失敗，維持靜態圖',e));
 }
 if(matchMedia('(max-width:600px)').matches){ /* 手機版不放桌寵 */ }
-else import('./live/lab-pet.js').then(({mountLabPet})=>mountLabPet(document.getElementById('pet-canvas'),{pet:true}))
+else import('./live/lab-pet.js').then(({mountLabPet})=>mountLabPet(document.getElementById('pet-canvas'),{pet:true,byDate:true}))
   .then(handle=>useRig(handle,true))
   .catch(e=>{console.warn('新角色載入失敗，退回舊骨架',e);useOldRig();});
 

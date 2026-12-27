@@ -2086,14 +2086,17 @@ if (!LIVE_MODE) {
   }
 }
 
-// 首頁桌寵、公開的直播頁只載身上這套衣服（四套全載首頁會從 3 MB 變 7.5 MB）；開播（broadcast=1）、出片、試玩台要當場換裝，照舊全載
+// 首頁桌寵、公開的直播頁（window.LAB_LEAN）只載身上這套衣服，四套全載首頁會從 3 MB 變 7.5 MB。
+// 沒設 LAB_LEAN 就全載：開播、試玩台要當場換裝；GNN、GG、小劇場的 film.cjs 用桌寵模式出片，衣服是載入後才指定的
 const suitOf = (n) => (n.match(/_(xmas|black|fox|snow|cloud)(_nm)?$/) || [])[1];
 const needed = (n) => {
   if (n === 'mouth_hold_xmas') return true;                      // 每套衣服閉嘴微笑都用這張
   const suit = suitOf(n);
-  if ((PET_ONLY || window.LAB_LEAN) && suit && suit !== S.outfit) return false;
+  if (PET_ONLY && !/^(body|head|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n)) return false;   // 桌寵只要角色的圖
+  if (!window.LAB_LEAN) return true;
+  if (suit && suit !== S.outfit) return false;
   if (!PET_ONLY) return true;
-  if (!/^(body|head|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n) || /^body_(anchor|reporter)/.test(n) || (/^head_/.test(n) && !suit)) return false;
+  if (/^body_(anchor|reporter)/.test(n) || (/^head_/.test(n) && !suit)) return false;
   const nm = n.endsWith('_nm') ? '_nm' : '', worn = `${n.slice(0, n.length - nm.length)}_${S.outfit}${nm}`;
   return !(S.outfit && !suit && /^(body$|head$|pose_|mouth_)/.test(n) && A.img[worn]);   // 有這套衣服的版本，就不載平常的
 };
