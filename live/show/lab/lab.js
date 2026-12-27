@@ -409,7 +409,7 @@ function updateCam(dt) {
   let z = 1, fx = 640, fy = 360, tx = 640, ty = 360;
   if (!PET_ONLY) {
     const close = closeOn();
-    if (close) { [fx, fy] = herRaw(1040, 372); z = 1.5; tx = 700; ty = 330; if (newsWear() === 'reporter') { [fx, fy] = herRaw(1040, 722); z = 1.16; tx = 930; ty = 692; } }   // 記者連線用半身中景，麥克風和記者證要看得到
+    if (close) { [fx, fy] = herRaw(1040, 372); z = 1.5; tx = 700; ty = 330; if (reporting()) { [fx, fy] = herRaw(1040, 722); z = 1.16; tx = 930 + FOX_SHIFT(); ty = 692; } }   // 記者連線用半身中景，麥克風和記者證要看得到
     if (camPunch && S.t < camPunch.until) {
       if (!close) { [fx, fy] = herRaw(1040, 400); tx = fx; ty = fy; }
       z *= camPunch.z;
@@ -578,6 +578,20 @@ function newsDesk(g) {                                           // 她前面的
   g.fillStyle = '#e8294f'; g.beginPath(); g.roundRect(880, 664, 94, 14, 4); g.fill();
   txt(g, 'GNN', 927, 671, 13, '#fff', '#7a0020', 2); gnnCat(g, 858, 669, 24); g.textAlign = 'left'; g.font = '700 14px "Noto Sans TC",sans-serif'; g.fillStyle = '#cfe6ff'; g.fillText('格莉奇新聞台', 984, 671);
   g.restore();
+}
+// 穿自己的衣服連線時，另畫一隻同款袖子的手，從下面舉起台標麥克風（圖跟 GNN 每日新聞同一組）。沒有配對圖的衣服就不畫
+const MIC = {};
+function micHand(g) {
+  const o = S.outfit || 'plain';
+  if (!['plain', 'black', 'fox', 'xmas'].includes(o) || !/^(https?|file):/.test(new URL(A.img.body, location.href).href)) return;
+  if (!MIC[o]) { MIC[o] = new Image(); MIC[o].src = new URL(`mic_${o}.webp`, new URL(A.img.body, location.href)).href; }
+  if (!MIC[o].complete || !MIC[o].naturalWidth) return;
+  if (!MIC.on || S.t - MIC.seen > 0.5) MIC.on = S.t;
+  MIC.seen = S.t;
+  const w = 300, k = w / 1024, rise = back(clamp((S.t - MIC.on) / 0.35));
+  g.save(); g.translate(818 + FOX_SHIFT(), 376 + 420 * (1 - rise) + 3 * Math.sin(S.t * 2)); g.rotate(0.05 + 0.012 * Math.sin(S.t * 1.6));
+  g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 16; g.drawImage(MIC[o], -w / 2, 0, w, w * 1.5); g.shadowBlur = 0;
+  gnnMark(g, 546 * k - w / 2, (o === 'xmas' ? 447 : 430) * k, 67); g.restore();
 }
 function newsHud(g) {                                            // 下標題、跑馬燈、台標（不跟鏡頭）
   const n = newsNow(), since = S.t - NEWS.at;
@@ -1334,6 +1348,10 @@ function body(x, y) {                                           // 呼吸、左�
 const POSE_FACE = { think: 'flat', point: 'smug', cheeks: 'shy', peace: 'wink', head: 'shock', detective: 'smug', arms: 'pout', cheer: 'star', pray: 'shy', cool: 'smug', panic: 'shock', wait: 'surprise', hold: 'star', wave: 'smile', clap: 'laugh', tehe: 'holdlaugh', wipe: 'happycry', ganba: 'focus' };
 // 新聞台服裝：主播台穿主播裝，連線現場換記者裝（拿麥克風）；離開新聞版面自動換回來
 // S.newsOwn＝新聞台也穿自己選的衣服（S.outfit），不換主播裝、記者裝；沒選過就照節目流程自動換
+// 直播預設穿自己的衣服播新聞（12-27 亞澤：主播裝蓋掉她的帽T，不像她）；試玩台按「主播裝」「記者裝」仍可換
+if (window.LAB_LIVE) S.newsOwn = true;
+const reporting = () => S.layout === 'news' && S.wear === 'reporter';   // 連線現場（不管穿哪套）
+const FOX_SHIFT = () => (S.outfit === 'fox' && !newsWear() ? 98 : 0);   // 白色長毛的圖只畫到右緣，連線時人往右移，切口才不會露出來
 const newsWear = () => (S.layout === 'news' && !S.newsOwn && TEX.body_anchor && TEX.body_reporter ? S.wear || 'anchor' : '');
 // 平常的眉毛是一層：nobrow 把畫死在頭上的那對補成頭髮，再畫會動的左右眉。說話有力就抬、眨眼和笑會跟著動，歪頭時一高一低
 const BROW = { l: 0, r: 0, t: 0 };
@@ -1526,7 +1544,7 @@ function frame(dt) {
   camWorld = false;
   // 她
   const look = { add: S.add, tint: S.room === 'new' ? S.tint.map((v, i) => v * LIGHT.her[i]) : S.tint };
-  const poseImg = S.pose && worn('pose_' + S.pose), noPose = S.hat || newsWear() || (S.outfit && poseImg === 'pose_' + S.pose);
+  const poseImg = S.pose && worn('pose_' + S.pose), noPose = S.hat || newsWear() || reporting() || (S.outfit && poseImg === 'pose_' + S.pose);
   const face0 = noPose ? S.expr || POSE_FACE[S.pose] : S.expr, eyesOnly = face0 === 'smile' ? 'happy' : justSpoke(0.3) ? SPEAK_EYES[face0] : null;   // smile＝笑眼配一般嘴，看劇情開心時用，不吐舌
   const expr = eyesOnly ? null : face0;
   const speaking = S.t - S.talkedAt < 2.5;   // 講完先合著嘴，過一下才回到原本的表情
@@ -1578,8 +1596,8 @@ function frame(dt) {
   if (S.outfit === 'xmas') snowfall(g);
   drawProp(g);
   if (S.layout === 'ghost') ghostMood(g);
-  if (S.layout === 'news') { if (!(closeA > 0)) newsDesk(g); if (!(closeA > 0) || newsWear() === 'reporter') newsHud(g); }
-  if (closeA > 0 && newsWear() !== 'reporter') closeupHud(g, closeA);
+  if (S.layout === 'news') { if (!(closeA > 0)) newsDesk(g); if (reporting() && !newsWear()) micHand(g); if (!(closeA > 0) || reporting()) newsHud(g); }
+  if (closeA > 0 && !reporting()) closeupHud(g, closeA);
   FX = FX.filter((e) => S.t < e.start + e.dur);
   const lk = smooth(S.lk), hz = 1 + (big.her - 1) * lk, hx = 1025 + (1272 - 215 * big.her - 1025) * lk;   // 跟 body() 同一組縮放
   for (const e of FX) if (S.t >= e.start) {
