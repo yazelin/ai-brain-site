@@ -32,12 +32,17 @@ SHEETS = {'lock_a': 'Two locks: the cheek lock at the picture left and the cheek
 SKIN = ("Edit reference image 1 into the face layer of a 2D puppet rig, the layer that lies under the hair. Change one thing: the bangs and the side locks in front of the face are taken off, so the whole face lies open: smooth plain skin from the jaw over the cheeks, temples and forehead up to the top of the head, without eyebrows and without any hair or hair shadow in front of the skin. The complete eyes are visible, including the full outer corners and eyelash tips that the hair touched before. The hair behind the head stays. ")
 SAME = ("The bare forehead, temples, skin colour and shading are the same as in reference image 2, which shows the same girl's face layer; take only the skin from image 2. Her eyes, mouth and whole facial expression come from image 1 and stay exactly as they are there. ")
 KEEP = ("The eyes, irises, highlights, eyelashes, eyelid creases, nose, mouth, blush, tears, sweat drops, the cyan pixel stickers on the cheek, face outline, neck and clothes stay at exactly the same position, size and angle with the same line style and colours as in image 1, on the flat green background. Cute polished anime style.")
-def src(k): return 'layers/head_src.png' if k.startswith('head_') else 'expr_nb/base.png' if k in ('hair', 'bangs', 'side', 'open') else f'{k}.png' if k in ('half', 'blink', 'happy') else f'expr_nb/{k}.png'
+# np_*：同一張臉，連臉頰的青色像素塊也拿掉（12-28 亞澤：像素塊改由程式畫，可以變愛心）。一樣從原圖重生
+NOPIX = " One more part is on another layer: the small cyan pixel squares on the cheek, together with the tiny blue heart below the eye. In this picture that cheek is plain smooth skin with the same soft blush as the other cheek, and the lower eyelashes above it stay complete. The sides of the face meet the hair directly, as in image 1."
+def src(k): return src(k[3:]) if k.startswith('np_') else 'layers/head_src.png' if k.startswith('head_') else 'expr_nb/base.png' if k in ('hair', 'bangs', 'side', 'open') else f'{k}.png' if k in ('half', 'blink', 'happy') else f'expr_nb/{k}.png'
 def gen(name):
     k = re.sub(r'_\d$', '', name); refs = [src(k)]; prompt = STRAND + SHEETS[k] if k in SHEETS else ONLY.get(k) or SKIN + KEEP
     if k in SHEETS: refs = ['layers/head_hair.png', f'layers/{k}_guide.png']
     if k in ('head_bald', 'head_bare'): refs.append('layers/open.png')
     if k not in ONLY and k not in SHEETS and k != 'open': refs.append('layers/open.png'); prompt = SKIN + SAME + KEEP
+    if k.startswith('np_'):
+        prompt = SKIN + (SAME if k != 'np_open' else '') + KEEP.replace('the cyan pixel stickers on the cheek, ', '') + NOPIX; refs = [src(k)] + (['layers/np_open.png'] if k != 'np_open' else [])
+        assert 'cyan pixel stickers' not in prompt
     tag = Q._queue()
     try:
         job = Q.call('POST', '/v1/images/jobs', {'prompt': prompt, 'size': '1024x1024', 'quality': 'high', 'count': 1, 'reference_images_base64': [b64(r) for r in refs]})['id']; t = time.time()

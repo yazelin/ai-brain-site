@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_84e157825e77f5db8076927e",
+ "prompt": "Edit reference image 1 into the face layer of a 2D puppet rig, the layer that lies under the hair. Change one thing: the bangs and the side locks in front of the face are taken off, so the whole face lies open: smooth plain skin from the jaw over the cheeks, temples and forehead up to the top of the head, without eyebrows and without any hair or hair shadow in front of the skin. The complete eyes are visible, including the full outer corners and eyelash tips that the hair touched before. The hair behind the head stays. The bare forehead, temples, skin colour and shading are the same as in reference image 2, which shows the same girl's face layer; take only the skin from image 2. Her eyes, mouth and whole facial expression come from image 1 and stay exactly as they are there. The eyes, irises, highlights, eyelashes, eyelid creases, nose, mouth, blush, tears, sweat drops, face outline, neck and clothes stay at exactly the same position, size and angle with the same line style and colours as in image 1, on the flat green background. Cute polished anime style. One more part is on another layer: the small cyan pixel squares on the cheek. In this picture that cheek is plain smooth skin with the same soft blush as the other cheek, and the lower eyelashes above it stay complete. The sides of the face meet the hair directly, as in image 1.",
+ "refs": [
+  "expr_nb/shy.png",
+  "layers/np_open.png"
+ ]
+}

@@ -67,8 +67,19 @@ const OWN_MOUTH = new Set(['smug', 'star', 'angry', 'shock', 'shy', 'cry', 'surp
 const STRETCH_MOUTH = new Set(['star', 'angry', 'rage', 'shock', 'surprise', 'laugh', 'relief', 'worry', 'blank']);
 const SMALL_MOUTH = new Set(['huff', 'sulk', 'holdlaugh', 'grudge', 'guilty', 'focus', 'confused']);   // 嘴抿著的表情，說話時嘴張小一點
 // 姿勢圖也照同一套：張嘴的拉開壓扁，一條線的疊一般嘴型。值是 mouths.py 切出來的嘴
-const POSE_STRETCH = new Set(['', '_xmas', '_black', '_fox'].flatMap((o) => ['cheer', 'head', 'peace', 'wait', 'wave', 'clap'].map((q) => q + o)));
-const SMILE_REST = new Set(['star', 'laugh', 'relief', ...['', '_xmas', '_black', '_fox'].flatMap((o) => ['cheer' + o, 'peace' + o, 'wave' + o, 'clap' + o])]);   // 合嘴時換成微笑線
+// 衣服總表（12-28）：新增一套只在這裡加一行。name＝按鈕名稱；cord＝帽繩顏色與毛球大小（fur）；shiftX＝記者連線時往右移多少（圖靠右切齊的寬衣服才要）。
+// 素材用檔名對應：body_<代號> 必備，pose_<姿勢>_<代號> 可以慢慢補。規格與檢查見 衣服標準.md、wear_check.py
+const WEAR = {
+  '': { name: '平常', cord: { hole: '#c4cdf4', line: '#2c2858', cord: '#625ba0' } },
+  black: { name: '黑底白刷毛', cord: { hole: '#e9ecfa', line: '#5a6088', cord: '#ffffff', fur: 54 } },
+  snow: { name: '白色羊羔絨', cord: { hole: '#f4f6ff', line: '#a9b4e0', cord: '#ffffff', fur: 54 } },
+  cloud: { name: '白色厚毛邊', cord: { hole: '#f4f6ff', line: '#a9b4e0', cord: '#eaf3ff', fur: 58 } },
+  fox: { name: '白色長毛', cord: { hole: '#f6f0ff', line: '#a99bdc', cord: '#d9caff', fur: 56 }, shiftX: 98 },
+  xmas: { name: '聖誕裝', cord: { hole: '#e9dfe6', line: '#7a5a66', cord: '#fff6f4', fur: 46 } },
+};
+const WEAR_SUFFIX = Object.keys(WEAR).map((o) => (o ? '_' + o : ''));
+const POSE_STRETCH = new Set(WEAR_SUFFIX.flatMap((o) => ['cheer', 'head', 'peace', 'wait', 'wave', 'clap'].map((q) => q + o)));
+const SMILE_REST = new Set(['star', 'laugh', 'relief', ...WEAR_SUFFIX.flatMap((o) => ['cheer' + o, 'peace' + o, 'wave' + o, 'clap' + o])]);   // 合嘴時換成微笑線
 const OPEN = { a: 1.05, o: 0.85, e: 0.65, i: 0.4, u: 0.5, closed: 0 };   // 張開幾成；從合嘴到全開都要有，不然看起來一直張著講（12-23）
 let FX = [];                     // 進行中的效果
 let timeline = [];               // 排好時間的動作
@@ -410,7 +421,7 @@ function updateCam(dt) {
   let z = 1, fx = 640, fy = 360, tx = 640, ty = 360;
   if (!PET_ONLY) {
     const close = closeOn();
-    if (close) { [fx, fy] = herRaw(1040, 372); z = 1.5; tx = 700; ty = 330; if (reporting()) { [fx, fy] = herRaw(1040, 722); z = 1.16; tx = 930 + FOX_SHIFT(); ty = 692; } }   // 記者連線用半身中景，麥克風和記者證要看得到
+    if (close) { [fx, fy] = herRaw(1040, 372); z = 1.5; tx = 700; ty = 330; if (reporting()) { [fx, fy] = herRaw(1040, 722); z = 1.16; tx = 930 + WEAR_SHIFT(); ty = 692; } }   // 記者連線用半身中景，麥克風和記者證要看得到
     if (camPunch && S.t < camPunch.until) {
       if (!close) { [fx, fy] = herRaw(1040, 400); tx = fx; ty = fy; }
       z *= camPunch.z;
@@ -590,7 +601,7 @@ function micHand(g) {
   if (!MIC.on || S.t - MIC.seen > 0.5) MIC.on = S.t;
   MIC.seen = S.t;
   const w = 300, k = w / 1024, rise = back(clamp((S.t - MIC.on) / 0.35));
-  g.save(); g.translate(818 + FOX_SHIFT(), 376 + 420 * (1 - rise) + 3 * Math.sin(S.t * 2)); g.rotate(0.05 + 0.012 * Math.sin(S.t * 1.6));
+  g.save(); g.translate(818 + WEAR_SHIFT(), 376 + 420 * (1 - rise) + 3 * Math.sin(S.t * 2)); g.rotate(0.05 + 0.012 * Math.sin(S.t * 1.6));
   g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 16; g.drawImage(MIC[o], -w / 2, 0, w, w * 1.5); g.shadowBlur = 0;
   gnnMark(g, 546 * k - w / 2, (o === 'xmas' ? 447 : 430) * k, 67); g.restore();
 }
@@ -1352,7 +1363,7 @@ const POSE_FACE = { think: 'flat', point: 'smug', cheeks: 'shy', peace: 'wink', 
 // 直播預設穿自己的衣服播新聞（12-27 亞澤：主播裝蓋掉她的帽T，不像她）；試玩台按「主播裝」「記者裝」仍可換
 if (window.LAB_LIVE) S.newsOwn = true;
 const reporting = () => S.layout === 'news' && S.wear === 'reporter';   // 連線現場（不管穿哪套）
-const FOX_SHIFT = () => (S.outfit === 'fox' && !newsWear() ? 98 : 0);   // 白色長毛的圖只畫到右緣，連線時人往右移，切口才不會露出來
+const WEAR_SHIFT = () => (!newsWear() && WEAR[S.outfit]?.shiftX) || 0;   // 白色長毛的圖只畫到右緣，連線時人往右移，切口才不會露出來
 const newsWear = () => (S.layout === 'news' && !S.newsOwn && TEX.body_anchor && TEX.body_reporter ? S.wear || 'anchor' : '');
 // 眉毛自己一層（12-28）：所有表情圖都沒有眉毛，由這裡照 A.brows 的形狀畫，任何表情都能配任何眉毛，換表情時眉形滑過去。
 // S.brow＝指定眉毛（表情名稱，或 '左|右' 兩邊不同，例如 'angry|worry'）；沒指定就用那張表情自己的眉毛。
@@ -1383,8 +1394,6 @@ function brows(eye, look, face, onHead) {
 }
 const worn = (name) => name === 'body' && newsWear() ? 'body_' + newsWear() : (name === 'head' && S.hat && TEX['head_' + S.hat]) ? 'head_' + S.hat : wornBase(name);
 const wornBase = (name) => (S.outfit && TEX[`${name}_${S.outfit}`] ? `${name}_${S.outfit}` : name);
-const CORD_LOOK = { '': { hole: '#c4cdf4', line: '#2c2858', cord: '#625ba0' }, xmas: { hole: '#e9dfe6', line: '#7a5a66', cord: '#fff6f4', fur: 46 },
-  snow: { hole: '#f4f6ff', line: '#a9b4e0', cord: '#ffffff', fur: 54 }, cloud: { hole: '#f4f6ff', line: '#a9b4e0', cord: '#eaf3ff', fur: 58 }, fox: { hole: '#f6f0ff', line: '#a99bdc', cord: '#d9caff', fur: 56 }, black: { hole: '#e9ecfa', line: '#5a6088', cord: '#ffffff', fur: 54 } };   // fur＝毛球大小（冬裝 12-26）
 const FLAKES = Array.from({ length: 70 }, (_, i) => [rnd(0, W), rnd(0, H), rnd(1.2, 4.2), rnd(0, 6.28), i % 3]);
 function snowfall(g) {                                          // 飄雪：越大片越近、掉得越快；她臉前面不放大片的
   g.save(); g.fillStyle = '#fff';
@@ -1396,6 +1405,86 @@ function snowfall(g) {                                          // 飄雪：越�
   g.restore();
 }
 const near = (x, y, cx, cy, r) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r));
+// 頭髮自己擺動（12-28 試版）：左側、瀏海、右側各一組彈簧，跟著頭慢半拍；髮根不動，越靠髮尾動越多
+const HAIR = { t: 0, on: 1, g: [{ f: 8.2, z: 0.2 }, { f: 11.5, z: 0.26 }, { f: 7.4, z: 0.19 }].map((o) => ({ ...o, x: null, y: 0, vx: 0, vy: 0, dx: 0, dy: 0 })) };
+function hairStep() {
+  const gap = S.t - HAIR.t; HAIR.t = S.t; const [px, py] = headMove(1026, 330);
+  for (const h of HAIR.g) {
+    if (h.x === null || gap <= 0 || gap > 0.5) { if (h.x === null || gap) { h.x = px; h.y = py; h.vx = h.vy = 0; h.lx = px; h.ly = py; } }
+    else { const n = Math.ceil(gap / 0.008), dt = gap / n; for (let i = 1; i <= n; i++) { const tx = h.lx + ((px - h.lx) * i) / n, ty = h.ly + ((py - h.ly) * i) / n; h.vx += ((tx - h.x) * h.f * h.f - 2 * h.z * h.f * h.vx) * dt; h.vy += ((ty - h.y) * h.f * h.f - 2 * h.z * h.f * h.vy) * dt; h.x += h.vx * dt; h.y += h.vy * dt; } h.lx = px; h.ly = py; }
+    h.dx = 20 * Math.tanh((h.x - px) / 20); h.dy = 12 * Math.tanh((h.y - py) / 12);
+  }
+}
+function hairMove(x, y) {
+  const q = headFast(x, y); if (!HAIR.on) return q;
+  const u = x - 1026, au = Math.abs(u), side = smooth((au - 55) / 45), w = Math.pow(clamp((y - (292 + 18 * side)) / (110 + 125 * side)), 1.5) , out = smooth((au - 105) / 60) * smooth((y - 330) / 90);
+  const L = u < 0 ? side : 0, R = u > 0 ? side : 0, C = 1 - side, [l, c, r] = HAIR.g, dx = L * l.dx + C * c.dx * 0.8 + R * r.dx, dy = L * l.dy + C * c.dy * 0.5 + R * r.dy;
+  const k = Math.max(w, out * 0.6), a = ((S.head.a + GEST.now.a) * Math.PI) / 180, idle = (1.5 + 1.1 * side) * Math.sin(S.t * 1.7 + x * 0.021) + 0.8 * Math.sin(S.t * 2.9 + x * 0.05);
+  return [q[0] + k * (dx * 1.15 + idle - Math.sin(a) * 16 * side), q[1] + k * (dy * 0.9 + Math.cos(S.t * 1.5 + x * 0.03) * 0.8) - out * Math.abs(dx) * 0.12];
+}
+// 每一束一條彈簧：跟著自己那一段頭髮的位置慢半拍，從髮根彎，長度不變；越靠髮尾彎越多。頭歪的時候自然往下垂
+const LOCKS = { t: 0, amp: 1, list: null };
+const WIDE_EYES = new Set(['surprise', 'shock']), WIDE_ROOM = { B3: [-2, 4, 14], B2: [-4, 3, 1] };   // 眼睛瞪大時中間兩束讓開：往右、往左的上限，和先往左移多少點
+function locksStep() {
+  if (!LOCKS.list) LOCKS.list = A.strands.map((s, i) => { const dx = s.t[0] - s.r[0], dy = s.t[1] - s.r[1], len = Math.hypot(dx, dy); return { ...s, i, dx, dy, len, m: [s.r[0] + dx * 0.6, s.r[1] + dy * 0.6], hang: Math.max(0, dy / len), x: null, y: 0, vx: 0, vy: 0, lx: 0, ly: 0, th: 0 }; });
+  const gap = S.t - LOCKS.t; LOCKS.t = S.t; const a = ((S.head.a + GEST.now.a) * Math.PI) / 180;
+  LOCKS.wide = (LOCKS.wide || 0) + ((WIDE_EYES.has(S.expr) ? 1 : 0) - (LOCKS.wide || 0)) * (1 - Math.exp(-Math.max(0, Math.min(gap, 0.5)) * 14));
+  for (const h of LOCKS.list) {
+    const [px, py] = headMove(h.m[0], h.m[1]);
+    if (h.x === null || gap < 0 || gap > 0.5) { h.x = px; h.y = py; h.vx = h.vy = 0; }
+    else if (gap > 0) { const n = Math.ceil(gap / 0.008), dt = gap / n; for (let i = 1; i <= n; i++) { const tx = h.lx + ((px - h.lx) * i) / n, ty = h.ly + ((py - h.ly) * i) / n; h.vx += ((tx - h.x) * h.f * h.f - 2 * h.z * h.f * h.vx) * dt; h.vy += ((ty - h.y) * h.f * h.f - 2 * h.z * h.f * h.vy) * dt; h.x += h.vx * dt; h.y += h.vy * dt; } }
+    h.lx = px; h.ly = py;
+    const lag = (((h.y - py) * h.dx - (h.x - px) * h.dy) / (h.len * h.len)) * 1.5 * LOCKS.amp, idle = (0.9 / Math.sqrt(h.len)) * (0.22 * Math.sin(S.t * (1.2 + h.f * 0.07) + h.i * 1.9) + 0.1 * Math.sin(S.t * (2.1 + h.f * 0.09) + h.i * 2.7));
+    const v = lag - a * 0.45 * h.hang + idle, w = WIDE_ROOM[h.n] ? LOCKS.wide : 0, [lo, hi, off] = w ? h.lim.map((x, i) => x + (WIDE_ROOM[h.n][i] - x) * w).concat(WIDE_ROOM[h.n][2] * w) : [...h.lim, 0], m = (v < 0 ? -lo : hi) / h.len; h.th = off / h.len + m * Math.tanh(v / m);   // 往眼睛那邊的上限比較小
+  }
+}
+// 臉頰的像素塊用程式畫（12-28 亞澤）：平常拼成原本的樣子，換表情時小方塊飛去拼成別的圖案。LAB.cheek('heart', 3) 可以指定
+const CHEEK = { t: 0, cells: null, want: null, until: 0, col: [0.45, 0.85, 0.98], pat: 'base', at: 0 };
+const PIX = {
+  base: { col: [0.45, 0.85, 0.98], big: [[191, 306], [166, 330], [206, 361], [240, 368], [228, 402]] },
+  heart: { col: [1, 0.45, 0.68], beat: 1, rows: ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'] },
+  bang: { col: [1, 0.72, 0.2], rows: ['XXX', 'XXX', 'XXX', 'XXX', '.X.', '...', 'XXX', 'XXX'] },
+  what: { col: [0.62, 0.55, 1], rows: ['.XXXX.', 'XX..XX', '....XX', '...XX.', '..XX..', '......', '..XX..', '..XX..'] },
+  anger: { col: [1, 0.36, 0.36], beat: 1, rows: ['..X.X..', '..X.X..', 'XXX.XXX', '.......', 'XXX.XXX', '..X.X..', '..X.X..'] },
+  spark: { col: [1, 0.76, 0.22], beat: 0.7, rows: ['...X...', '...X...', '..XXX..', 'XXXXXXX', '..XXX..', '...X...', '...X...'] },
+  drop: { col: [0.36, 0.68, 1], rows: ['..X..', '..X..', '.XXX.', 'XXXXX', 'XXXXX', 'XXXXX', '.XXX.'] },
+  zzz: { col: [0.5, 0.62, 1], rows: ['XXXXX', '...XX', '..XX.', '.XX..', 'XX...', 'XXXXX'] },
+  dots: { col: [0.55, 0.62, 0.82], rows: ['XX.XX.XX', 'XX.XX.XX'] },
+};
+const PIX_OF = { happy: 'heart', laugh: 'heart', relief: 'heart', shy: 'heart', wink: 'heart', star: 'spark', smug: 'spark', mischief: 'spark', surprise: 'bang', shock: 'bang', confused: 'what', dizzy: 'what', angry: 'anger', rage: 'anger', huff: 'anger',
+  cry: 'drop', happycry: 'drop', worry: 'drop', guilty: 'drop', sleepy: 'zzz', flat: 'dots', blank: 'dots', wry: 'dots', sulk: 'dots' }, PIX_N = 28, PIX_S = 3.9;
+for (const p of Object.values(PIX)) {
+  if (p.big) p.pts = p.big.flatMap(([x, y]) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [845.276 + 0.35044 * (180 + x / 1.1765) + (a * 0.976 + b * 0.218) * PIX_S * 0.5, 251.267 + 0.35044 * (280 + y / 1.1765) + (b * 0.976 - a * 0.218) * PIX_S * 0.5]));
+  else p.pts = p.rows.flatMap((r, j) => [...r].map((c, i) => [c, i, j]).filter((v) => v[0] === 'X').map(([, i, j]) => [991 + (i - (r.length - 1) / 2) * PIX_S, 466 + (j - (p.rows.length - 1) / 2) * PIX_S]));
+}
+let WHITE = null;
+function cheekDraw(st, look) {
+  if (!WHITE) { const c = document.createElement('canvas'); c.width = c.height = 2; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 2, 2); WHITE = texture(c); }
+  const dt = Math.min(0.1, Math.max(0, S.t - CHEEK.t)); CHEEK.t = S.t; const name = CHEEK.want && S.t < CHEEK.until ? CHEEK.want : PIX_OF[st] || 'base', P = PIX[name];
+  if (name !== CHEEK.pat) { CHEEK.pat = name; CHEEK.at = S.t; }
+  if (!CHEEK.cells) CHEEK.cells = Array.from({ length: PIX_N }, (_, i) => ({ x: P.pts[i % P.pts.length][0], y: P.pts[i % P.pts.length][1], d: ((i * 7) % PIX_N) / PIX_N * 0.22 }));
+  const k = 1 - Math.exp(-dt * 9); for (let j = 0; j < 3; j++) CHEEK.col[j] += (P.col[j] - CHEEK.col[j]) * k;
+  const age = S.t - CHEEK.at, b = P.beat ? 1 + 0.13 * P.beat * Math.pow(Math.max(0, Math.sin(S.t * 6.6)), 3) : 1, slot = Math.floor(S.t * 12), glitch = !P.beat && Math.sin(Math.floor(S.t / 2.7) * 12.9) > -0.4 && S.t % 2.7 < 0.25, ang = name === 'base' ? -0.22 : -0.1, co = Math.cos(ang), si = Math.sin(ang);
+  CHEEK.cells.forEach((c, i) => {
+    const [tx, ty] = P.pts[i % P.pts.length]; if (age > c.d) { const e = 1 - Math.exp(-dt * 13); c.x += (tx - c.x) * e; c.y += (ty - c.y) * e; }
+    let x = c.x, y = c.y; if (glitch && ((Math.floor(i / 4) * 5 + slot) % 4 === 0)) x += (slot % 2 ? 3.9 : -3.9);
+    if (name !== 'base') { const ox = x - 991, oy = y - 466; x = 991 + (ox * co - oy * si) * b; y = 466 + (ox * si + oy * co) * b; }
+    const h = (PIX_S * b) / 2 + 0.12, a2 = -0.22 * (name === 'base' ? 1 : 0.45), c2 = Math.cos(a2), s2 = Math.sin(a2), tw = 0.94 + 0.06 * Math.sin(S.t * 3 + i * 1.7);
+    draw(WHITE, [x - h, y - h, h * 2, h * 2], { move: (px, py) => headFast(x + (px - x) * c2 - (py - y) * s2, y + (px - x) * s2 + (py - y) * c2), n: 1, ...look, tint: CHEEK.col.map((v, j) => v * tw * (look.tint ? look.tint[j] : 1)) });
+  });
+}
+// 頭髮分層後一格要變形上萬個點：每格先算一張格點表，各層查表內插（畫面差不到半點，省一半以上時間）
+const HM = { x0: 684, y0: 108, s: 12, w: 52, h: 42, d: new Float64Array(52 * 42 * 2) };
+function headTable() { const { x0, y0, s, w, h, d } = HM; let k = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = headMove(x0 + i * s, y0 + j * s); d[k++] = q[0]; d[k++] = q[1]; } }
+function headFast(x, y) {
+  const u = (x - HM.x0) / HM.s, v = (y - HM.y0) / HM.s, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= HM.w - 1 || j >= HM.h - 1) return headMove(x, y);
+  const a = u - i, b = v - j, p = (j * HM.w + i) * 2, q = p + HM.w * 2, d = HM.d, A0 = (1 - a) * (1 - b), A1 = a * (1 - b), A2 = (1 - a) * b, A3 = a * b;
+  return [d[p] * A0 + d[p + 2] * A1 + d[q] * A2 + d[q + 2] * A3, d[p + 1] * A0 + d[p + 3] * A1 + d[q + 1] * A2 + d[q + 3] * A3];
+}
+const lockMove = (h) => (x, y) => {
+  const rx = x - h.r[0], ry = y - h.r[1], s = clamp((rx * h.dx + ry * h.dy) / (h.len * h.len), 0, 1.15), a = h.th * Math.pow(s, 1.1), c = Math.cos(a), n = Math.sin(a);
+  return headFast(h.r[0] + rx * c - ry * n, h.r[1] + rx * n + ry * c);
+};
 function headMove(x, y) {
   [x, y] = antMove(x, y);
   const G = GEST.now, a = ((S.head.a + G.a + 2.2 * Math.sin(S.t * 0.8) + 1.2 * Math.sin(S.t * 1.7)) * Math.PI) / 180;
@@ -1474,7 +1563,7 @@ const HAND = {                                                   // 手在帽繩
   cool_black: [[890, 580], [930, 575], [940, 578], [950, 584], [970, 591], [990, 600], [995, 605], [993, 609], [985, 610], [970, 606], [942, 596], [948, 609], [946, 616], [939, 620], [937, 626], [929, 628], [925, 633], [918, 634], [905, 627], [890, 624]],
   cool_fox: [[890, 588], [930, 583], [938, 584], [957, 591], [975, 598], [990, 604], [995, 608], [992, 612], [985, 612], [970, 607], [940, 598], [948, 612], [946, 619], [940, 622], [937, 628], [929, 631], [922, 636], [915, 635], [905, 628], [890, 626]] };
 function drawCords(g, list) {
-  const look = CORD_LOOK[S.outfit] || CORD_LOOK[''];
+  const look = (WEAR[S.outfit] || WEAR['']).cord;
   lureStep(); const tips = [];
   list.forEach(([s, ax, ay, len0, side, ph]) => {
     const len = len0, sw = Math.sin(LURE.th[s]);
@@ -1596,14 +1685,21 @@ function frame(dt) {
     if (newsWear() === 'reporter') { const [ox, oy] = A.at.body_reporter; for (const [x, y, w] of [[196.5, 83.5, 52], [268, 209.5, 47]]) draw(gnnTex(), [ox + x - w / 2, oy + y - w * 0.465, w, w * 0.93], { move: body, n: 4, ...look }); }   // 麥克風牌、記者證
     drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: body, n: 8 });
     halos();
-    const part = (name) => draw(TEX[name], A.at[name], { move: headMove, n: name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
-    part(worn('head')); drawLeds(worn('head'), headMove, look);
+    const part = (name) => draw(TEX[name], A.at[name], { move: rig ? headFast : headMove, n: rig ? (/^(head|hair_(cap|rest))/.test(name) ? 32 : 14) : name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
+    const st = expr || (eyesOnly ?? eyes), rig = A.hair && worn('head') === 'head' && TEX['face_' + st] && TEX.head_bare;   // 有分好層的臉才用會擺動的頭髮
+    if (rig) headTable(); part(rig ? 'head_bare' : worn('head')); if (!rig) drawLeds(worn('head'), headMove, look);
     const own = OWN_MOUTH.has(expr) && (STRETCH_MOUTH.has(expr) ? speaking : S.mouth !== 'closed');
-    if (TEX.nobrow) part('nobrow');                                 // 乾淨的頭髮與額頭墊在下面；之後每張臉在頭髮的位置都是透明的，眨眼、換表情動不到頭髮（12-28）
-    if (expr) part('expr_' + expr + (own ? '_nm' : ''));
+    if (rig) {
+      hairStep(); locksStep(); const lock = (names, up = '') => { for (const h of LOCKS.list) if (names.includes(h.n)) draw(TEX['hair_' + h.n + up], A.at['hair_' + h.n + up], { move: lockMove(h), n: 14, ...look }); };
+      part('hair_rest'); lock(['BL', 'BR']); part('face_' + st); if (own && expr && TEX['face_' + expr + '_nm']) part('face_' + expr + '_nm'); cheekDraw(st, look); draw(TEX.hair_shade, A.at.hair_shade, { move: hairMove, n: 24, ...look });
+      lock(['L4', 'R4', 'L5', 'R5', 'L6', 'R6', 'L2', 'R2', 'L3', 'R3']); part('hair_capb'); part('hair_antsh'); part('head_ant'); drawLeds('head', headMove, look);
+      lock(['L1', 'R1']); part('lash_' + st); lock(['B1', 'B4']); lock(['L1', 'R1'], 'u'); lock(['B2', 'B3']); part('hair_cap'); part('head_ahoge');
+    }
+    if (!rig && TEX.nobrow) part('nobrow');                                 // 乾淨的頭髮與額頭墊在下面；之後每張臉在頭髮的位置都是透明的，眨眼、換表情動不到頭髮（12-28）
+    if (expr && !rig) part('expr_' + expr + (own ? '_nm' : ''));
     const look0 = eyesOnly ?? eyes;
-    if (!expr) part('eyes_' + look0);
-    brows(look0, look, face0, !expr);
+    if (!expr && !rig) part('eyes_' + look0);
+    brows(look0, look, face0, !expr && !rig);
     if (own && STRETCH_MOUTH.has(expr)) {
       stretch(expr, headMove);
     } else if (own) part('mouth_cut_' + ((expr === 'cry' || expr === 'happycry') && S.mouth === 'a' ? 'e' : SMALL_MOUTH.has(expr) ? { a: 'o', e: 'o', i: 'u' }[S.mouth] || S.mouth : S.mouth));   // 快哭時不張大嘴笑
@@ -2079,7 +2175,7 @@ const liveApi = {
 /* ---------- 啟動 ---------- */
 const XMAS_ALL = ['聖誕橋段（整段）', ...XMAS];
 const BUTTONS = {
-  衣服: [['平常', ''], ['黑底白刷毛', 'black'], ['白色羊羔絨', 'snow'], ['白色厚毛邊', 'cloud'], ['白色長毛', 'fox'], ['聖誕裝', 'xmas']].map(([t, o]) => [t, () => { S.outfit = o; S.newsOwn = true; S.glitch = 0.2; }, () => !newsWear() && (S.outfit || '') === o]).concat([['主播裝', 'anchor'], ['記者裝', 'reporter']].map(([t, w]) => [t, () => { S.layout = 'news'; S.newsOwn = false; S.wear = w; S.glitch = 0.2; }, () => newsWear() === w]), [['帽繩發光', () => { S.lure = !S.lure; }, () => !!S.lure]]),
+  衣服: Object.entries(WEAR).map(([o, { name: t }]) => [t, () => { S.outfit = o; S.newsOwn = true; S.glitch = 0.2; }, () => !newsWear() && (S.outfit || '') === o]).concat([['主播裝', 'anchor'], ['記者裝', 'reporter']].map(([t, w]) => [t, () => { S.layout = 'news'; S.newsOwn = false; S.wear = w; S.glitch = 0.2; }, () => newsWear() === w]), [['帽繩發光', () => { S.lure = !S.lure; }, () => !!S.lure]]),
   聖誕: [...XMAS_ALL.concat(XMAS_SMALL).map((k) => [k, () => { reset(); S.outfit = 'xmas'; MOVES[k](); }]), ['穿聖誕裝', () => { reset(); S.outfit = 'xmas'; }], ['聖誕房間', () => { S.xmasRoom = !S.xmasRoom; }, () => S.xmasRoom], ['換回平常', () => { reset(); S.outfit = ''; }]],
   招式: Object.keys(MOVES).filter((k) => !NEW_SMALL.includes(k) && !NEW_BIG.includes(k) && !XMAS_ALL.includes(k) && !XMAS_SMALL.includes(k)).map((k) => [k, () => { reset(); MOVES[k](); }]),
   表情: Object.entries({ shy: '臉紅', surprise: '驚訝', dizzy: '眼睛轉圈', pout: '鼓臉', cry: '快哭', angry: '小生氣', huff: '氣鼓鼓', sulk: '委屈生氣', rage: '氣炸', smug: '得意', star: '星星眼', flat: '無言', wink: '眨單眼', sleepy: '愛睏', shock: '被電',
@@ -2125,15 +2221,16 @@ if (!LIVE_MODE) {
 
 // 首頁桌寵、公開的直播頁（window.LAB_LEAN）只載身上這套衣服，四套全載首頁會從 3 MB 變 7.5 MB。
 // 沒設 LAB_LEAN 就全載：開播、試玩台要當場換裝；GNN、GG、小劇場的 film.cjs 用桌寵模式出片，衣服是載入後才指定的
-const suitOf = (n) => (n.match(/_(xmas|black|fox|snow|cloud)(_nm)?$/) || [])[1];
+const suitOf = (n) => Object.keys(WEAR).find((o) => o && new RegExp(`_${o}(_nm)?$`).test(n));
 const needed = (n) => {
   if (n === 'mouth_hold_xmas') return true;                      // 每套衣服閉嘴微笑都用這張
   const suit = suitOf(n);
-  if (PET_ONLY && !/^(body|head|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n)) return false;   // 桌寵只要角色的圖
+  if (PET_ONLY && !/^(body|head|hair_|face_|lash_|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n)) return false;   // 桌寵只要角色的圖
   if (!window.LAB_LEAN) return true;
   if (suit && suit !== S.outfit) return false;
   if (!PET_ONLY) return true;
-  if (/^body_(anchor|reporter)/.test(n) || (/^head_/.test(n) && !suit)) return false;
+  if (/^body_(anchor|reporter)/.test(n) || (/^head_(?!bare$|ant$|ahoge$)/.test(n) && !suit)) return false;
+  if (A.hair && !A.img['head_' + S.outfit] && /^(expr|eyes)_/.test(n) && A.img[n.replace(/^(expr|eyes)_/, 'face_')]) return false;   // 有分層的臉就不載舊的整張表情；帽子連著頭的衣服（聖誕裝）還要用
   const nm = n.endsWith('_nm') ? '_nm' : '', worn = `${n.slice(0, n.length - nm.length)}_${S.outfit}${nm}`;
   return !(S.outfit && !suit && /^(body$|head$|pose_|mouth_)/.test(n) && A.img[worn]);   // 有這套衣服的版本，就不載平常的
 };
@@ -2142,7 +2239,7 @@ let pending = names.length;
 function start() {
   dotTex = texture(DOT);
   let last = performance.now();
-  window.LAB = { live: liveApi, brow, outfit: (name = '', inNews = !!S.newsOwn) => { S.outfit = name; S.newsOwn = inNews; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+  window.LAB = { live: liveApi, brow, hair: HAIR, locks: LOCKS, cheek: (n, sec = 3) => { CHEEK.want = PIX[n] ? n : null; CHEEK.until = S.t + sec; }, outfit: (name = '', inNews = !!S.newsOwn) => { S.outfit = name; S.newsOwn = inNews; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
   const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   window.dispatchEvent(new Event('lab-ready'));

@@ -20,6 +20,9 @@ python3 export_winter.py pray_fox arms_xmas          # 只做指定的 姿勢_�
                                                  # 衣服圖一律不畫帽繩，繩子和毛球由 lab.js drawCords 畫；之後要重跑 leds.py 和 mouths.py 姿勢名
 # 12-27 第二批：12 張表情（../src/s02/expr2.py 產圖）、5 個新姿勢 wave clap tehe wipe ganba（../src/s02w/gen.py 的 NEWP，先畫 _plain 再換三套）
 # 加新姿勢的順序：gen.py → export_winter.py 姿勢_衣服 → recolor.py（袖口蓋到頭髮要在 SLEEVE 標範圍）→ mouths.py（POSE_BOX 量嘴框）→ leds.py → lab.js 的 POSE_FACE、POSE_CORDS、按鈕
+python3 hair_rig.py                               # 頭髮 18 片各一條彈簧、天線、27 種臉與睫毛、說話用的嘴部補丁（12-28）。只重做幾張臉：FACES=laugh,shock python3 hair_rig.py
+                                                 # 沒有頭髮、沒有像素塊的臉先用 ../src/s02/face_layers.py np_名稱 重生；像素塊由 lab.js 的 PIX、PIX_OF 畫
+python3 wear_check.py 代號                         # 新衣服檢查；怎麼新增一套看 衣服標準.md，設定都在 lab.js 的 WEAR 表
 python3 build.py                                 # 併成單一 HTML（輸出在 ~/Downloads）
 ```
 
