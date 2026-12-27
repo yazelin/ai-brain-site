@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_74574e637b63a87460e65a2b",
+ "prompt": "Edit reference image 1. Change one thing only: repaint the forehead and the bangs so that she has no eyebrows. Where the two thin pale blue eyebrow strokes were, there is now smooth plain skin between the locks, and the locks of the bangs run through as clean unbroken shapes with their own outlines. The area between the upper eyelid creases and the hairline is plain skin and hair. Everything else stays exactly the same as in image 1: the head at exactly the same angle, size and position, every strand and outline of the hair and bangs, eyes, irises, highlights, eyelashes, eyelid creases, mouth, cheeks, blush, tears and sweat drops, skin tone, the cyan pixel stickers on the cheek, hair clips, clothes, colours, line style and the flat green background. Cute polished anime style.",
+ "refs": [
+  "face.png"
+ ]
+}

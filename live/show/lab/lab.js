@@ -97,10 +97,11 @@ const SPEAK_EYES = { wink: 'happy', sleepy: 'half' };
 const justSpoke = (sec) => S.t - S.talkedAt < sec;
 function face(e, dur) {
   if (e !== S.expr && GEST_OF[e]) gesture(GEST_OF[e]);
-  S.expr = e; S.pose = null; S.glitch = 0.14;
+  S.expr = e; S.pose = null; S.brow = null; S.glitch = 0.14;
   const clear = () => { if (S.expr !== e) return; if (SPEAK_EYES[e] && justSpoke(1.7)) { at(0.2, clear); return; } S.expr = null; };
   if (dur) at(dur, clear);
 }
+function brow(name, dur) { S.brow = name || null; if (dur) at(dur, () => { if (S.brow === name) S.brow = null; }); }   // 換眉毛：brow('worry')、brow('angry|worry', 2)；換表情會自動還原
 function pose(p, dur) { S.pose = p; S.expr = null; S.glitch = 0.18; if (dur) at(dur, () => { if (S.pose === p) { S.pose = null; S.glitch = 0.18; } }); }
 function say(text, sec) {
   if (LIVE_MODE && !say.real) return;             // 直播時字幕與聲音由大腦的 say 事件負責，招式裡的台詞不另外出聲
@@ -1353,16 +1354,33 @@ if (window.LAB_LIVE) S.newsOwn = true;
 const reporting = () => S.layout === 'news' && S.wear === 'reporter';   // 連線現場（不管穿哪套）
 const FOX_SHIFT = () => (S.outfit === 'fox' && !newsWear() ? 98 : 0);   // 白色長毛的圖只畫到右緣，連線時人往右移，切口才不會露出來
 const newsWear = () => (S.layout === 'news' && !S.newsOwn && TEX.body_anchor && TEX.body_reporter ? S.wear || 'anchor' : '');
-// 平常的眉毛是一層：nobrow 把畫死在頭上的那對補成頭髮，再畫會動的左右眉，最後補上不動的髮線（三層都由 brows.py 產生）。說話有力就抬、眨眼和笑會跟著動，歪頭時一高一低
-const BROW = { l: 0, r: 0, t: 0 };
-function brows(eye, look) {
-  if (!TEX.nobrow || !TEX.brow_l || !TEX.brow_r) return;   // 圖沒載到就維持頭上原本畫的那對，不要出現黑塊
-  const dt = Math.max(0, Math.min(0.1, S.t - BROW.t)), k = 1 - Math.exp(-dt * 14); BROW.t = S.t;
-  const base = { up: -4, happy: -2.5, half: 1.2, blink: 1.8, down: 1.5 }[eye] ?? 0, voice = -3.2 * Math.min(1, S.open || 0), tilt = Math.max(-2.5, Math.min(2.5, (S.head.a + GEST.now.a) * 0.2));
+// 眉毛自己一層（12-28）：所有表情圖都把眉毛補掉了，由這裡照 A.brows 的形狀畫，任何表情都能配任何眉毛，換表情時眉形滑過去。
+// S.brow＝指定眉毛（表情名稱，或 '左|右' 兩邊不同，例如 'angry|worry'）；沒指定就用那張表情自己的眉毛。
+// 說話有力就抬、眨眼和笑會跟著動，歪頭時一高一低。平常的頭另外要 nobrow（把畫死的那對補掉）和 brow_hair（瀏海髮線蓋在眉毛上，只跟著頭動）
+const BROW = { l: 0, r: 0, t: -9, cur: null, last: '', c: null, tex: null, at: [928, 296, 200, 116], z: 4 };
+function brows(eye, look, face, onHead) {
+  const B = A.brows; if (!B || !TEX.nobrow) return;                 // 圖沒載到就維持頭上原本畫的那對，不要出現黑塊
+  const gap = S.t - BROW.t, dt = Math.max(0, Math.min(0.1, gap)), k = 1 - Math.exp(-dt * 14); BROW.t = S.t;
+  const base = onHead ? { up: -4, happy: -2.5, half: 1.2, blink: 1.8, down: 1.5 }[eye] ?? 0 : 0, voice = (onHead ? -3.2 : -2.4) * Math.min(1, S.open || 0), tilt = Math.max(-2.5, Math.min(2.5, (S.head.a + GEST.now.a) * 0.2)) * (onHead ? 1 : 0.6);
   BROW.l += (base + voice + tilt - BROW.l) * k; BROW.r += (base + voice - tilt - BROW.r) * k;
-  draw(TEX.nobrow, A.at.nobrow, { move: headMove, n: 16, ...look });
-  for (const d of ['l', 'r']) draw(TEX['brow_' + d], A.at['brow_' + d], { move: (x, y) => headMove(x, y + BROW[d]), n: 16, ...look });
-  if (TEX.brow_hair) draw(TEX.brow_hair, A.at.brow_hair, { move: headMove, n: 16, ...look });   // 瀏海髮線蓋在眉毛上、只跟著頭動（12-28 抬眉時頭髮跟著跑）
+  const [nl, nr = nl] = String(S.brow || face || 'normal').split('|'), of = (n, d) => (B[n] || B.normal)[d], to = [of(nl, 'l'), of(nr, 'r')].flatMap((b) => [b.up, b.dn]).flat(2);
+  const kk = !BROW.cur || gap < 0 || gap > 0.5 ? 1 : 1 - Math.exp(-dt * 24); BROW.cur = kk === 1 ? to : BROW.cur.map((v, i) => v + (to[i] - v) * kk);
+  const [x0, y0, w, h] = BROW.at, z = BROW.z, n = BROW.cur.length / 4;
+  if (!BROW.c) { BROW.c = document.createElement('canvas'); BROW.c.width = w * z; BROW.c.height = h * z; }
+  const key = BROW.cur.map((v, i) => Math.round((v + (i % 2 ? (i < n * 2 ? BROW.l : BROW.r) : 0)) * 20)).join();
+  if (key !== BROW.last) {
+    BROW.last = key; const g = BROW.c.getContext('2d'); g.setTransform(z, 0, 0, z, -x0 * z, -y0 * z); g.clearRect(x0, y0, w, h); g.lineWidth = 0.95; g.lineJoin = g.lineCap = 'round';
+    for (const side of [0, 1]) {
+      const dy = side ? BROW.r : BROW.l, edge = (e) => { const p = []; for (let i = (side * 2 + e) * n; i < (side * 2 + e + 1) * n; i += 2) p.push([BROW.cur[i], BROW.cur[i + 1] + dy]); return p; }, up = edge(0), dn = edge(1);
+      const path = (p, go) => p.forEach(([x, y], i) => (i || go ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.fillStyle = 'rgba(188,212,247,.9)'; g.beginPath(); path(up); path([...dn].reverse(), true); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(126,142,212,.8)'; for (const p of [up, dn]) { g.beginPath(); path(p); g.stroke(); }
+    }
+    BROW.tex = texture(BROW.c, BROW.tex || undefined);
+  }
+  if (onHead) draw(TEX.nobrow, A.at.nobrow, { move: headMove, n: 16, ...look });
+  draw(BROW.tex, BROW.at, { move: headMove, n: 16, ...look });
+  if (onHead && TEX.brow_hair) draw(TEX.brow_hair, A.at.brow_hair, { move: headMove, n: 16, ...look });
 }
 const worn = (name) => name === 'body' && newsWear() ? 'body_' + newsWear() : (name === 'head' && S.hat && TEX['head_' + S.hat]) ? 'head_' + S.hat : wornBase(name);
 const wornBase = (name) => (S.outfit && TEX[`${name}_${S.outfit}`] ? `${name}_${S.outfit}` : name);
@@ -1585,7 +1603,7 @@ function frame(dt) {
     if (expr) part('expr_' + expr + (own ? '_nm' : ''));
     const look0 = eyesOnly ?? eyes;
     if (!expr && look0 !== 'open') part('eyes_' + look0);
-    if (!expr) brows(look0, look);   // 做表情時用表情自己畫的那對，平常的眉毛不能留著（12-26 雙層眉毛）
+    brows(look0, look, face0, !expr);
     if (own && STRETCH_MOUTH.has(expr)) {
       stretch(expr, headMove);
     } else if (own) part('mouth_cut_' + ((expr === 'cry' || expr === 'happycry') && S.mouth === 'a' ? 'e' : SMALL_MOUTH.has(expr) ? { a: 'o', e: 'o', i: 'u' }[S.mouth] || S.mouth : S.mouth));   // 快哭時不張大嘴笑
@@ -2124,7 +2142,7 @@ let pending = names.length;
 function start() {
   dotTex = texture(DOT);
   let last = performance.now();
-  window.LAB = { live: liveApi, outfit: (name = '', inNews = !!S.newsOwn) => { S.outfit = name; S.newsOwn = inNews; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+  window.LAB = { live: liveApi, brow, outfit: (name = '', inNews = !!S.newsOwn) => { S.outfit = name; S.newsOwn = inNews; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
   const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   window.dispatchEvent(new Event('lab-ready'));
