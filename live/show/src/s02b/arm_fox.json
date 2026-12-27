@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_6e12a88b07a3ccf41fa44f46",
+ "prompt": "A parts sheet for a 2D puppet, made of exactly four separate pieces of sleeve side by side with wide green gaps between them, nothing touching. The sleeves belong to the hoodie in the reference images: long plush snow-white faux fur with soft tufts along the outline and soft lavender fur bands, thick fluffy snow-white cuffs. All four pieces are drawn upright, straight, seen from the front, with the same thickness as the raised sleeves in reference image 2. From left to right: piece 1 is the upper arm sleeve of the arm at the left side of the picture, from the shoulder at its top to the elbow at its bottom, both ends smooth and rounded like a capsule. Piece 2 is the forearm sleeve of the same arm, the elbow end at its bottom smooth and rounded like a capsule, the cuff at its top, the cuff opening seen slightly from above and empty, no hand. Piece 3 is the upper arm sleeve of the arm at the right side of the picture, same construction as piece 1. Piece 4 is the forearm sleeve of that arm, same construction as piece 2. There are no hands, no head, no body. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "body_C.png",
+  "cheer_fox.png"
+ ]
+}

@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_560969167dd23f926857cf85",
+ "prompt": "Edit reference image 1, a headless clothing layer for a 2D puppet. In this picture only the two sleeves remain, each one in exactly the same place, size, slope and drawing as in image 1, cut off by the bottom edge of the picture in the same way: long plush snow-white faux fur with soft tufts along the outline and soft lavender fur bands. The chest, hood, neck, choker, badge, cat print, strap, dice cubes and bag are on another layer: they are gone and only green background is there. Each sleeve is a complete separate piece: its hidden upper end is painted too, as a smooth rounded shoulder cap that reaches a little further up and further toward the middle than what image 1 shows, with the same fabric and a clean outline all around. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "body_C.png"
+ ]
+}

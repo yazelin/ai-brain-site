@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_ebdc067a9447051d7c38eae4",
+ "prompt": "Edit reference image 1, a headless clothing layer for a 2D puppet. In this picture only the lowered hood, the neck, the bare skin of the neckline and the choker remain, exactly in the same place, size and drawing as in image 1: the whole hood ring around the neck with its inner lining, its thick outer rim, its folds, and the point where both sides of the hood meet at the bottom of the V neckline. The chest, both sleeves, the badge, the cat print, the strap, the buckle, the dice cubes and the bag are on another layer: they are gone and only green background is there. The lower outer edge of the hood is a complete clean outline all the way round, like a separate piece of clothing lying on the shoulders. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "body_D.png"
+ ]
+}

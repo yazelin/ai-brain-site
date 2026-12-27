@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_2e6e837c541f72a9904f054a",
+ "prompt": "Edit reference image 1, a headless clothing layer for a 2D puppet. The two sleeves are on another layer, so in this picture the hoodie has no arms: keep the neck, the choker, the whole hood, the badge, the cat print, the diagonal strap with its dice cubes, the small bag corner at the bottom and the chest of the hoodie, all exactly in the same place, size and drawing as in image 1. Where each sleeve was, the chest ends at the armhole: a clean, gently curved vertical side edge with the same outline as the rest, running from under the hood at the shoulder down to the bottom edge of the picture, with plain hoodie fabric up to that edge. Outside of that edge there is only the green background. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "body_D.png"
+ ]
+}

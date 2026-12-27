@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_02ac1d91dcc18e4ec94ebe3e",
+ "prompt": "A parts sheet for a 2D puppet: exactly four different gestures of one and the same hand, in one row. It is the hand raised at the left side of the picture. Each hand is a separate piece with wide green gaps between them, nothing touching, each with a short piece of bare wrist at its bottom, all upright with the wrist pointing straight down, all the same size. Slim natural anime hands with exactly four fingers and one thumb, the same skin tone, line art and size as the hands in the reference image, short plain natural nails. No sleeves, no arms, no body. From left to right: 1 thumbs up, seen from the front, the folded fingers toward the viewer; 2 a relaxed half-open hand seen from its back, fingers gently curved inward; 3 an OK sign, thumb and index finger forming a ring, the other three fingers up; 4 the flat hand seen from the side with the fingers together, pointing up, as when whispering a secret. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "wave_plain.png",
+  "think_plain.png"
+ ]
+}

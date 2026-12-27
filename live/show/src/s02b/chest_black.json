@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_38c8f1ea59358eb3b2e640d5",
+ "prompt": "Edit reference image 1, a clothing layer for a 2D puppet. The hood, the neck, the bare skin and the choker are on another layer: they are gone. In their place the same hoodie continues upward as plain fabric: the chest goes on up to two softly sloping shoulders and a simple closed round collar line at the height where the choker was, with the same fabric, colours and clean outline, and only green background above it. The dark diagonal strap continues up in the same straight line over the shoulder until it reaches the shoulder outline. The badge, the cat print, the strap with its buckle and dice cubes, the bag corner and both side edges stay exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "torso_black.png"
+ ]
+}
