@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_967015e6e7bfcd2958ab4df6",
+ "prompt": "Edit reference image 1, a hair layer of a 2D puppet rig, into a layer that holds only a few separate locks of that hair. Reference image 2 is the same picture with the wanted locks painted flat red: the red paint is only a marker. Draw just the locks marked red, in the colours, gradients, highlights and line work they have in image 1, at exactly the same position, size, angle and curve, with the same pointed tips. Where another lock covers a part of a wanted lock in image 1, finish that hidden part, so every lock is one whole closed shape with a clean outline from its root near the crown down to its tip. Everywhere else is flat pure green (#00FF00), including the space between the locks. Framed exactly like image 1. Two locks: the cheek lock at the picture left and the cheek lock at the picture right, which carries the two purple hair clips. Each one runs from the crown down past the temple and ends beside the cheek in its two pointed tips that curve toward the face; those tips are the lowest points of the picture, and everything below them is flat green.",
+ "refs": [
+  "layers/head_hair.png",
+  "layers/lock_a_guide.png"
+ ]
+}

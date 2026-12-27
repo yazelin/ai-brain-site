@@ -17,6 +17,40 @@ bz = cv2.warpPerspective(LY.BANGS.astype(np.float32), f2h, (1024, 1024))
 BANG = bz > .5
 #G['crop']('hair_bangs', G['warp'](to_head(hair, ha * (bz > .5))))
 sh = np.clip(cv2.GaussianBlur(np.roll(ha, 5, 0), (0, 0), 5) * 1.2, 0, 1) * .2
+# ---- 每一束自己一層、一條彈簧（12-28 亞澤）。root＝開始會動的地方，tip＝髮尾，座標是 head_hair 的 1024 方圖；f 快慢 z 收斂 ----
+STR = [  # 由後到前；eye=1 的蓋在眼睛上
+ ('BL', 'lock_d', (230, 520), (260, 860), 6.0, .30, -1), ('BR', 'lock_d', (810, 520), (790, 860), 6.3, .30, -1), ('L4', 'lock_e_2', (190, 600), (127, 835), 8.6, .15, 0), ('R4', 'lock_e_2', (905, 640), (950, 790), 9.6, .15, 0),
+ ('L5', 'lock_f_3', (215, 580), (270, 890), 7.6, .17, 0), ('R5', 'lock_f_3', (850, 580), (880, 860), 8.1, .17, 0), ('L6', 'lock_c_2', (245, 680), (378, 943), 7.0, .16, 0), ('R6', 'lock_c_2', (815, 660), (720, 937), 7.4, .16, 0),
+ ('L2', 'lock_d', (200, 420), (82, 495), 12.5, .17, 0), ('R2', 'lock_d', (820, 420), (985, 522), 11.6, .17, 0), ('L3', 'lock_b_2', (235, 430), (27, 557), 10.4, .16, 0), ('R3', 'lock_b_2', (840, 540), (998, 633), 11.0, .16, 0),
+ ('L1', 'lock_a_3', (270, 420), (400, 740), 8.8, .22, 0), ('R1', 'lock_a_3', (775, 470), (690, 730), 9.4, .22, 0),
+ ('B1', 'lock_c_2', (370, 400), (340, 610), 12.0, .22, 1), ('B4', 'lock_c_2', (640, 400), (725, 583), 12.6, .22, 1), ('B2', 'lock_g', (500, 390), (560, 640), 10.6, .24, 1), ('B3', 'lock_d', (450, 380), (570, 520), 13.5, .18, 1)]
+def soften(im, al): r = (cv2.dilate((al < .98).astype(np.uint8), np.ones((7, 7))) > 0) & (im.max(2) < 225); k = cv2.GaussianBlur(r.astype(np.float32), (0, 0), .6)[..., None]; q = np.dstack([im[..., 0], np.minimum(im[..., 1], im[..., 2] * .92), im[..., 2]]) * .62 + np.float32([222, 130, 150]) * .38; return im * (1 - k) + q * k
+import cv2 as _c
+_dots = []
+for q in ((200, 300), (900, 300), (200, 900)):
+    d = np.zeros((1024, 1024), np.float32); _c.circle(d, q, 9, 1, -1); al = G['warp'](to_head(np.dstack([d * 255] * 3), d))[..., 3].astype(np.float64); yy_, xx_ = np.mgrid[0:al.shape[0], 0:al.shape[1]]; _dots.append((float((xx_ * al).sum() / al.sum()), float((yy_ * al).sum() / al.sum())))
+C = _c.getAffineTransform(np.float32([(200, 300), (900, 300), (200, 900)]), np.float32(_dots)); pt = lambda q: [round(float(v), 1) for v in C @ np.array([q[0], q[1], 1.])]
+_sheet = {}
+def align_or_none(im, al):
+    try: return LY.align(im, _c.erode((al > .99).astype(np.uint8) * 255, np.ones((5, 5))), hh, _c.MOTION_EUCLIDEAN)
+    except _c.error: return im, np.eye(2, 3), 0.
+def sheet(n):
+    if n not in _sheet:
+        im = hrd(n); _, al = LY.key(im); w0 = align_or_none(im, al); ok = w0[2] > .5 and abs(w0[1][:, 2]).max() < 30; im2 = w0[0] if ok else im; print('束對位', n, w0[1].round(2).tolist(), round(w0[2], 3), '' if ok else '不採用'); r, al = LY.key(im2); _sheet[n] = (soften(r, al), al, _c.connectedComponentsWithStats((al > .5).astype(np.uint8), connectivity=4)[1])
+    return _sheet[n]
+import strand_masks as SM
+STRANDS = []; UPPER = []; UNION = np.zeros((1024, 1024), np.float32)
+def tone(r, al):   # 顏色照原本的頭髮：只調大範圍的色調，線條與亮部不動
+    m = ((al > .95) & (ha > .95) & (np.abs(cv2.GaussianBlur(r, (0, 0), 4) - cv2.GaussianBlur(hair, (0, 0), 4)).max(2) < 75)).astype(np.float32); b = lambda v, s_: cv2.GaussianBlur(v, (0, 0), s_); k = b(m, 22) + 1e-4
+    return np.clip(r + (b(hair * m[..., None], 22) - b(r * m[..., None], 22)) / k[..., None] * np.clip(k * 6, 0, 1)[..., None], 0, 255)
+for n, sh_, root, tip, f_, z_, eye in STR:
+    r, al, lab = sheet(sh_); m_ = SM.pick(n, lab, tip)
+    al2 = al * _c.dilate(m_.astype(np.uint8), np.ones((3, 3))); r = tone(r, al2); UNION = np.maximum(UNION, al2); G['crop']('hair_' + n, G['warp'](to_head(r, al2))); STRANDS.append(dict(n=n, r=pt(root), t=pt(tip), f=f_, z=z_, eye=eye))
+    if n in ('L1', 'R1'): UPPER.append((n, r, al2))   # 臉頰那束的上半（含髮夾）在原圖壓著瀏海，下半在眼睛後面，所以上半多畫一次
+for n, r, al2 in UPPER: G['crop'](f'hair_{n}u', G['warp'](to_head(r, al2 * np.clip((505 - np.mgrid[0:1024, 0:1024][0]) / 40, 0, 1))))
+yy, xx = np.mgrid[0:1024, 0:1024]; cap = np.clip((405 - yy) / 55, 0, 1); G['crop']('hair_cap', G['warp'](to_head(hair, ha * cap)))
+rest = cv2.morphologyEx(((ha > .5) & (UNION < .5)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5))); G['crop']('hair_rest', G['warp'](to_head(hair, ha * cv2.dilate(rest, np.ones((9, 9))))))   # 各束之間的空隙：不動，墊在最後面
+A['strands'] = STRANDS
 # ---- 沒有前髮的頭：臉的地方留現在的像素 ----
 hb = hrd(sys.argv[3] if len(sys.argv) > 3 else 'head_bare_2'); hb = cv2.warpAffine(hb, np.float32([[1, 0, 2.5], [0, .995, 38]]), (1024, 1024), borderMode=cv2.BORDER_REPLICATE)   # 五官另外畫在上面，這張只露出後腦；頭頂要縮在前髮裡面，所以用下巴和頭頂兩點定位
 bald, ba = LY.key(hb); old, oa = LY.key(HS); crown = mask1024([[0, 0], [1024, 0], [1024, 330], [800, 290], [720, 215], [512, 190], [320, 215], [230, 290], [0, 330]], 5) * 0
@@ -24,7 +58,6 @@ bald, ba = LY.key(hb); old, oa = LY.key(HS); crown = mask1024([[0, 0], [1024, 0]
 ht = hrd('head_top'); _, ta = LY.key(ht); ht, w, cc = fit(ht, cv2.erode((ta > .99).astype(np.uint8) * 255, np.ones((3, 3)))); print('天線對位', w.round(3).tolist(), round(cc, 3)); top, ta = LY.key(ht)
 like = cv2.GaussianBlur((cv2.GaussianBlur(np.abs(top - old).max(2), (0, 0), 2.5) < 60).astype(np.float32), (0, 0), 2.5); like = np.clip((like - .3) / .35, 0, 1); yy, xx = np.mgrid[0:1024, 0:1024]; like = np.where((yy < 345) & ~((yy > 290) & (xx > 305) & (xx < 700)), 1, like)
 G['crop']('head_top', G['warp'](to_head(top, ta * like)))
-G['crop']('hair_all', G['warp'](to_head(hair, ha))); G['crop']('hair_bangs', G['warp'](to_head(hair, ha * BANG)))
 G['crop']('head_bare', G['warp'](to_head(bald, ba)))
 # ---- 每張臉 ----
 op = LY.face('open'); skin = ((op[..., 2] > op[..., 0] + 4) & (op[..., 2] > 190)).astype(np.uint8); skin = cv2.morphologyEx(skin, cv2.MORPH_OPEN, np.ones((5, 5))); skin[770:] = 0; cs, _ = cv2.findContours(skin, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); FACE = np.zeros_like(skin); cv2.drawContours(FACE, [max(cs, key=cv2.contourArea)], -1, 1, cv2.FILLED)
@@ -37,4 +70,4 @@ for k in ('half', 'blink', 'happy', 'surprise', 'laugh', 'angry', 'smug'): two(k
 for k, (gx, gy) in {'left': (-10, 1), 'right': (9, 1), 'down': (0, 7), 'up': (2, -7)}.items():
     Mg = np.float32([[1, 0, gx * 1.7], [0, 1, gy * 1.7]]); sp = cv2.warpAffine(G['_sprite'], Mg, (1024, 1024)).astype(np.float32); sa = cv2.warpAffine(G['SPR_A'], Mg, (1024, 1024))[..., None]
     two(k, (sp * sa + G['NOI'] * (1 - sa)) * G['OPEN_A'] + op * (1 - G['OPEN_A']))
-A['hair'] = 1; G['json'].dump(A, open(f"{G['OUT']}/assets.json", 'w')); print({k: A['at'][k] for k in ('head', 'head_bare', 'hair_all', 'hair_bangs', 'face_open', 'lash_open')})
+A['hair'] = 1; G['json'].dump(A, open(f"{G['OUT']}/assets.json", 'w')); print(STRANDS[0], STRANDS[-1])

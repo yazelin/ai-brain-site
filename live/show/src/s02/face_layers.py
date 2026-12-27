@@ -17,14 +17,27 @@ HEADTOP = ("Edit reference image 1 into one layer of a 2D puppet rig that holds 
 HEADBARE = HEADBALD.replace('The two antenna devices and the curved lock standing up on top stay exactly where they are.', 'The two antenna devices and the curved lock standing up on top are taken off as well, so the crown is a smooth clean curve.')
 assert HEADBARE != HEADBALD
 ONLY = {'head_top': HEADTOP, 'head_bare': HEADBARE + 'The eyes, nose, mouth, cheek stickers and jaw line stay at exactly the same position, size and angle as in image 1. No neck and no body, only the head on flat pure green (#00FF00), framed exactly like image 1. Cute polished anime style.', 'head_hair': HEADHAIR, 'head_bald': HEADBALD + 'The eyes, nose, mouth, cheek stickers and jaw line stay at exactly the same position, size and angle as in image 1. No neck and no body, only the head on flat pure green (#00FF00), framed exactly like image 1. Cute polished anime style.', 'hair': HAIR, 'bangs': BANGS, 'side': SIDE}
+# 每一束頭髮一張（12-28 亞澤：每一束髮一條彈簧）。strand_guides.py 畫紅色標記；一張圖只放互不相鄰的幾束
+STRAND = ("Edit reference image 1, a hair layer of a 2D puppet rig, into a layer that holds only a few separate locks of that hair. Reference image 2 is the same picture with the wanted locks painted flat red: the red paint is only a marker. "
+  "Draw just the locks marked red, in the colours, gradients, highlights and line work they have in image 1, at exactly the same position, size, angle and curve, with the same pointed tips. "
+  "Where another lock covers a part of a wanted lock in image 1, finish that hidden part, so every lock is one whole closed shape with a clean outline from its root near the crown down to its tip. "
+  "Everywhere else is flat pure green (#00FF00), including the space between the locks. Framed exactly like image 1. ")
+SHEETS = {'lock_a': 'Two locks: the cheek lock at the picture left and the cheek lock at the picture right, which carries the two purple hair clips. Each one runs from the crown down past the temple and ends beside the cheek in its two pointed tips that curve toward the face; those tips are the lowest points of the picture, and everything below them is flat green.',
+  'lock_f': 'Two slim locks: one curved lock at the lower left and one curved lock at the lower right. Each is a single slender S-shaped lock with a thin pointed root at its top end and one pointed tip at its bottom end, exactly as long and as wide as its red marker.',
+  'lock_g': 'One lock: the big middle bang in the centre. Its surface is smooth and continuous from the crown to its two pointed tips: the thin crescent lock that lies on top of it in image 1 is on another layer, so here the plain bang shows in that place.',
+  'lock_b': 'Three locks: the big middle bang in the centre, the outward flick at the picture left, and the lower outward flick at the picture right.',
+  'lock_c': 'Four locks: the slim bang left of the centre, the bang right of the centre, and the two long lowest locks at the bottom left and bottom right.',
+  'lock_d': 'Five locks: the thin crescent bang in the centre, the upper outward flick at the picture left, the upper outward flick at the picture right, and the two wide lower bundles of locks at the picture left and right.',
+  'lock_e': 'Two locks: the outermost lower lock at the picture left and the outermost lower lock at the picture right.'}
 SKIN = ("Edit reference image 1 into the face layer of a 2D puppet rig, the layer that lies under the hair. Change one thing: the bangs and the side locks in front of the face are taken off, so the whole face lies open: smooth plain skin from the jaw over the cheeks, temples and forehead up to the top of the head, without eyebrows and without any hair or hair shadow in front of the skin. The complete eyes are visible, including the full outer corners and eyelash tips that the hair touched before. The hair behind the head stays. ")
 SAME = ("The bare forehead, temples, skin colour and shading are the same as in reference image 2, which shows the same girl's face layer; take only the skin from image 2. Her eyes, mouth and whole facial expression come from image 1 and stay exactly as they are there. ")
 KEEP = ("The eyes, irises, highlights, eyelashes, eyelid creases, nose, mouth, blush, tears, sweat drops, the cyan pixel stickers on the cheek, face outline, neck and clothes stay at exactly the same position, size and angle with the same line style and colours as in image 1, on the flat green background. Cute polished anime style.")
 def src(k): return 'layers/head_src.png' if k.startswith('head_') else 'expr_nb/base.png' if k in ('hair', 'bangs', 'side', 'open') else f'{k}.png' if k in ('half', 'blink', 'happy') else f'expr_nb/{k}.png'
 def gen(name):
-    k = re.sub(r'_\d$', '', name); refs = [src(k)]; prompt = ONLY.get(k) or SKIN + KEEP
+    k = re.sub(r'_\d$', '', name); refs = [src(k)]; prompt = STRAND + SHEETS[k] if k in SHEETS else ONLY.get(k) or SKIN + KEEP
+    if k in SHEETS: refs = ['layers/head_hair.png', f'layers/{k}_guide.png']
     if k in ('head_bald', 'head_bare'): refs.append('layers/open.png')
-    if k not in ONLY and k != 'open': refs.append('layers/open.png'); prompt = SKIN + SAME + KEEP
+    if k not in ONLY and k not in SHEETS and k != 'open': refs.append('layers/open.png'); prompt = SKIN + SAME + KEEP
     tag = Q._queue()
     try:
         job = Q.call('POST', '/v1/images/jobs', {'prompt': prompt, 'size': '1024x1024', 'quality': 'high', 'count': 1, 'reference_images_base64': [b64(r) for r in refs]})['id']; t = time.time()
