@@ -357,6 +357,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         if (!job.narrate) pet?.rest?.(job.rest?.face ?? null, (job.rest?.ms ?? 0) + (Number(job.duration) || 0) * 1000);
         if (pet && !motion.active && !cued) {
           pet.emote(job.emote ?? null);
+          if (job.pose) pet.strike?.(job.pose, job.duration);
           // 大腦送的 gaze 是 {x, y}；亞澤的回覆不帶 gaze，就看鏡頭。
           if (job.replyTo && root.dataset.stage === 'lab') pet.gaze(-0.6, 0.2);
           else if (job.gaze && Number.isFinite(job.gaze.x)) pet.gaze(job.gaze.x, job.gaze.y);

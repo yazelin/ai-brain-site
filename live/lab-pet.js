@@ -9,10 +9,12 @@ let emoteSeq = 0;
 const EXPR = { happy: 'wink', surprise: 'surprise', error: 'dizzy', sleep: 'sleepy', thinking: 'flat',
   // 玩作品時她看著畫面自己決定的心情（brain 的 MOODS）
   smile: 'smile', laugh: 'laugh', excited: 'star', scared: 'shock', touched: 'happycry', cry: 'cry', proud: 'smug', shy: 'shy', angry: 'angry', doubt: 'confused',
-  // 12-27 第二批表情：大腦之後可以直接叫這些名字
+  // 12-27 第二批表情：名稱跟大腦 glitch-vtuber 的 src/faces.mjs 對得上
   holdlaugh: 'holdlaugh', wry: 'wry', mischief: 'mischief', worry: 'worry', confused: 'confused', focus: 'focus', guilty: 'guilty', grudge: 'grudge', relief: 'relief', blank: 'blank' };
 const REST = { laugh: 'smile' };   // 心情底色要停很久：大笑收成微笑，不一直張著嘴
 const HOLD = { touched: 6500, cry: 8000, laugh: 4500 };   // 感動的臉留久一點；其他 4 秒
+const STRIKES = new Set(['wave', 'clap', 'tehe', 'wipe', 'ganba']);   // 大腦說話時可以叫的姿勢（say 事件的 pose）
+let struck = null, strikeUntil = 0;
 let moodExpr = null, moodId = null, moodUntil = 0, moodTimer;
 let restExpr = null, restShown = null, restUntil = 0;   // 心情的底色：這句的表情收掉後，臉先停在這裡再回平常（12-26）
 
@@ -208,7 +210,8 @@ export async function mountLabPet(canvas, { doc = document, pet = false, byDate 
       if (id === 'error') L.move('被電到');          // 當機＝被電到：身體抖、輪廓被電得變形，先驚嚇再暈（原本只換成最後那個暈的表情）
       else if (expr) {
         const ms = duration || HOLD[id] || 4000, same = LAB.S.expr === expr && moodExpr === expr && moodId === id;
-        if (!same) { L.face(expr); if (id === 'cry') L.tears?.(ms / 1000 + 1); if (id === 'laugh') L.laugh?.(ms / 1000); }   // 同一則感想拆成幾句：表情接著，不重閃
+        const posing = struck && LAB.S.pose === struck && Date.now() < strikeUntil;   // 同一段話的下一小句：姿勢擺完再換臉
+        if (posing) { /* 臉等姿勢放下再接 */ } else if (!same) { L.face(expr); if (id === 'cry') L.tears?.(ms / 1000 + 1); if (id === 'laugh') L.laugh?.(ms / 1000); }   // 同一則感想拆成幾句：表情接著，不重閃
         moodExpr = expr; moodId = id; moodUntil = Date.now() + ms; clearTimeout(moodTimer);
         const end = () => { const rest = moodUntil - Date.now(); if (rest > 0) { moodTimer = setTimeout(end, rest); return; } if (LAB.S.expr === expr) LAB.S.expr = null; moodExpr = null; settle(); };
         moodTimer = setTimeout(end, ms);
@@ -218,6 +221,20 @@ export async function mountLabPet(canvas, { doc = document, pet = false, byDate 
       // 首頁用 onemote 讓畫布閃爍（glitching）。舊版角色會自己收尾，這邊沒人叫停就閃到下一次表情：時間到要自己通知結束
       const mine = ++emoteSeq;
       setTimeout(() => { if (emoteSeq === mine) handle.onemote?.(null); }, id === 'error' ? 1500 : (duration || 3500));
+    },
+    // 說話時擺一個姿勢，放下後接回這句話的表情。戴著道具帽、正在演招式時不搶
+    strike(name, sec = 3) {
+      if (!STRIKES.has(name) || LAB.S.hat || LAB.S.pose) return false;
+      const ms = Math.min(4500, Math.max(2400, (Number(sec) || 0) * 1000 + 300));
+      struck = name; strikeUntil = Date.now() + ms;
+      L.pose(name, ms / 1000);
+      setTimeout(() => {
+        if (struck !== name || Date.now() < strikeUntil - 50) return;
+        struck = null;
+        if (LAB.S.pose === name) LAB.S.pose = null;
+        if (!LAB.S.pose && !LAB.S.expr && moodExpr && Date.now() < moodUntil) LAB.S.expr = moodExpr;
+      }, ms);
+      return true;
     },
     rest(face, ms) {
       restExpr = (face && (REST[face] || EXPR[face])) || null;
