@@ -1,0 +1,68 @@
+--- ../../lab/lab.js	2026-12-28 01:54:50.166389595 +0800
++++ /tmp/claude-1000/s/719614835176/scratchpad/r4/lab/lab.js	2026-12-28 02:08:33.089149875 +0800
+@@ -1396,6 +1396,23 @@
+   g.restore();
+ }
+ const near = (x, y, cx, cy, r) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r));
++// 頭髮自己擺動（12-28 試版）：左側、瀏海、右側各一組彈簧，跟著頭慢半拍；髮根不動，越靠髮尾動越多
++const HAIR = { t: 0, on: 1, g: [{ f: 8.2, z: 0.2 }, { f: 11.5, z: 0.26 }, { f: 7.4, z: 0.19 }].map((o) => ({ ...o, x: null, y: 0, vx: 0, vy: 0, dx: 0, dy: 0 })) };
++function hairStep() {
++  const gap = S.t - HAIR.t; HAIR.t = S.t; const [px, py] = headMove(1026, 330);
++  for (const h of HAIR.g) {
++    if (h.x === null || gap <= 0 || gap > 0.5) { if (h.x === null || gap) { h.x = px; h.y = py; h.vx = h.vy = 0; h.lx = px; h.ly = py; } }
++    else { const n = Math.ceil(gap / 0.008), dt = gap / n; for (let i = 1; i <= n; i++) { const tx = h.lx + ((px - h.lx) * i) / n, ty = h.ly + ((py - h.ly) * i) / n; h.vx += ((tx - h.x) * h.f * h.f - 2 * h.z * h.f * h.vx) * dt; h.vy += ((ty - h.y) * h.f * h.f - 2 * h.z * h.f * h.vy) * dt; h.x += h.vx * dt; h.y += h.vy * dt; } h.lx = px; h.ly = py; }
++    h.dx = 20 * Math.tanh((h.x - px) / 20); h.dy = 12 * Math.tanh((h.y - py) / 12);
++  }
++}
++function hairMove(x, y) {
++  const q = headMove(x, y); if (!HAIR.on) return q;
++  const u = x - 1026, au = Math.abs(u), side = smooth((au - 55) / 45), w = Math.pow(clamp((y - (292 + 18 * side)) / (110 + 125 * side)), 1.5) , out = smooth((au - 105) / 60) * smooth((y - 330) / 90);
++  const L = u < 0 ? side : 0, R = u > 0 ? side : 0, C = 1 - side, [l, c, r] = HAIR.g, dx = L * l.dx + C * c.dx * 0.8 + R * r.dx, dy = L * l.dy + C * c.dy * 0.5 + R * r.dy;
++  const k = Math.max(w, out * 0.6), a = ((S.head.a + GEST.now.a) * Math.PI) / 180, idle = (1.5 + 1.1 * side) * Math.sin(S.t * 1.7 + x * 0.021) + 0.8 * Math.sin(S.t * 2.9 + x * 0.05);
++  return [q[0] + k * (dx * 1.15 + idle - Math.sin(a) * 16 * side), q[1] + k * (dy * 0.9 + Math.cos(S.t * 1.5 + x * 0.03) * 0.8) - out * Math.abs(dx) * 0.12];
++}
+ function headMove(x, y) {
+   [x, y] = antMove(x, y);
+   const G = GEST.now, a = ((S.head.a + G.a + 2.2 * Math.sin(S.t * 0.8) + 1.2 * Math.sin(S.t * 1.7)) * Math.PI) / 180;
+@@ -1597,13 +1614,18 @@
+     drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: body, n: 8 });
+     halos();
+     const part = (name) => draw(TEX[name], A.at[name], { move: headMove, n: name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
+-    part(worn('head')); drawLeds(worn('head'), headMove, look);
++    const st = expr || (eyesOnly ?? eyes), rig = A.hair && worn('head') === 'head' && TEX['face_' + st] && TEX.head_bare;   // 有分好層的臉才用會擺動的頭髮
++    part(rig ? 'head_bare' : worn('head')); if (!rig) drawLeds(worn('head'), headMove, look);
+     const own = OWN_MOUTH.has(expr) && (STRETCH_MOUTH.has(expr) ? speaking : S.mouth !== 'closed');
+-    if (TEX.nobrow) part('nobrow');                                 // 乾淨的頭髮與額頭墊在下面；之後每張臉在頭髮的位置都是透明的，眨眼、換表情動不到頭髮（12-28）
+-    if (expr) part('expr_' + expr + (own ? '_nm' : ''));
++    if (rig) {
++      hairStep(); const hp = (name) => draw(TEX[name], A.at[name], { move: hairMove, n: 48, ...look });
++      part('face_' + st); hp('hair_shade'); hp('hair_all'); part('lash_' + st); hp('hair_bangs'); part('head_top'); drawLeds('head', headMove, look);
++    }
++    if (!rig && TEX.nobrow) part('nobrow');                                 // 乾淨的頭髮與額頭墊在下面；之後每張臉在頭髮的位置都是透明的，眨眼、換表情動不到頭髮（12-28）
++    if (expr && !rig) part('expr_' + expr + (own ? '_nm' : ''));
+     const look0 = eyesOnly ?? eyes;
+-    if (!expr) part('eyes_' + look0);
+-    brows(look0, look, face0, !expr);
++    if (!expr && !rig) part('eyes_' + look0);
++    brows(look0, look, face0, !expr && !rig);
+     if (own && STRETCH_MOUTH.has(expr)) {
+       stretch(expr, headMove);
+     } else if (own) part('mouth_cut_' + ((expr === 'cry' || expr === 'happycry') && S.mouth === 'a' ? 'e' : SMALL_MOUTH.has(expr) ? { a: 'o', e: 'o', i: 'u' }[S.mouth] || S.mouth : S.mouth));   // 快哭時不張大嘴笑
+@@ -2129,7 +2151,7 @@
+ const needed = (n) => {
+   if (n === 'mouth_hold_xmas') return true;                      // 每套衣服閉嘴微笑都用這張
+   const suit = suitOf(n);
+-  if (PET_ONLY && !/^(body|head|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n)) return false;   // 桌寵只要角色的圖
++  if (PET_ONLY && !/^(body|head|hair_|face_|lash_|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n)) return false;   // 桌寵只要角色的圖
+   if (!window.LAB_LEAN) return true;
+   if (suit && suit !== S.outfit) return false;
+   if (!PET_ONLY) return true;
+@@ -2142,7 +2164,7 @@
+ function start() {
+   dotTex = texture(DOT);
+   let last = performance.now();
+-  window.LAB = { live: liveApi, brow, outfit: (name = '', inNews = !!S.newsOwn) => { S.outfit = name; S.newsOwn = inNews; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
++  window.LAB = { live: liveApi, brow, hair: HAIR, outfit: (name = '', inNews = !!S.newsOwn) => { S.outfit = name; S.newsOwn = inNews; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+   const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
+   requestAnimationFrame(loop);
+   window.dispatchEvent(new Event('lab-ready'));

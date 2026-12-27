@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_3fedd941f0122a0ec4131d44",
+ "prompt": "Edit reference image 1 into a hair-only layer for a 2D puppet rig. Keep all of her hair exactly where it is and exactly as drawn: the bangs, the long side locks in front of the cheeks, the hair on top and at the sides, the two purple hair clips, with every strand, outline, colour gradient and highlight at the same position, size and angle. Everything that is seen between and below the locks of hair is now the same flat pure green (#00FF00) as the background: the face area, neck, clothes and head devices are all flat green, and the single curved lock standing up on top of the head is flat green too. The bangs end in clean sharp pointed tips against the green. The picture shows only hair and hair clips on flat green, framed exactly like image 1. All the outer locks that flick out at the picture's left and right are complete up to their tips.",
+ "refs": [
+  "layers/head_src.png"
+ ]
+}

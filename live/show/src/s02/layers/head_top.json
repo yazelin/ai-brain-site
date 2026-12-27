@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_a39b220fe6ddf8c04fc96eb5",
+ "prompt": "Edit reference image 1 into one layer of a 2D puppet rig that holds only three parts: the left antenna device, the right antenna device, and the single curved lock of hair standing up on top of the head. Each antenna is complete, from the glowing tip down through the purple cables and struts to the lower ends of the struts. The curved lock is complete down to its root, which tapers to a soft point. All three keep exactly the same position, size, angle, colours and line work as in image 1. Everywhere else is flat pure green (#00FF00): the picture shows just these three separate parts floating on green, framed exactly like image 1.",
+ "refs": [
+  "layers/head_src.png"
+ ]
+}

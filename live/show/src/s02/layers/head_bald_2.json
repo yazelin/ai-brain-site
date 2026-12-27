@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_2237941f6f24ea155f248bd8",
+ "prompt": "Edit reference image 1 into the under-hair head layer of a 2D puppet rig. The bangs, the side locks in front of the face, the hair clips and all the locks that flick outward are taken off. What stays: the whole open face with smooth plain skin from the jaw over the temples and forehead up to a hairline near the crown, and behind it a smooth compact rounded back-hair bob in the same pale blue to lilac colours, a little smaller than the original hair outline and ending at the same height behind the jaw. The two antenna devices and the curved lock standing up on top stay exactly where they are. Reference image 2 shows the bare forehead and temples; take the skin from there. The eyes, nose, mouth, cheek stickers and jaw line stay at exactly the same position, size and angle as in image 1. No neck and no body, only the head on flat pure green (#00FF00), framed exactly like image 1. Cute polished anime style.",
+ "refs": [
+  "layers/head_src.png",
+  "layers/open.png"
+ ]
+}
