@@ -9,7 +9,8 @@ python3 ../src/restore.py                        # WebP 原圖轉回 PNG
 PYTHONPATH=../src/s02 python3 export.py          # 匯出圖層與房間素材到 assets/
 python3 mouths.py                                 # 接著跑：自帶漫畫嘴的表情做補臉版與可開合的嘴（12-22）
 python3 face_one.py 名稱=圖.png                   # 只加或換一個表情，之後跑 mouths.py 名稱（12-26）
-python3 face_one.py --brows                      # 重做平常的眉毛層；眉毛規則：平常的眉毛是獨立一層，做表情時不畫，表情補丁要蓋滿整個額頭
+python3 brows.py                                 # 重做平常的眉毛層（12-28）：nobrow 補好的底 → brow_l、brow_r 只有眉毛 → brow_hair 髮線，蓋在眉毛上、只跟著頭動。先試做給 OUT=資料夾/
+python3 face_one.py --brows                      # 同上，另外補偵探姿勢的額頭；眉毛規則：平常的眉毛是獨立一層，做表情時不畫，表情補丁要蓋滿整個額頭
 python3 recolor.py 檢查圖.jpg                     # 衣服調回定稿的冰藍白（12-26）；加了新姿勢圖要跑，原圖在 src/color_orig
 python3 leds.py                                   # 量天線燈片的外框；加了新的頭部圖、姿勢圖要重跑（12-26）
 S02=<src/s02 絕對路徑> python3 export_winter.py    # 冬裝（12-26）：很冷穿 fox 白色長毛、沒那麼冷穿 black 黑底白刷毛；各 12 個姿勢。產圖在 ../src/s02w/gen.py

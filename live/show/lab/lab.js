@@ -1353,7 +1353,7 @@ if (window.LAB_LIVE) S.newsOwn = true;
 const reporting = () => S.layout === 'news' && S.wear === 'reporter';   // 連線現場（不管穿哪套）
 const FOX_SHIFT = () => (S.outfit === 'fox' && !newsWear() ? 98 : 0);   // 白色長毛的圖只畫到右緣，連線時人往右移，切口才不會露出來
 const newsWear = () => (S.layout === 'news' && !S.newsOwn && TEX.body_anchor && TEX.body_reporter ? S.wear || 'anchor' : '');
-// 平常的眉毛是一層：nobrow 把畫死在頭上的那對補成頭髮，再畫會動的左右眉。說話有力就抬、眨眼和笑會跟著動，歪頭時一高一低
+// 平常的眉毛是一層：nobrow 把畫死在頭上的那對補成頭髮，再畫會動的左右眉，最後補上不動的髮線（三層都由 brows.py 產生）。說話有力就抬、眨眼和笑會跟著動，歪頭時一高一低
 const BROW = { l: 0, r: 0, t: 0 };
 function brows(eye, look) {
   if (!TEX.nobrow || !TEX.brow_l || !TEX.brow_r) return;   // 圖沒載到就維持頭上原本畫的那對，不要出現黑塊
@@ -1362,6 +1362,7 @@ function brows(eye, look) {
   BROW.l += (base + voice + tilt - BROW.l) * k; BROW.r += (base + voice - tilt - BROW.r) * k;
   draw(TEX.nobrow, A.at.nobrow, { move: headMove, n: 16, ...look });
   for (const d of ['l', 'r']) draw(TEX['brow_' + d], A.at['brow_' + d], { move: (x, y) => headMove(x, y + BROW[d]), n: 16, ...look });
+  if (TEX.brow_hair) draw(TEX.brow_hair, A.at.brow_hair, { move: headMove, n: 16, ...look });   // 瀏海髮線蓋在眉毛上、只跟著頭動（12-28 抬眉時頭髮跟著跑）
 }
 const worn = (name) => name === 'body' && newsWear() ? 'body_' + newsWear() : (name === 'head' && S.hat && TEX['head_' + S.hat]) ? 'head_' + S.hat : wornBase(name);
 const wornBase = (name) => (S.outfit && TEX[`${name}_${S.outfit}`] ? `${name}_${S.outfit}` : name);
