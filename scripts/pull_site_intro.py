@@ -29,7 +29,8 @@ def valid(text, names=()):
         return False
     if any(len(name) > 1 and "亞澤" not in name and name in text for name in names):
         return False
-    return OpenCC("s2tw").convert(text) == text
+    # 「新聞台」的台是正體，轉換器會改成臺，不能當成簡體字（12-27）
+    return OpenCC("s2tw").convert(text).replace("臺", "台") == text.replace("臺", "台")
 
 
 MAX_AUDIO = 5 * 1024 * 1024
