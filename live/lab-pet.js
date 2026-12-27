@@ -16,11 +16,18 @@ const HOLD = { touched: 6500, cry: 8000, laugh: 4500 };   // 感動的臉留久�
 let moodExpr = null, moodId = null, moodUntil = 0, moodTimer;
 let restExpr = null, restShown = null, restUntil = 0;   // 心情的底色：這句的表情收掉後，臉先停在這裡再回平常（12-26）
 
+// 首頁桌寵照日期換衣服，跟 GNN 每日新聞同一套日期：12/1～12/27 聖誕裝，12/28～2 月底黑底白刷毛與白色長毛隔天輪流，其他日子平常帽T
+export function petOutfit(now = new Date()) {
+  const day = new Date(now.getTime() + 8 * 3600e3), md = day.toISOString().slice(5, 10);   // 台灣時間
+  if (md >= '12-01' && md <= '12-27') return 'xmas';
+  return md >= '12-28' || md <= '02-29' ? ['black', 'fox'][(Math.floor(day / 864e5) + 719163) % 2] : '';   // 719163＝1970-01-01 的 toordinal，跟 daily.py 同一天穿同一套
+}
+
 async function loadLab(petCanvas) {
   const assets = await (await fetch(new URL('assets.json', ASSET_DIR))).json();
   for (const k of Object.keys(assets.img)) assets.img[k] = new URL(assets.img[k], ASSET_DIR).href;
   window.ASSETS = assets;
-  if (petCanvas) { window.LAB_PET = true; window.LAB_CANVAS = petCanvas.id; } else window.LAB_LIVE = true;
+  if (petCanvas) { window.LAB_PET = true; window.LAB_OUTFIT = petOutfit(); window.LAB_CANVAS = petCanvas.id; } else window.LAB_LIVE = true;
   await new Promise((resolve, reject) => {
     window.addEventListener('lab-ready', resolve, { once: true });
     const s = document.createElement('script');

@@ -130,6 +130,7 @@
   import { startStage, WAITING_TEXT, LAST_SHOW } from './stage.js';
   import { mountWatch } from './watch.js';
   import { mountLabPet } from './lab-pet.js';
+  window.LAB_LEAN = new URLSearchParams(location.search).get('broadcast') !== '1';   // 觀眾開的頁面只載身上那套衣服，見 lab.js 的 needed
   document.getElementById('waiting-text').textContent = WAITING_TEXT;
   const link = document.getElementById('last-show');
   link.textContent = LAST_SHOW.label;

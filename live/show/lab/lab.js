@@ -57,7 +57,7 @@ const flush = (L) => { texture(L.c, L.t); draw(L.t, [0, 0, W, H]); };
 /* ---------- 狀態 ---------- */
 const S = {
   t: 0, sx: 0, sy: 0, layout: 'chat', lk: 0, room: 'new', time: 'dusk', focus: false, autoDark: false, expr: null, pose: null, mouth: 'closed', open: 0, talkedAt: -9, badge: ['ERROR', '#ff4a4a'], badgeAt: 0,
-  outfit: new URLSearchParams(location.search).get('outfit') || '', talk: null, solo: 0, shake: 0, glitch: 0, ant: { k: 0, v: 0 }, head: { a: 0, v: 0 },
+  outfit: new URLSearchParams(location.search).get('outfit') ?? window.LAB_OUTFIT ?? '', talk: null, solo: 0, shake: 0, glitch: 0, ant: { k: 0, v: 0 }, head: { a: 0, v: 0 },
   tint: [1, 1, 1], add: [0, 0, 0], dark: 0, spot: 0, lampBoost: 0, blink: 0, nextBlink: 2, gaze: null, nextGaze: 3,
 };
 // 表情圖自帶漫畫嘴（12-22 亞澤：漫畫嘴要留，說話時不能露出原嘴，嘴一定要會動）。素材由 mouths.py 產生：
@@ -2086,7 +2086,18 @@ if (!LIVE_MODE) {
   }
 }
 
-const names = Object.keys(A.img).filter((n) => !PET_ONLY || (/^(body|head|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n) && !/_xmas$|^head_/.test(n)));   // 桌寵只載角色的圖
+// 首頁桌寵、公開的直播頁只載身上這套衣服（四套全載首頁會從 3 MB 變 7.5 MB）；開播（broadcast=1）、出片、試玩台要當場換裝，照舊全載
+const suitOf = (n) => (n.match(/_(xmas|black|fox|snow|cloud)(_nm)?$/) || [])[1];
+const needed = (n) => {
+  if (n === 'mouth_hold_xmas') return true;                      // 每套衣服閉嘴微笑都用這張
+  const suit = suitOf(n);
+  if ((PET_ONLY || window.LAB_LEAN) && suit && suit !== S.outfit) return false;
+  if (!PET_ONLY) return true;
+  if (!/^(body|head|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n) || /^body_(anchor|reporter)/.test(n) || (/^head_/.test(n) && !suit)) return false;
+  const nm = n.endsWith('_nm') ? '_nm' : '', worn = `${n.slice(0, n.length - nm.length)}_${S.outfit}${nm}`;
+  return !(S.outfit && !suit && /^(body$|head$|pose_|mouth_)/.test(n) && A.img[worn]);   // 有這套衣服的版本，就不載平常的
+};
+const names = Object.keys(A.img).filter(needed);
 let pending = names.length;
 function start() {
   dotTex = texture(DOT);

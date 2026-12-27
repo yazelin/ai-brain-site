@@ -99,8 +99,19 @@ test("snapshot 事件直接取代整個 state", () => {
     segment: { name: "chat" },
   };
   const r = applyEvent(s, { type: "snapshot", state: snap });
-  assert.deepEqual(r, snap);
+  assert.deepEqual(r, { ...snap, now: null, phone: null });   // 快照沒帶的新欄位補成「沒有」
   assert.notEqual(r, snap, "要是新物件，不能直接拿事件裡那份");
+});
+
+test("快照會蓋掉正在玩的作品與通話；空標題、off 會收掉", () => {
+  let s = applyEvent(emptyState(), { type: "now_playing", title: "某部作品", author: "作者", intro: ["第一句"] });
+  assert.deepEqual(s.now, { title: "某部作品", author: "作者", url: "", cover: "", qr: "", intro: ["第一句"] });
+  s = applyEvent(s, { type: "phone", state: "ringing", name: "來電的人" });
+  assert.deepEqual(s.phone, { state: "ringing", name: "來電的人" });
+  const back = applyEvent(emptyState(), { type: "snapshot", state: s });
+  assert.deepEqual([back.now, back.phone], [s.now, s.phone]);
+  assert.equal(applyEvent(s, { type: "now_playing", title: "" }).now, null);
+  assert.equal(applyEvent(s, { type: "phone", state: "off" }).phone, null);
 });
 
 test("等待畫面只看有沒有連上中繼：連上了就算沒開播也不顯示（大腦一開就有聊天版面）", () => {
