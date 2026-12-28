@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_99c9e566a6b81c6636c76978",
+ "prompt": "Edit reference image 1, the upper part of a black winter hoodie for a 2D puppet; the clothing was cut off by a straight horizontal line and the area below is empty green. The result is the complete empty hoodie body. The crossbody strap with its buckle, its three glass cubes and the bag are on another layer and are gone. The whole sleeve at the left side and the whole sleeve at the right side are on other layers and are gone. Under the strap and the bag there is plain, smooth black hoodie cloth. The front of the hoodie continues below the cut without any visible border, down to its lower end as in reference image 2: a wide front pocket with stitched edges below the cat print, and the white fluffy hem band at the bottom, with green background below it. At both sides, where a sleeve was, the hoodie body ends in one smooth outline that comes out from under the hood at the shoulder and goes down to the hem, loose and nearly straight, as the body of the hoodie in reference image 2 does below the raised elbows; both sides are alike. The cloth is soft matte charcoal black fleece, the same colour as the chest in image 1, with only a few faint, blurred folds. Everything that is visible in image 1 above the cut stays exactly in the same place, size and drawing: neck, choker, skin, the hood with its white fluffy lining, both outer ends of the hood, the framed dark empty screen, the pixel cat print. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "ref_bodyup.png",
+  "ref_sheetC.png"
+ ]
+}

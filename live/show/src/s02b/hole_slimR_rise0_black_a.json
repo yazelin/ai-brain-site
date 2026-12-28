@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_d81e9861d0ce83d9cfba2476",
+ "prompt": "Edit reference image 1, one layer of a 2D puppet: a raised arm in a loose black hoodie sleeve. Only the pose of the hand changes. It takes exactly the gesture, the direction and the finger positions of the hand in reference image 2. It is drawn as the same slim, elegant hand as in image 1: narrow palm, slender wrist, long slender tapering fingers, the same skin colour, thin dark red outline and soft shading; four fingers and one thumb. The wrist comes out of the cuff at the same place, with the same width as in image 1. The whole sleeve stays exactly the same as in image 1: the white fluffy cuff, the plain black cloth, both white fluffy bands with only plain black cloth between them, the rounded elbow, the folds, the outline, the angle, size and position. The background is one flat solid pure blue #0000FF, with no blue on the clothes, no glow and no shadow on the background, no text. ",
+ "refs": [
+  "hole_foreR_plain_black_b.png",
+  "ref_gR_rise0.png"
+ ]
+}

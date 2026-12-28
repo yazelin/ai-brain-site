@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_90ac9842e990394b139fda31",
+ "prompt": "Edit reference image 1, a close-up of the front of a black hoodie with a crossbody strap; at the bottom the picture of the clothing was cut off, and the empty area below is green. The result is one single layer for a 2D puppet on a flat green background: only the strap and the bag. The hoodie cloth, the hood, the sleeves, the fluffy fur, the screen and the cat print on the chest are gone, only green is there. The strap, the buckle and the three glass cubes stay exactly in the same place, size, angle and drawing as in image 1. The strap continues straight up at its top end until the top edge of the picture. The upper edge of the bag also stays exactly where it is in image 1, and the bag continues below in the green area and is complete: a tilted, rounded holographic lilac and blue box with a thick glossy frame, as in reference image 2. The front window of the bag is smooth and empty, only soft holographic lilac and blue colours: no cat face, no lines, no pixels on it. The hardware is as in reference image 2: at each short end of the bag a silver D-ring and a silver snap hook; at the left the strap from the shoulder ends at its hook; at the right the same dark strap starts at its hook and goes a short way up and to the right in a gentle curve. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "ref_bagzoom.png",
+  "ref_bagdesign.png"
+ ]
+}
