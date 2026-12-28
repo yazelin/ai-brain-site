@@ -138,6 +138,21 @@ for v in 'ab':
 P['joint/side13clean_black_a'] = ([F('joint/side13_black_b.png')], "Edit reference image 1, a headless clothing layer for a 2D puppet. " + CLEAN + "Everything else stays exactly in the same place, size and drawing as in image 1. " + G.END)
 for n in ('rise0', 'rise1b', 'rise1a', 'ease', 'down1'):
     r, t = P[f'hole_two_{n}_black_a']; P[f'hole_plain_{n}_black_a'] = ([r[0], F('hole_fore_plain_black_a.png')], t.replace('the cluster of three glowing pink square pixels, ', '').replace(BLUE, 'There are no pink pixels.' + MATTE + ' ' + BLUE))
+# 揮手定稿後（12-28），同一側的其他手勢：袖子共用揮手那張，只換手
+POSE = {
+    'one': "a relaxed fist with only the index finger raised straight up; the back three fingers are curled into the palm and the thumb rests across them, palm side toward the viewer, the thumb on the right side of the hand",
+    'thumb': "a thumbs-up: four fingers curled into a soft fist, the thumb straight up",
+    'okside': "an OK sign: the tips of thumb and index finger touch and make a round ring on the right side of the hand, with green background visible through the ring; the other three fingers are raised and softly spread, palm side toward the viewer",
+    'talk': "a relaxed open hand while talking: palm toward the viewer, turned a little to the side, fingers loose, slightly bent and slightly spread, the thumb on the right side"}
+for n, d in POSE.items():
+    for v in 'abcd':
+        P[f'hole_pose_{n}_black_{v}'] = ([F('hole_fore_plain_black_a.png'), F(f'joint/ref_hand_{n}.png')], "Edit reference image 1, one layer of a 2D puppet: a raised arm in a loose black hoodie sleeve. Only the hand changes. It becomes the gesture in reference image 2: " + d + ". It is the same hand of the same slim anime girl: the same skin colour, thin outline, soft shading and the same palm size as the hand in image 1, with exactly four fingers and one thumb, rounded fingertips, no wrinkles in the palm. The wrist comes out of the cuff at the same place, with the same width and direction as in image 1. "
+            "The whole sleeve stays exactly the same as in image 1: the white fluffy cuff, the plain black cloth, both white fluffy bands, the small white square outline, the rounded elbow, the folds, the outline, the angle, size and position. There are no pink pixels. " + BLUE)
+# 畫面右邊那隻手舉起來的整件設定圖：以核可的 sheet_black_a 為準
+for v in 'ab':
+    P[f'joint/sheetR_black_{v}'] = ([F('joint/sheet_black_a.png'), F('joint/ref_sleeveR.png'), F('whole/oneR_black.png')], "Edit reference image 1, the approved design sheet with two drawings of the same black winter hoodie on a light grey background. The left drawing: the arm at the left side of the picture hangs down as before, and the sleeve at the right side of the picture is now raised and bent at the elbow, with the hand up beside the hood. The right drawing: both sleeves are raised and bent in the same way, a symmetrical pair. "
+        "The raised sleeve at the right side has exactly the shape, folds, width and fluffy bands of reference image 2: from the shoulder down, one white fluffy band on the upper arm, the rounded elbow pointing outward and down, then on the forearm from the elbow up two white fluffy bands, and the white fluffy cuff. The elbow stands away from the body, and the side of the hoodie shows under the armpit. The upper arm goes up in front of the outer edge of the hood. Reference image 3 shows how high this hand is raised. "
+        "Raised hands are relaxed open hands with the palm toward the viewer, the thumb on the side near the hood, four fingers and one thumb. The raised sleeve at the right side is plain black between its bands: no pixels and no square outline on it. The raised sleeve at the left side keeps its small white square outline on the forearm. The hood, chest, badge, cat print, strap, glass cubes, bag, front pocket and hem stay the same as in image 1.")
 if __name__ == '__main__':
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(6) as ex: list(ex.map(X.gen, [k if k.startswith('hole') else 'joint/' + k for k in ARGS]))

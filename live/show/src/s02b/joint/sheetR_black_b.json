@@ -1,0 +1,10 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_36fec250647f1665b69d9dd9",
+ "prompt": "Edit reference image 1, the approved design sheet with two drawings of the same black winter hoodie on a light grey background. The left drawing: the arm at the left side of the picture hangs down as before, and the sleeve at the right side of the picture is now raised and bent at the elbow, with the hand up beside the hood. The right drawing: both sleeves are raised and bent in the same way, a symmetrical pair. The raised sleeve at the right side has exactly the shape, folds, width and fluffy bands of reference image 2: from the shoulder down, one white fluffy band on the upper arm, the rounded elbow pointing outward and down, then on the forearm from the elbow up two white fluffy bands, and the white fluffy cuff. The elbow stands away from the body, and the side of the hoodie shows under the armpit. The upper arm goes up in front of the outer edge of the hood. Reference image 3 shows how high this hand is raised. Raised hands are relaxed open hands with the palm toward the viewer, the thumb on the side near the hood, four fingers and one thumb. The raised sleeve at the right side is plain black between its bands: no pixels and no square outline on it. The raised sleeve at the left side keeps its small white square outline on the forearm. The hood, chest, badge, cat print, strap, glass cubes, bag, front pocket and hem stay the same as in image 1.",
+ "refs": [
+  "sheet_black_a.png",
+  "ref_sleeveR.png",
+  "oneR_black.png"
+ ]
+}
