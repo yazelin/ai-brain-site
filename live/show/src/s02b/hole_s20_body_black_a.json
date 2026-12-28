@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_aa2113f20b65c5f54ee72e44",
+ "prompt": "Edit reference image 1, a design drawing of a black winter hoodie, into one layer of a 2D puppet: the hoodie body alone. Both raised sleeves with their white bands, their cuffs and both hands are on other layers and are gone. The crossbody strap with its buckle, the three glass cubes, the metal hooks and the bag are on another layer and are gone as well; under them there is plain, smooth black hoodie cloth, and the front pocket is complete with its stitched top edge. At each side the outline of the hoodie body, which image 1 shows below the elbow, simply runs on upward in the same smooth, nearly straight line until it goes under the hood at the shoulder; both sides are alike. The three small glowing squares beside the badge are gone, only black cloth is there. The badge is the same framed screen, dark and empty, without letters. Inside the opening of the hood the girl's neck, her black choker with the small turquoise buckle and the bare skin of her collarbones are painted, drawn as in reference image 2, in front of the inner lining and behind the white fluffy front edge of the hood; there is no head. The shape, width and fluffy edge of the hood, the pixel cat print, the pocket, the side outlines and the white fluffy hem stay the same as in image 1. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading, same colours, crisp clean edges. Flat solid pure green #00FF00 background, no green on the clothes, no shadow on the background, no text. ",
+ "refs": [
+  "ref20_up.png",
+  "torso17_black_b.png"
+ ]
+}

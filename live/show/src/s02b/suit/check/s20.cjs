@@ -1,0 +1,3 @@
+// 快速截圖：node s20.cjs 輸出夾 '<JSON 陣列>'；每項 {n:檔名, pose:[左,右], use, nohead, still, js:'任意程式'}
+const fs=require('fs'),O=__dirname+'/../work/look/'+process.argv[2]+'/',L=JSON.parse(process.argv[3]);fs.mkdirSync(O,{recursive:true});
+require('./page20.cjs')(async p=>{for(const q of L){const b=await p.evaluate(async(q)=>{const T=window.LAB_TEST;for(const k in T)delete T[k];Object.assign(T,q);if(q.js)await (new Function('LAB','S','return (async()=>{'+q.js+'})()'))(LAB,LAB.S);LAB.step(1/30);return document.querySelector('#pet').toDataURL('image/png').split(',')[1]},q);fs.writeFileSync(O+q.n+'.png',Buffer.from(b,'base64'))}}).catch(e=>{console.log(e.message);process.exit(1)});

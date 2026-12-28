@@ -1,0 +1,4 @@
+// 每格手腕、手肘位移與角度，看速度是不是「慢→快→慢」
+const [ps,a,b,hand]=[process.argv[2]||'wave',+(process.argv[3]||6),+(process.argv[4]||36),+(process.argv[5]||0)];
+require('./page20.cjs')(async p=>{const d=await p.evaluate(async([ps])=>{const S=LAB.S,P=ps.split('>'),o=[];S.pose=null;S.expr=null;S.talk=null;S.gaze=null;LAB.step(2.5);for(let i=0;i<180;i++){if(i===8)S.pose=P[0];if(P[1]&&i===52)S.pose=P[1];if(i===150)S.pose=null;LAB.step(1/30);o.push(LAB.suit.state().arm.map(s=>[LAB.suit.at(s,7,5),LAB.suit.at(s,17,5),s.w,s.up,s.hand||'']))}return o},[ps]);
+let L=[];for(let i=a;i<=b;i++){const q=d[i][hand],r=d[i-1][hand],v=j=>Math.hypot(q[j][0]-r[j][0],q[j][1]-r[j][1]);L.push(`${i}  腕${v(1).toFixed(0).padStart(3)} 肘${v(0).toFixed(1).padStart(5)} w ${q[2].toFixed(2)} up ${q[3].toFixed(2)} ${'#'.repeat(Math.round(v(1)/2))}`)}console.log(L.join('\n'))}).catch(e=>{console.log(e.message);process.exit(1)});

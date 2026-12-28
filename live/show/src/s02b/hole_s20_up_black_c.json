@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_5709f1cf67f77d715d6ea7ac",
+ "prompt": "Edit reference image 1, a design drawing of a black winter hoodie with both sleeves raised. Both hands are gone and both cuffs are empty: at the upper end of each raised sleeve one looks a little into the opening of the white fluffy cuff, a flat oval; its front rim stays exactly as tall as in image 1: the upper edge of the front rim is still at the very height where the wrist came out of the fur, the lower edge is where the black cloth begins, so the cuff is a tall thick fluffy ring; and behind the front rim, rising a little above it, the inner fluffy lining of the back of the cuff is visible in soft lavender shadow all the way across. The bag is the same bag, but its front is blank: only the shiny pink, violet and blue holographic surface, without the glowing cat face. The badge is the same framed screen, dark and empty, without letters. The three small glowing squares beside the badge are gone, only black cloth is there. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading, same colours, crisp clean edges. Flat solid pure blue #0000FF background instead of the grey, no blue on the clothes, no shadow on the background. ",
+ "refs": [
+  "ref20_up.png"
+ ]
+}

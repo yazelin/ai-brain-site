@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_28126855ae818dfea92f3c1a",
+ "prompt": "Edit reference image 1, one layer of a 2D puppet. The hand is kept exactly: the same place in the picture, the same size, the same gesture, every finger and the thumb with the same outline and the same soft shading. The whole sleeve is gone: no black cloth, no white fluffy cuff, no white fluffy bands. Where the cuff was, the bare slender arm simply runs on downward from the wrist: a smooth straight bare forearm in the direction of the sleeve, at the wrist as wide as in image 1 and only a little wider further down, ending with a straight cut at two thirds of the height of the picture. It has the same skin colour, the same thin dark red outline at both sides and the same soft shading as the hand, without any line or edge between hand and arm. Everything around the hand and the arm is one flat solid pure blue #0000FF, no blue on the skin, no shadow, no text. ",
+ "refs": [
+  "hole_slim_rise1b_black_a.png"
+ ]
+}

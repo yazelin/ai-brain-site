@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_4414b8ef004f97055299a315",
+ "prompt": "Edit reference image 1, a design drawing of a black winter hoodie. Both hands are gone and both cuffs are empty: at the lower end of each hanging sleeve one looks a little into the opening of the white fluffy cuff, a flat oval; its front rim keeps its place and shape, and behind it, slightly lower, the inner fluffy lining of the back of the cuff is visible in soft lavender shadow all the way across. The decoration on the black cloth of both sleeves is gone: no glowing pink squares, no glowing turquoise squares, no white fluffy square outline; there is only plain black cloth with its soft shading. The six white fluffy bands, three on each sleeve, stay. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading, same colours, crisp clean edges. Flat solid pure blue #0000FF background instead of the grey, no blue on the clothes, no shadow on the background. ",
+ "refs": [
+  "ref20_down.png"
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_8452b95fcca21a65234b6f04",
+ "prompt": "Redraw the hand of reference image 1 as one clean, sharp, high-resolution layer of a 2D puppet: the relaxed hand of an anime girl, hanging down. It keeps exactly the gesture, the outline, the direction and the finger positions of image 1: the slightly bent fingers together at the left side pointing down, the thumb hanging loose at the right side, with the gap between them. The white fluffy cuff is gone; the bare slender wrist and a piece of forearm that it had covered are painted, straight up, as wide as the wrist in image 1, about half as long as the hand. Skin, thin dark red outline and soft shading are like the hand in reference image 2. The hand and wrist fill the height of the picture, with a margin around them. Flat solid pure blue #0000FF background, no blue on the skin, no shadow on the background, no text. ",
+ "refs": [
+  "ref20_hand.png",
+  "hole_slim_fore_black_c.png"
+ ]
+}

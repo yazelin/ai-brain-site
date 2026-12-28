@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_023e40db701ebf6a98f2a95c",
+ "prompt": "Reference image 1 is a small detail of a design drawing, enlarged until it became soft. Redraw it as one clean, sharp, high-resolution layer of a 2D puppet. It is the raised open left hand of an anime girl, palm toward the viewer. Everything stays exactly as in image 1: the same place in the picture, the same size, the same outline of the palm, of all four fingers and of the thumb, the same gaps between the fingers, the same light peach skin colour, the same soft pink shading at the finger roots and at the wrist, the same faint curved line at the base of the thumb, and the same thin dark maroon outline of the same width. Only the lower end is new: where image 1 stops below the wrist, the bare slender wrist runs on straight downward as a smooth forearm of the same width, with the same skin colour, shading and outline at both sides, and ends with a straight cut at two thirds of the height of the picture. The background is one flat solid pure blue #0000FF, no blue on the skin, no shadow on the background, no text. ",
+ "refs": [
+  "ref20_wave.png"
+ ]
+}
