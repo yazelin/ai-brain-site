@@ -32,14 +32,19 @@ for code, name in WEAR:
         elif max(abs(dx), abs(dy)) > 3: err.append(f'{part}偏了 {dx},{dy} 點')
     k = code or 'plain'; sfx = '_' + code if code else ''
     if k in A.get('rig', {}):            # 能動手的衣服：每個動作一張整張身體，檔案齊全、沒綠邊、胸口跟平常的身體疊得起來，而且每隻手要跟原姿勢圖同一隻（左右鏡射過就會不像）
-        need_ = ['wh_' + p + sfx for p in A['arm']] + [f'{h}{sd}_{p}{sfx}' for p, v in A['arm'].items() for sd in v for h in ('af',)]; lost = [q for q in need_ if q not in A['at'] or not os.path.exists(f'assets/{q}.webp')]
+        need_ = ['wh_' + p + sfx for p in A['arm']] + [f'{h}{sd}_{p}{sfx}' for p, v in A['arm'].items() for sd in v for h in ('af',)] + [f'ah{sd}_{p}{sfx}' for p, v in A['arm'].items() for sd in v if p not in ('wait', 'point', 'think', 'whisper', 'pray', 'clap')]; lost = [q for q in need_ if q not in A['at'] or not os.path.exists(f'assets/{q}.webp')]
         if lost: err.append('缺手臂圖 ' + '、'.join(lost))
         def cv_(q):
             x, y, w_, h_ = A['at'][q]; im = cv2.imread(f'assets/{q}.webp', -1); im = im if im.shape[2] == 4 else np.dstack([im, np.full(im.shape[:2], 255, np.uint8)]); c = np.zeros((720, 1440, 4), np.uint8); v = c[y:y + h_, x:x + w_]; v[:] = im[:v.shape[0], :v.shape[1]]; return c
         b_, worst = cv_('body' + sfx), 0
+        def cvh(q):   # 前層＋會轉的手，疊成一張看
+            o_, k_ = cv_(q).copy(), 'ah' + q[2:]
+            if k_ in A['at']: h_ = cv_(k_); m_ = h_[..., 3] > o_[..., 3]; o_[m_] = h_[m_]
+            return o_
         for p, v in A['arm'].items():    # 換成整張身體時，沒被手擋住的帽子、胸口要跟平常的身體疊得起來（對位錯會跳一下、看到雙影）
             if 'wh_' + p + sfx in lost or any(f'af{sd}_{p}{sfx}' in lost for sd in v): continue
-            t_ = cv_('wh_' + p + sfx); hand = np.maximum.reduce([cv_(f'af{sd}_{p}{sfx}')[..., 3] for sd in v]); r_ = np.s_[500:700, 975:1110]; ok = (cv2.dilate(hand, np.ones((15, 15)))[r_] < 9) & (b_[r_][..., 3] > 240); ed = lambda im: cv2.GaussianBlur(im[..., :3], (0, 0), 1.2).astype(int)
+            t_ = cv_('wh_' + p + sfx); hand = np.maximum.reduce([cvh(f'af{sd}_{p}{sfx}')[..., 3] for sd in v]); r_ = np.s_[455:545, 1110:1200] if p in ('pray', 'clap') else np.s_[500:700, 975:1110]   # 合掌、拍手的手就擋在胸口，改比帽緣
+            ok = (cv2.dilate(hand, np.ones((15, 15)))[r_] < 9) & (b_[r_][..., 3] > 240); ed = lambda im: cv2.GaussianBlur(im[..., :3], (0, 0), 1.2).astype(int)
             d_ = float((np.abs(ed(t_)[r_] - ed(b_)[r_]).mean(2) > 30)[ok].mean()) if ok.sum() > 1500 else 0; worst = max(worst, d_)
             if d_ > .12: err.append(f'{p} 的身體跟平常的身體對不齊（{d_:.0%} 不同）')
         low = 1
@@ -52,7 +57,7 @@ for code, name in WEAR:
             ref = cv_(f'pose_{p}{sfx}')
             for sd, J in v.items():
                 if f'af{sd}_{p}{sfx}' in lost: continue
-                (wx, wy), (tx, ty) = J['W'], J['T']; r = 70; cx, cy = int((wx + tx) / 2), int((wy + ty) / 2); b = np.s_[max(0, cy - r):cy + r, max(0, cx - r):cx + r]; h = cv_(f'af{sd}_{p}{sfx}')[b]
+                (wx, wy), (tx, ty) = J['W'], J['T']; r = 70; cx, cy = int((wx + tx) / 2), int((wy + ty) / 2); b = np.s_[max(0, cy - r):cy + r, max(0, cx - r):cx + r]; h = cvh(f'af{sd}_{p}{sfx}')[b]
                 gx = lambda im: cv2.GaussianBlur(cv2.cvtColor(im[..., :3].astype(np.uint8), cv2.COLOR_BGR2GRAY).astype(np.float32), (0, 0), 1.5)
                 def like(h_):    # 只比手的皮膚部分；前後左右各挪 30 點找最像的
                     m = ((h_[..., 3] > 200) & (h_[..., 2].astype(int) > h_[..., 0].astype(int) + 8)).astype(np.float32); R_ = cv2.copyMakeBorder(gx(ref[b]), 30, 30, 30, 30, cv2.BORDER_REPLICATE); return float(cv2.minMaxLoc(cv2.matchTemplate(R_, gx(h_), cv2.TM_CCOEFF_NORMED, mask=m))[1]) if m.sum() > 300 else 0
