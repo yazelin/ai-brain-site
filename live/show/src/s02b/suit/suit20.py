@@ -9,9 +9,6 @@ for n in [n for n in A6['img'] if mine(n)]: os.path.exists(f'{OUT}/{n}.webp') an
 for k in('img','at'): A6[k]={n:v for n,v in A6[k].items() if not mine(n)}
 SH=(1536,1024);r3=lambda v:np.round(np.asarray(v,float),3).tolist();r5=lambda v:np.round(np.asarray(v,float),5).tolist()
 cv_=lambda p,v:np.stack([VX+(np.asarray(p,float)[...,0]-v)*K,VY+(np.asarray(p,float)[...,1]-316)*K],-1)      # 設定圖 → 畫布
-def bleed(q,n=6):   # 透明處也填上旁邊的顏色，縮放時不會有黑邊
-    a=q[...,3:]>8;c=q[...,:3].astype(np.float32)*a;w=a.astype(np.float32)
-    k=(cv2.blur(c,(2*n+1,)*2),cv2.blur(w,(2*n+1,)*2)[...,None]);o=np.where(a,q[...,:3],k[0]/np.maximum(k[1],1e-3));return np.dstack([o.clip(0,255),q[...,3]]).astype(np.uint8)
 def crumbs(pre):   # 長毛去背後跟主體斷開的小毛屑：清掉，不然抬手時會飄在空中
     a=pre[...,3];c=cv2.connectedComponentsWithStats((a>70).astype(np.uint8),connectivity=8);main=np.zeros(a.shape,np.uint8);bad=main.copy()
     for i in range(1,c[0]): (bad if c[2][i,4]<60 else main)[c[1]==i]=1
@@ -92,10 +89,11 @@ def hands():
     old=dict(wave='hole_s20h_wave_e',**{n:f'hole_s20h_{n}_a' for n in('rise0','rise1b','rise1a','ease','down1','one','thumb','okside','talk','fist','peace','point','think','whisper','wipe','wait','pray','present')})
     late=('point','think','whisper','wipe','wait','pray','present')   # 上一批後補的：手腕畫在 y=640，標準是 540
     for n,f in old.items():
-        if n in PICK: hand(n,PICK[n][0],MB,False,700+PICK[n][1],None,PICK[n][1])
+        if n in PICK: hand(n,PICK[n][0],MB,False,(675 if n=='pray' else 700)+PICK[n][1],None,PICK[n][1])      # 合掌時袖口斜著，手腕留短一點才不會穿出袖子
         else: hand(n,f,MB,n=='peace',800 if n in late else 700,None,100 if n in late else 0)
     iA=np.linalg.inv(MA);i_=rows20.KEYS.index;cz=cv_((Ag[i_('rim'),4]+Ag[i_('cp'),4])/2,VD);cut=float((iA@[cz[0],cz[1]-9*K,1])[1]);hand('rest','hole_s20_hand_black_b',MA,top=cut)
     for n,v in tn.items(): print('  %-8s 亮%s 影%s 陰影收到%s'%(n,*v))
 if MAIN: hands()
-S['hand']={'MB':r5(MB[:2]),'MA':r5(MA[:2]),'W':[500,608],'T':[450,330]};A6.setdefault('suit',{})[SUITN]=S
+S['hand']={'MB':r5(MB[:2]),'MA':r5(MA[:2]),'W':[500,608],'T':[450,330]};import clap20;clap20.put(S,None if MAIN else A6['suit']['black']);A6.setdefault('suit',{})[SUITN]=S      # 拍手的格點（要先匯出過冬黑）
 json.dump(A6,open(OUT+'/assets.json','w'),ensure_ascii=False);print(SUITN,'格點',S['R'],S['C'],'方框',S.get('box'),'像素塊',S['px'])
+import clapart;clapart.run([SUITN])      # 拍手時的第二份畫

@@ -13,6 +13,9 @@ def key(f,col):   # 去藍底／綠底，修掉邊緣染色；回傳 float32 直
     near=cv2.dilate(big.astype(np.uint8),np.ones((9,9),np.uint8))>0;t=np.percentile(g[big],50);a=1-np.clip((g-10)/(t-22),0,1);a=np.where(near,a,1.);a[a<.04]=0
     bg=np.median(q[big],0);z=(q-(1-a)[...,None]*bg)/np.maximum(a,.06)[...,None];z=np.where(near[...,None],z,q).clip(0,255);rim=cv2.GaussianBlur((cv2.dilate((a<.98).astype(np.uint8),np.ones((5,5),np.uint8))*near).astype(np.float32),(0,0),1.)   # 邊緣兩三個像素：底色那個色版壓到不超過另外兩色（毛邊原本是淡紫灰）
     lim=np.minimum(z[...,o[0]],z[...,o[1]])+(1 if c==1 else 14);z[...,c]=np.where(near,np.minimum(z[...,c],lim*rim+z[...,c]*(1-rim)),z[...,c]);z[...,c]=np.where(near,np.minimum(z[...,c],np.maximum(z[...,o[0]],z[...,o[1]])+(2 if c==1 else 14)),z[...,c]);return z.astype(np.float32),a.astype(np.float32)
+def bleed(q,n=6):   # 透明處也填上旁邊的顏色，縮放時不會有黑邊
+    a=q[...,3:]>8;c=q[...,:3].astype(np.float32)*a;w=a.astype(np.float32)
+    k=(cv2.blur(c,(2*n+1,)*2),cv2.blur(w,(2*n+1,)*2)[...,None]);o=np.where(a,q[...,:3],k[0]/np.maximum(k[1],1e-3));return np.dstack([o.clip(0,255),q[...,3]]).astype(np.uint8)
 def rimtint(z,a,k=1.,thin=0.):   # 透明邊緣兩三個像素：明暗留著，色相照裡面的白毛、黑布，不留藍底洗出來的粉褐邊
     i=(cv2.erode((a>.99).astype(np.uint8),np.ones((5,5),np.uint8))).astype(np.float32);l=lambda q:q@np.float32([.2,.5,.3]);c=np.dstack([z*i[...,None],i]);b=cv2.GaussianBlur(c,(0,0),4);b=b[...,:3]/np.maximum(b[...,3:],1e-3);r=b/np.maximum(l(b),1)[...,None]
     L=l(z)[...,None];fur=np.clip((l(b)-120)/40,0,1)[...,None];t=L*r;M=L+(236-L).clip(0)*thin;t=t*(1-fur)+(M+(np.float32([27,-13,-1])+np.float32([10,-6,8])*np.clip((165-M)/70,0,1))*np.clip((246-M)/40,0,1))*fur      # 白毛外緣那圈細線：照設定圖量到的紫灰色還原

@@ -13,7 +13,7 @@ for x,y in HO: assert W.count(x)==1,x;W=W.replace(x,y)
 # 節奏：照手腕實際走的路重排時間（warp20.cjs 算的），抬手、放下都是慢→快→慢，不會一開始就全速、中途頓一下
 TU='[[0,0],[0.05,0.41],[0.1,0.93],[0.15,1.56],[0.2,2.33],[0.25,3.1],[0.3,4.53],[0.35,5.98],[0.4,7.35],[0.45,8.94],[0.5,10.86],[0.55,12.68],[0.6,13.82],[0.65,15.2],[0.7,16.4],[0.75,17.6]]'
 TD='[[0,0],[0.053,1.0],[0.106,2.5],[0.159,4.6],[0.211,7.3],[0.264,9.75],[0.317,11.65],[0.37,13.2],[0.423,14.6],[0.476,15.65],[0.529,16.3],[0.581,16.83],[0.634,17.3],[0.687,17.7],[0.74,18]]'
-HO2=[("function wavePure(m) {","const upT = (t) => (t < 0.75 ? track(WAVE.tu, t) / 24 : t - 0.0167), dnT = (d) => (d < 0 ? -1 : d < 0.74 ? track(WAVE.td, d) / 28 : 1), DN = 0.76;   // 實際秒數 → 動作進度\nfunction wavePure(m) {"),
+HO2=[("function wavePure(m) {","const upT = (t) => (t < 0.75 ? track(WAVE.tu, t) / 24 : t - 0.0167), dnT = (d) => (d < 0 ? -1 : d < 0.74 ? track(WAVE.td, d) / 28 : 1), DN = 0.76;   // 實際秒數 → 動作進度\n// 直接往內彎的手勢（拍手、拜託）：小手臂從垂手往身體前面轉上來，不走往外舉的路。INUP、INDN＝抬手、放下各幾秒\nconst INW = { pray: 1, clap: 1 }, INUP = 0.62, INDN = 0.58, inEase = (v) => { const q = clamp(v); return q * q * q * (q * (q * 6 - 15) + 10); };\nfunction inPure(m, use) {\n  const t = Math.max(0, S.t - (m.r0 ?? m.t0)), d = m.want ? -1 : Math.max(0, S.t - m.d0), H = HOLD[use](t), at = (t, d) => inEase((t - 0.03) / INUP) * (d < 0 ? 1 : 1 - inEase(d / INDN)), k = at(t, d), lag = (k - at(Math.max(0, t - 0.06), d < 0 ? -1 : Math.max(0, d - 0.06))) * 75;\n  return { u: 0, f: -167, k, b: (H.b || 0) * k, on: smooth((k - 0.5) / 0.5), l: (H.l || 0) * k, o: 0, z: 1, tip: 0, h: Math.max(-16, Math.min(16, lag)), hand: '' };\n}\nfunction wavePure(m) {\n  const iu = (m.T || m.lt)?.use; if (INW[iu]) return inPure(m, iu);"),
 ("const x = t * 24, H = (HOLD[m.T?.use] || HOLD.wave)(t), sw = H.f, on = smooth((t - 0.66) / 0.24); let u = track(G.u, x) + on * (H.u || 0), f = track(G.f, x) * (1 - on) + sw * on;","const V = mvOf(m), nw = V !== MV0, x = t * 24, H = (HOLD[m.T?.use] || HOLD.wave)(t), on = smooth((t - V.a) / V.b); let u = nw ? track(G.u, x) * (1 - on) + H.u * on : track(G.u, x) + on * (H.u || 0), f = track(G.f, x) * (1 - on) + H.f * on, k = on;"),
 ("if (d >= 0) { const y = d * 28, w = smooth(y / 5); u = u * (1 - w) + track(G.du, y) * w; f = f * (1 - w) + track(G.df, y) * w; }","if (d >= 0) { const y = dnT(Math.max(0, d - V.x)) * 28, w = smooth(y / 5); u = u * (1 - w) + (nw ? Math.min(Math.max(10, H.u), track(G.du, y)) : track(G.du, y)) * w; f = nw ? track(G.df, y) + (f - 8) * (1 - smooth(d / (V.s || V.x + 0.2))) : f * (1 - w) + track(G.df, y) * w; k *= 1 - smooth(d / (V.x + 0.12)); }"),
 ("return [u, f]; };","return [u, f, k, H]; };"),
@@ -21,8 +21,8 @@ HO2=[("function wavePure(m) {","const upT = (t) => (t < 0.75 ? track(WAVE.tu, t)
 ("return { u, tip:","return { u, on, l: (H.l || 0) * on, o: (H.o || 0) * on, z: 1 + ((H.z || 1) - 1) * on, tip:"),
 ("t < 0.33 ? 'B' : t < 0.4 ? 'D' : t < 0.47 ? 'E'","t < 0.31 ? 'B' : t < 0.39 ? 'D' : t < 0.49 ? 'E'"),
 ("d < 0.05 ? '' : d < 0.11 ? 'E' : d < 0.18 ? 'F' : 'G'","dd < 0.08 ? '' : dd < 0.15 ? 'E' : dd < 0.22 ? 'F' : 'G'"),
-("m.off = { t: S.t, u: m.w.u - n.u, f: m.w.f - n.f, h: m.w.h - n.h }","m.off = { t: S.t, u: m.w.u - n.u, f: m.w.f - n.f, h: m.w.h - n.h, l: m.w.l - n.l, o: m.w.o - n.o, z: m.w.z - n.z }"),
-("n.h += m.off.h * c; }","n.h += m.off.h * c; n.l += m.off.l * c; n.o += m.off.o * c; n.z += m.off.z * c; }")]
+("m.off = { t: S.t, u: m.w.u - n.u, f: m.w.f - n.f, h: m.w.h - n.h }","m.off = { t: S.t, u: m.w.u - n.u, f: m.w.f - n.f, h: m.w.h - n.h, l: m.w.l - n.l, o: m.w.o - n.o, z: m.w.z - n.z, k: (m.w.k || 0) - (n.k || 0), b: (m.w.b || 0) - (n.b || 0) }"),
+("n.h += m.off.h * c; }","n.h += m.off.h * c; n.l += m.off.l * c; n.o += m.off.o * c; n.z += m.off.z * c; n.k = (n.k || 0) + m.off.k * c; n.b = (n.b || 0) + m.off.b * c; }")]
 for x,y in HO2: assert W.count(x)==1,x;W=W.replace(x,y)
 # ---- 後補的 8 個動作（12-28）：角度、伸長 l、手往外滑 o、放大 z；MV：a/b 什麼時候轉過去、x 放下前先轉回來的時間
 NEWH='''  point: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 30 + 3 * p, u: 2, l: -0.18 - 0.1 * p, z: 1 + 0.06 * p, h: -4 }; },
@@ -31,9 +31,9 @@ NEWH='''  point: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 30 + 
   wipe: (t) => ({ f: 30, u: 14, l: 0.1, h: 5 * Math.sin(t * 5) }),
   present: (t) => ({ f: -30 + 2 * Math.sin(t * 2.6), u: 24, l: 0.15, h: 5 * Math.sin(t * 2.6 - 0.5) }),
   wait: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 12, u: 18, l: -0.16 - 0.08 * p, z: 1 + 0.07 * p, h: 2 * Math.sin(t * 5) }; },
-  pray: (t) => ({ f: 92, u: -3, l: 0 }),
-  clap: (t) => ({ f: 92, u: -3, l: 0 }) };
-const MV = { point: { a: 0.4, b: 0.34, x: 0.08 }, think: { a: 0.36, b: 0.4, x: 0.14 }, whisper: { a: 0.36, b: 0.4, x: 0.14 }, wipe: { a: 0.36, b: 0.4, x: 0.12 }, present: { a: 0.2, b: 0.3, x: 0, s: 0.5 }, wait: { a: 0.5, b: 0.3, x: 0 }, pray: { a: 0.34, b: 0.42, x: 0.18 }, clap: { a: 0.34, b: 0.42, x: 0.18 } }, MV0 = { a: 0.66, b: 0.24, x: 0 }, mvOf = (m) => MV[m?.T?.use] || MV0;
+  pray: () => ({}),
+  clap: () => ({}) };
+const MV = { point: { a: 0.4, b: 0.34, x: 0.08 }, think: { a: 0.36, b: 0.4, x: 0.14 }, whisper: { a: 0.36, b: 0.4, x: 0.14 }, wipe: { a: 0.36, b: 0.4, x: 0.12 }, present: { a: 0.2, b: 0.3, x: 0, s: 0.5 }, wait: { a: 0.5, b: 0.3, x: 0 }, pray: { x: 0 }, clap: { x: 0 } }, MV0 = { a: 0.66, b: 0.24, x: 0 }, mvOf = (m) => MV[m?.T?.use] || MV0;
 '''
 k=W.index("  talk: (t) =>");e=W.index("}) };",k)+5;W=W[:e-3]+",\n"+NEWH+W[e:].lstrip('\n')
 JT=[("'cheer', 'palms']), new Set(","'cheer', 'palms', 'present', 'wait', 'pray', 'clap']), new Set("),("'peace', 'cheer', 'palms'])];","'peace', 'cheer', 'palms', 'point', 'think', 'whisper', 'wipe', 'pray', 'clap'])];"),
@@ -48,7 +48,7 @@ rep("drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W,
 rep("    if (AR) rigArms(AR, look);\n  }\n  if (PET_ONLY) return;","    if (suit) suitFront(look); else if (AR) rigArms(AR, look);\n  }\n  if (PET_ONLY) return;")
 rep("m.up > (m.want ? 0.28 : 0.62) ? 1 : 0","m.up > (JOINT[i].has(m.T.use) && SUIT() ? 0 : m.want ? 0.28 : 0.62) ? 1 : 0")
 rep("  let a = [0, 1].map((i) => (raised(i) ? armNow(i) : null));","  if (SUIT()) { const v = [0, 1].map((i) => (raised(i) ? armNow(i) : null)).filter(Boolean); if (v.every(jointWave)) return v; }\n  let a = [0, 1].map((i) => (raised(i) ? armNow(i) : null));")
-rep("m.t0 = m.d0 = S.t; m.T = T;","if (!m.T || m.up < 0.05 || !m.want || !JOINT[i].has(m.T.use)) m.r0 = S.t; m.t0 = m.d0 = S.t; m.T = T;")
+rep("m.t0 = m.d0 = S.t; m.T = T;","if (!m.T || m.up < 0.05 || !m.want || !JOINT[i].has(m.T.use) || !INW[m.T.use] !== !INW[T.use]) m.r0 = S.t; m.t0 = m.d0 = S.t; m.T = T;")
 rep("  // 說話手勢：開口 0.5 秒後才抬手","  { const by = lift * -0.9 + RB.dip * 0.5 + G.y * 0.5; RB.bagy = spring('bagy', by, 9, 0.16, dt) - by; RB.hem = spring('hem', RB.tw, 6, 0.2, dt) - RB.tw; }\n  // 說話手勢：開口 0.5 秒後才抬手")
 rep("Y + 6 * smooth((y - 702) / 18)]","Y + 6 * smooth((y - CHT + 18) / 18)]")
 rep("const PET_ONLY = !!window.LAB_PET;","const CHT = window.LAB_PET ? Math.max(H, $(window.LAB_CANVAS || 'c').height) : H; const PET_ONLY = !!window.LAB_PET;")

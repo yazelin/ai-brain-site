@@ -28,6 +28,10 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 | `suit20.py` | 匯出主程式，叫下面幾支 |
 | `rows20.py` | 袖子格點：垂手、舉手各一組，量自設定圖 |
 | `arm20.py` | 袖子貼圖：垂手、舉手、漸入用的柔邊版 |
+| `clap20.py` | 拍手、拜託時袖子的格點（第三組），量自拍手設定圖 |
+| `ref_clap.py` | 照格點把袖子彎好，當底稿送 .11 畫手肘 |
+| `clapart.py` | 把 .11 畫好的手肘攤平回袖子的格子 → `suit_c_<衣服>.webp`；`suit20.py` 匯出時會自動跑 |
+| `clapalign.py` | 產回來的動作設定圖跟原設定圖對不對得齊 |
 | `body20.py` | 空的衣服（帽子、胸口、口袋、下襬） |
 | `bag20.py` | 背帶、方塊、扣環、包包 |
 | `shade20.py` | 袖子影子、腋下折痕 |
@@ -57,6 +61,10 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 | 小手臂有沒有被拉長、合掌有沒有碰到 | `SUITN=black node check/len20.cjs` |
 | 任何一段動作，可指定範圍、倍率、底色、提亮 | `sh20.cjs` |
 | 身體裡透出背景的小洞 | `hole20.cjs` |
+| 換手形那一瞬間，每格 1/100 秒放大看 | `slow20.cjs 輸出.jpg clap 850,640,1212,920 .9 6 "up:28-39;down:22-33"` |
+| 換手形時手的方向、長度有沒有接上（每格轉超過 12 度就看得到跳） | `SUITN=black node check/wrist20.cjs clap` |
+| 改了動作程式，其他手勢有沒有被影響（要是 0） | `python3 check/regpose.py black wave,cheer,…` |
+| 上半身近拍影片，看得到手肘，可慢動作 | `SUITN=black node check/clip20.cjs 輸出.mp4 "clap:拍手:3,-:放下:1,clap:慢動作:3:0.3"` |
 | 手腕每格移動多少，抓突跳 | `spd8.cjs`；說話時用 `talk20.cjs` |
 | 改程式之後素材有沒有變 | `same.py <衣服> [save]` |
 | 直播各版面 | `live20.cjs 輸出.jpg black "chat:wave,story:cheer,chat:sit"` |
@@ -76,6 +84,19 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 3. 選定的寫進 `hands21.json`，跑 `SUITN=black python3 suit20.py`，三套衣服共用。
 4. `check/handsize.py` 不能有「跟揮手差太多」，`check/all16.sh` 三套都看過，`check/len20.cjs` 沒有標記。
 5. 指尖要碰到臉的，在 `suit20.js` 的 `TOUCH` 寫手圖上的點和臉上的點。太高碰不到就加 `lean` 讓頭靠過去，不拉長手臂。
+
+## 新增兩手在胸口的動作（拍手、拜託，之後的結印也走這裡）
+
+2026-12-28 亞澤定的順序：先生成她做這個動作的設定圖，再照那張圖對手臂。直接轉關節會把手肘捲成一團。
+
+1. **生設定圖**：`gen_joint.py` 的 `CLAPS`，底稿用冬黑設定圖，提示詞只寫手臂和手怎麼擺，衣服照舊。挑上臂往外張、手肘圓順的那張，`python3 clapalign.py <圖名>` 要對得齊（中位誤差 1 像素內）。
+2. **量格點**：照圖上的條紋、折縫量每條橫線，寫進 `clap20.py`。手肘那幾條要照布的走向彎，不能交叉。
+3. **畫手肘**：`python3 ref_clap.py black fox plain` 做底稿，送 .11 只補手肘那段布，選好的填進 `clapart.py` 的 `PICK`。
+4. **貼回同一張網格**：`python3 clapart.py`。動作走到一半時從垂手那張慢慢換過去，不能直接換圖。
+5. **換手形要接得上**：切換那一格，兩種手的方向差 10 度內、長度差一成內。小手臂朝著鏡頭時畫面上會縮短，手也要一起縮短（`handAt` 的 `near`），兩手才不會打叉。
+6. 跑 `wrist20.cjs`、`slow20.cjs`、`len20.cjs`、`hole20.cjs`、`regpose.py`，三套都要過。
+
+結印如果兩手交叉，兩隻手畫成一張圖，不要拆開用程式疊。
 
 ## 還沒做
 

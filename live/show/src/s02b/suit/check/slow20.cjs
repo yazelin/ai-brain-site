@@ -1,0 +1,5 @@
+// 慢動作連續格（每格 1/100 秒，看換手形那一瞬間）：SUITN=black node slow20.cjs 輸出.jpg 手勢 "x0,y0,x1,y1" 倍率 每列 "up:起-迄;down:起-迄"（格＝1/100 秒）
+const fs=require('fs'),[,,OUT,PS,BOX,Z,COL,R]=process.argv;
+require('./page20.cjs')(async p=>{const u=await p.evaluate(([ps,b,z,C,R])=>{const S=LAB.S;S.pose=null;LAB.step(2);const [x0,y0,x1,y1]=b,w=(x1-x0)*z,h=(y1-y0)*z,want=R.map(r=>{const [k,v]=r.split(':'),[a,c]=v.split('-').map(Number);return {k,a,c}}),n=want.reduce((t,r)=>t+r.c-r.a+1,0),T=Object.assign(document.createElement('canvas'),{width:w*C,height:h*Math.ceil(n/C)}),G=T.getContext('2d');let j=0;
+for(const r of want){S.pose=r.k==='up'?ps:null;for(let i=0;i<(r.k==='up'?90:90);i++){BT.frame(1/100);if(i>=r.a&&i<=r.c){const X=(j%C)*w,Y=Math.floor(j/C)*h;G.fillStyle='#6e7896';G.fillRect(X,Y,w,h);G.drawImage(document.querySelector('#pet'),x0,y0,x1-x0,y1-y0,X,Y,w,h);G.font='15px sans-serif';G.fillStyle='#ff0';const s=LAB.suit.state().arm[0];G.fillText(r.k+' '+i+' k='+s.k.toFixed(2)+' '+s.hand,X+5,Y+17);j++}}}
+return T.toDataURL('image/jpeg',.92)},[PS,BOX.split(',').map(Number),+Z,+COL,R.split(';')]);fs.writeFileSync(OUT,Buffer.from(u.split(',')[1],'base64'))});
