@@ -75,6 +75,20 @@ for v in 'abcdef':
 # 合身寬度版（12-28 亞澤：起來時變太胖）：抬起跟放下差不多寬
 for v in 'abcdef':
     r, t = P['joint/loose_black_a']; P[f'joint/fit_black_{v}'] = ([r[0], F('joint/ref_fit_guide.png'), F('joint/ref_muse_body.png')], t.replace("a very loose, oversized, thick hoodie", "a loose, thick hoodie").replace("Fill the whole red shape with the sleeve; its outline follows the outline of the red shape.", "The sleeve fills the red shape and stays inside it, and it never becomes thicker than the red shape. It has the same thickness as the sleeve in image 1.").replace("The sleeve is baggy and gets wider toward the elbow, with the heavy fabric hanging down in a soft full curve on the underside, like the loose sleeve in reference image 3.", "The sleeve is a relaxed, slightly loose tube with nearly parallel sides, only a little wider at the elbow than at the shoulder."))
+# 軟的手（12-28 亞澤：手掌之前比較軟自然；放下不能直接用舉起來的手掌）：揮手用回圓潤的手，放下另外三張，姿勢照動作參考
+FORE = "Edit reference image 1, one layer of a 2D puppet: a raised arm in a black hoodie sleeve. Change only the hand. "
+KEEP = " The hand belongs to a cute young anime girl: small, soft and plump, with rounded fingers, full fingertips and a soft palm. Palm size, wrist position and wrist width stay as in image 1. Smooth even light pink peach skin, soft simple cel shading, one thin continuous dark brown-red outline of even width. Exactly four fingers and one thumb, the thumb at the right side of the picture. The black sleeve, its folds, its outline, both white fleece parts, their fur texture and colour stay exactly the same, in the same place and size as in image 1. " + BLUE
+SOFT = {'soft': ('ref_soft_hand', "It is the open waving hand of reference image 2: the same finger lengths, the same soft rounded finger shapes, thicker than in image 1, relaxed and very slightly bent, with narrow gaps between them, palm to the viewer, only two very faint short palm lines."),
+        'down0': ('ref_down0', "It takes the pose of the hand in reference image 2: the waving is over and the hand lets go, the fingers sink together and bend a little toward the palm, the little finger the most, the thumb loose."),
+        'down1': ('ref_down1', "It takes the pose of the hand in reference image 2: the hand turns a little to the side and hangs loose, the four fingers softly curled over the palm one behind the other like steps, the index finger the straightest, the thumb relaxed and pointing up."),
+        'down2': ('ref_down2', "It takes the pose of the hand in reference image 2: a loose, tired half-closed hand, the four fingers softly curled in front of the palm with their fingertips showing, the thumb relaxed beside them. It is not a fist and has no tension.")}
+for h, (r, t) in SOFT.items():
+    for v in 'abc': P[f'hole_fore_{h}_black_{v}'] = ([F('hole_fore_open_black_a.png'), F(f'joint/{r}.png')], FORE + t + KEEP)
+SOFT2 = {'ease': ('hole_fore_open_black_a', "The waving is over and the hand lets go: the four fingers come together side by side with thin lines between them, each finger bends a little at its middle joint, so the hand becomes shorter and rounder, all four fingertips are visible in one soft row from the little finger at the left to the index finger at the right, the index finger the longest. The thumb is loose beside the palm. Palm to the viewer. Reference image 2 shows how round and soft the fingers are."),
+         'rise0': ('hole_fore_h0_black_b', "It takes the pose of the hand in reference image 3. Reference image 2 shows how round and soft the fingers are."),
+         'rise1': ('hole_fore_h1_black_a', "It takes the pose of the hand in reference image 3. Reference image 2 shows how round and soft the fingers are.")}
+for h, (r, t) in SOFT2.items():
+    for v in 'ab': P[f'hole_fore_{h}_black_{v}'] = ([F('hole_fore_open_black_a.png'), F('joint/ref_soft_hand.png')] + ([F(r + '.png')] if h != 'ease' else []), FORE + t + KEEP)
 if __name__ == '__main__':
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(6) as ex: list(ex.map(X.gen, [k if k.startswith('hole') else 'joint/' + k for k in ARGS]))

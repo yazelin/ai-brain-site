@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_8eb68a35d4638242c91ac861",
+ "prompt": "Edit reference image 1, one layer of a 2D puppet: a raised arm in a black hoodie sleeve. Change only the hand. The waving is over and the hand lets go: the four fingers come together side by side with thin lines between them, each finger bends a little at its middle joint, so the hand becomes shorter and rounder, all four fingertips are visible in one soft row from the little finger at the left to the index finger at the right, the index finger the longest. The thumb is loose beside the palm. Palm to the viewer. Reference image 2 shows how round and soft the fingers are. The hand belongs to a cute young anime girl: small, soft and plump, with rounded fingers, full fingertips and a soft palm. Palm size, wrist position and wrist width stay as in image 1. Smooth even light pink peach skin, soft simple cel shading, one thin continuous dark brown-red outline of even width. Exactly four fingers and one thumb, the thumb at the right side of the picture. The black sleeve, its folds, its outline, both white fleece parts, their fur texture and colour stay exactly the same, in the same place and size as in image 1. The background is one flat solid pure blue #0000FF, with no blue on the clothes, no glow and no shadow on the background, no text. ",
+ "refs": [
+  "hole_fore_open_black_a.png",
+  "ref_soft_hand.png"
+ ]
+}
