@@ -95,6 +95,7 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 | 新舊兩版每格花多久 | `node check/perf20.cjs 舊lab夾 新lab夾 fox` |
 | 直播頁整頁實跑，看有沒有錯誤、每秒幾格 | `node check/stage20.cjs 輸出.jpg fox` |
 | 難過的臉、餘韻、抬手次數 | `moodlive20.cjs`、`gestsim20.cjs` |
+| 臉的近拍，表情和說話的嘴形 | `SUITN=fox node check/face20.cjs 輸出.png "cry,cry+a,sad"` |
 | 每個手勢從抬到放的接觸表 | `rows.sh 輸出名 "wave cheer …"` |
 | 停住那一格放大 | `hold.sh 輸出名 "wave …"` |
 | 16 個手勢停格，手和臉同框 | `bash check/all16.sh plain` |
