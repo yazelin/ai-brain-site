@@ -42,11 +42,13 @@ L=open(HERE+'/lab.js').read();a="function handMove(q) {\n";assert L.count(a)==1
 L=L.replace(a,a+f"  if (q.w === 'wave' && (S.outfit || '') === 'black') return elbowMove(q, {json.dumps(E_)}, {json.dumps(J_)}, {json.dumps(W_2)}, {json.dumps(T_2)});\n")
 L=L.replace("function handMove(q) {","""// 第五版：小手臂、袖口、手腕、手掌是同一片，繞手肘轉；手掌再慢半拍跟上
 function elbowMove(q, E, J, W, T) {   // E＝小手臂圖上的手肘圓心，J＝上臂中線末端（畫面底邊外）；兩點疊在一起當軸心
-  const m = q.m, t = Math.max(0, S.t - m.t0), e1 = clamp((t - 0.03) / 0.5), inn = 1 - smooth(e1), out = m.want ? 0 : smooth((S.t - m.d0) / 0.5), low = Math.max(inn, out);   // low＝1 整隻藏在畫面底下
-  const on = S.handOff ? 0 : smooth((t - 0.32) / 0.35) * (1 - out);   // 抬手：小手臂繞手肘從垂著的位置往外轉上來，不准整隻平移（亞澤 12-28）；收手：原路轉回去。身體全程是同一張
-  const th = (S.armDeg ?? -128 * low + on * (-2 + 9 * Math.sin((t - 0.32) * 7.2))) * Math.PI / 180, hr = (S.armDeg != null ? 0 : on * 6 * Math.sin((t - 0.32) * 7.2 - 0.9) - 10 * Math.sin(Math.PI * low)) * Math.PI / 180, dy_ = 28 * low * low;
+  // 抬手、放下（亞澤 12-28：不准整隻平移，也不要像指針硬轉）：繞手肘轉，小手臂朝鏡頭收短再伸直，手腕放鬆慢半拍，到頂多一點點再回來
+  const m = q.m, t = Math.max(0, S.t - m.t0), dn = m.want ? -1 : S.t - m.d0;
+  const lowAt = (a, d) => Math.max(1 - Math.pow(smooth(a / 0.62), 0.8), d < 0 ? 0 : Math.pow(smooth(d / 0.6), 1.15)), low = lowAt(t, dn), lag = lowAt(Math.max(0, t - 0.085), dn < 0 ? -1 : Math.max(0, dn - 0.085));
+  const A_ = 98, on = S.handOff ? 0 : smooth((t - 0.42) / 0.35) * (dn < 0 ? 1 : 1 - smooth(dn / 0.3)), over = 5 * Math.sin(Math.PI * clamp((t - 0.4) / 0.34));
+  const th = (S.armDeg ?? -A_ * low + over + on * (-2 + 9 * Math.sin((t - 0.42) * 7.2))) * Math.PI / 180, hr = (S.armDeg != null ? 0 : on * 6 * Math.sin((t - 0.42) * 7.2 - 0.9) + clamp((low - lag) * A_ * 0.95, -34, 26) - 10 * low) * Math.PI / 180, dy_ = 34 * low * low, sh = 1 - 0.5 * Math.pow(low, 0.85);
   const ax = W[0] - E[0], ay = W[1] - E[1], L = Math.hypot(ax, ay), bx = T[0] - W[0], by = T[1] - W[1], B = Math.hypot(bx, by), rot = (x, y, c, a) => { const s = Math.sin(a), k = Math.cos(a), dx = x - c[0], dy = y - c[1]; return [c[0] + dx * k - dy * s, c[1] + dx * s + dy * k]; };
-  return (x, y) => { const w = smooth((((x - W[0]) * bx + (y - W[1]) * by) / B + 2) / 26), p = rot(x, y, W, hr * w), r = rot(p[0], p[1], E, th); const e = bodyMove(J[0], 700), o = [e[0] - E[0], e[1] - 700 + J[1] - E[1]]; return [r[0] + o[0], r[1] + o[1] + dy_]; };
+  const ux = ax / L, uy = ay / L; return (x, y) => { const s0 = clamp(((x - E[0]) * ux + (y - E[1]) * uy) / L) * L * (1 - sh), w = smooth((((x - W[0]) * bx + (y - W[1]) * by) / B + 2) / 26), p = rot(x, y, W, hr * w), r = rot(p[0] - ux * s0, p[1] - uy * s0, E, th); const e = bodyMove(J[0], 700), o = [e[0] - E[0], e[1] - 700 + J[1] - E[1]]; return [r[0] + o[0], r[1] + o[1] + dy_]; };
 }
 function handMove(q) {""",1);a="sl = smooth((out - 125) / 70) * smooth((y - 575) / 130)";assert L.count(a)==1
 L=L.replace(a,"sl = (!i && S.outfit === 'black' && RB.arm[0]?.T?.use === 'wave' && raised(0) ? 0 : 1) * smooth((out - 125) / 70) * smooth((y - 575) / 130)")
