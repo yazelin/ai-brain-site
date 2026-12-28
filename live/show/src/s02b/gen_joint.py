@@ -27,6 +27,23 @@ for o in G.BODY:
         P[f'joint/hand_{h}_{o}'] = ([F(f'arms/{h}_{o}.png')], f"Edit reference image 1 into one layer of a 2D puppet. In this picture only the bare hand at the {'left' if s == 'L' else 'right'} side of the picture remains, exactly in the same place, size, angle and drawing as in image 1, with exactly the same gesture, the same fingers and the same thumb position. "
             "The sleeve and the cuff are gone. Below the hand the bare wrist and forearm that the cuff had covered are painted: a slim smooth forearm of the same skin that continues straight down from the wrist, in the direction where the sleeve was, about as long as the palm, with the same line art. "
             "Everything else is gone, only green background is there: both sleeves, cuffs, and any other hand. " + G.END)
+# 手臂後面的上臂（第二次，12-28 亞澤：白毛反折成 U 形）：先畫好白帶該走的弧度當底稿，只請它把底稿畫成完稿
+for v in 'cde':
+    P[f'joint/backL_black_{v}'] = ([F('joint/ref_backL_black.png'), F('whole/wave_black.png')], "Reference image 1 is a headless clothing layer for a 2D puppet in which one patch at the left side of the picture, the outer half of the upper arm sleeve, is only a flat rough sketch: flat black with a flat white band. Finish that patch as a proper painting in the style of the rest of the picture. "
+        "The upper arm is one simple rounded sleeve that hangs from the shoulder. The white fleece band goes around it like a ring: it keeps exactly the course of the sketch, one single smooth arc that rises from the lower right and flattens toward the left outline, the same width all along, fluffy tufts along both edges, soft lavender shadow. The black fabric gets the same soft folds, colour and thin outline as the finished part right beside it, with no visible border between the patch and the finished part. "
+        "On the black fabric of this upper arm there are no patches, no squares and no other decoration. The green area stays plain green. Reference image 2 only shows the material and the colours; the raised forearm and the hand in it are not drawn. "
+        "Everything outside the patch stays exactly in the same place, size and drawing as in image 1. " + G.END)
+# 整條手臂放大到滿版生一次（12-28 亞澤：手糊、手掌有紋）。參考：現用手臂的輪廓＋最早原圖的手；藍底，膚色與黑布不會被綠底染色。檔名 hole 開頭＝直式 1024x1536
+for v in 'abc':
+    P[f'hole_arm_wave_black_{v}'] = ([F('joint/ref_arm_wave_black.png'), X.SRC + 'pose/wave.png'], "Redraw reference image 1 as one clean, sharp, high-resolution layer of a 2D puppet: one raised arm of an anime girl, waving, with forearm sleeve, cuff and open hand in one piece. Keep exactly the same position, size, outline, angle and proportions in the picture, the same five fingers and thumb, the same cuff, the same fluffy white bands, the same small white square and the same three pink pixel patches. "
+        "The hand is drawn like the clean hand of the girl in reference image 2: smooth even skin in the same light pink peach tone, soft simple cel shading, only two very faint short palm lines, evenly coloured smooth fingers, and one thin continuous dark brown-red outline around the hand. "
+        "The sleeve fabric is the same deep neutral charcoal black with a slight violet tint as in image 1, with crisp folds and one thin continuous outline; the bands and the cuff are snow white fleece with soft lavender shadows and crisp little tufts along the edges. "
+        "At the bottom, below the lowest white band, the black sleeve continues and closes as a smooth rounded elbow, complete, with a clean outline all around; it is not cut off. "
+        "The background is one flat solid pure blue #0000FF, with no blue on the arm, no glow and no shadow on the background, no text. ")
+# 沒有圖案的小手臂（12-28）：身體改成全程同一張，粉紅方塊與白框本來就在上臂，小手臂只留白帶。一樣從 ref 重生，不拿 a/b/c 再改
+for v in 'def':
+    r, p = P['hole_arm_wave_black_c']; q = p.replace("the same cuff, the same fluffy white bands, the same small white square and the same three pink pixel patches. ", "the same cuff and the same two fluffy white bands. The black fabric between the bands and between the band and the cuff is plain black cloth with only soft folds: the small white square and the pink pixel patches are on another part of the costume, so this sleeve is plain. ")
+    assert q != p; P[f'hole_arm_wave_black_{v}'] = (r, q)
 if __name__ == '__main__':
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(6) as ex: list(ex.map(X.gen, ['joint/' + k for k in ARGS]))
+    with ThreadPoolExecutor(6) as ex: list(ex.map(X.gen, [k if k.startswith('hole') else 'joint/' + k for k in ARGS]))
