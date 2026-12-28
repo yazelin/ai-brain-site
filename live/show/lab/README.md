@@ -27,6 +27,7 @@ python3 build.py                                 # 併成單一 HTML（輸出在
 ```
 
 - `lab.js`、`page.html`：畫面與互動
+- 身體、袖子、手、包包、裙子以下（`assets/suit_*`）和 `lab.js` 裡的動作程式，由 `../src/s02b/suit/` 匯出後裝進來（`build20.sh` → `install20.py`），不要直接改這裡的檔案；說明在那裡的 `README.md`
 - 首頁桌寵與觀眾開的直播頁只載身上那套衣服（`lab.js` 的 `needed`）；開播 `?broadcast=1`、試玩台、各支 `film.cjs`（桌寵模式出片）全載，不要改掉這個預設。首頁穿哪套看日期（`live/lab-pet.js` 的 `petOutfit`，跟 GNN 每日新聞同一套），網址加 `?outfit=fox` 可以指定
 - `export.py`、`room_assets.py`：素材匯出；簡報圖來自私人 repo 的 `deck.pdf`，遊戲截圖是本機佔位，兩者都不進 git
 - `../src/s02/move27.py`：寫實揮手版影片（試玩台已改成漫畫版打招呼）

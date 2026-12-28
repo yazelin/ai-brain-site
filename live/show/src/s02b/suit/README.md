@@ -1,36 +1,66 @@
 # 身體與手臂（第二十版）
 
-照設定圖拆身體、袖子、背帶包包和手，讓她能抬手。冬黑（`black`）、冬白（`fox`）、平常帽T（`plain`）已裝進正式版；新增一套看 `../trial/衣服標準.md`。工作檔在 `work/`，不進版控。
+照設定圖拆身體、袖子、背帶包包和手，讓她能抬手；全身畫面另外有裙子、腿、襪子、鞋。冬黑（`black`）、冬白（`fox`）、平常帽T（`plain`）已裝進正式版。新增一套看 `../trial/衣服標準.md`。
+
+2026-12-29 起，三套的大小、位置一律以**站正設定圖**為準：
+
+| 衣服 | 垂手（全身） | 舉右手（全身） | 拍手（上半身近拍） |
+|---|---|---|---|
+| 平常 | `joint/sheetF_plain_c` | `joint/sheetU_plain_b` | `joint/sheetC_plain_a` |
+| 冬黑 | `joint/sheetF_black_c` | `joint/sheetU_black_b` | `joint/sheetC_black_c`（毛圈多畫一圈，只參考外形） |
+| 冬白 | `joint/sheetF_fox_c` | `joint/sheetU_fox_b` | `joint/sheetC_fox_a` |
+
+包包和背帶例外：亞澤說現在的比較好看，三套都維持現在的位置，不照設定圖搬低。
 
 ## 重建
 
 ```bash
 cd live/show/src/s02b/suit
-SUITN=black python3 suit20.py     # 冬黑素材（手形也在這一份）→ work/lab/assets/suit_*，約 40 秒
-SUITN=fox python3 suit20.py       # 冬白素材
-SUITN=plain python3 suit20.py     # 平常帽T素材（三套要一個一個跑，同時跑會搶寫同一份 assets.json）
-python3 patch20.py                # 把 suit20.js 接進 work/base/lab.js → work/lab/lab.js
+bash build20.sh                   # 三套全部匯出，約一分半。只做一套：bash build20.sh fox
+for o in black fox plain; do python3 check/same.py $o; done   # 只改程式、沒打算改圖時，必須「不同的圖 沒有」
+bash check/std20.sh fox           # 跟設定圖並排、疊圖、量寬度 → work/look/std/fox.png
 python3 install20.py              # 組一份可以實測的正式版 → work/rel
-python3 check/same.py black       # 跟亞澤看過的那版逐張比，必須「不同的圖 沒有」；fox、plain 也各跑一次
-python3 install20.py ../../../lab # 裝進正式版（本機直播馬上會用到，先看過直播版面）
+python3 install20.py ../../../lab # 裝進正式版（本機直播、彩排下次開頁就會用到，先看過直播版面）
 python3 mic20.py install          # 改過膚色或麥克風手才要跑
 ```
 
-- 只改動作（`suit20.js`、`patch20.py`）時不用跑 `suit20.py`。
+- 只靠版控裡的檔案就能重建，`work/` 整個刪掉也沒關係。
+- 三套要一套一套跑（`build20.sh` 已經這樣做），同時跑會搶寫同一份 `assets.json`。下半身要先做平常那套，冬裝直接共用它的圖。
+- 只改動作（`suit20.js`、`patch20.py`）時，跑 `python3 patch20.py` 就好。
+- 圖是故意改的，看過以後用 `python3 check/same.py fox save` 更新基準（`check/ref/`）。
+- 要換回 12-29 以前的身體：`git checkout 674e2eb -- live/show/lab`（在 repo 最上層下）。`KITV=old` 是當時比對用的，缺中間產物，現在跑不起來。
 - 新聞要更新 .11 才會換：`~/glitch-growth/studio/variants/news/gnn/deploy11/sync.sh`，每次都要亞澤同意。
-- `work/` 不見了：解開 `~/glitch-growth/studio/backup/身體第二十版-工作區-1228.tar.zst`。
+
+## 座標
+
+畫布上 V 領尖端是 (1031, 597)，她的中線是 x=1030。設定圖換到畫布：
+
+| 圖 | X | Y |
+|---|---|---|
+| 站正設定圖 `sheetF_*`、`sheetU_*`（1024×1536 全身） | 1031＋(x−512)×1.063 | 597＋(y−411)×1.063 |
+| 拍手設定圖 `sheetC_*`、底圖 `hole_s2*`（1024×1536 上半身） | 1031＋(x−512)÷1.4733 | 597＋(y−506.33)÷1.4733 |
+| 立繪 `sprite-glitch.png` | 1031＋(x−292)×1.06 | 597＋(y−424)×1.06 |
+
+`check/pp20.py` 會自動換算，把設定圖和現在的樣子裁同一塊放大並排。
+
+右手是左手鏡射的，鏡射軸是 `kit.py` 的 `mx`。設定圖兩隻手畫得不對稱時（冬白的右手比較靠身體），調這個數字，兩邊才會都貼上。
 
 ## 檔案
 
 | 檔案 | 做什麼 |
 |---|---|
+| `build20.sh` | 一次匯出三套，照順序叫下面幾支 |
 | `kit.py` | 每套衣服自己的圖檔與數字，用環境變數 `SUITN` 選 |
-| `suit20.py` | 匯出主程式，叫下面幾支 |
+| `suit20.py` | 上半身匯出主程式 |
+| `stand20.py` | 照站正設定圖做身體層；拼給 .11 重畫的底稿；像素塊、手錶的位置 |
+| `lowparts20.py`、`low20.py` | 裙子、腿、吊帶和它們的影子；設定圖的底稿 |
+| `regist20.py` | .11 單獨重畫一件衣服常會自己放大一兩成，用這支對位縮回設定圖 |
+| `trace20.py` | 沿著圖上的深色線描出精確位置，量切線用 |
 | `rows20.py` | 袖子格點：垂手、舉手各一組，量自設定圖 |
 | `arm20.py` | 袖子貼圖：垂手、舉手、漸入用的柔邊版 |
 | `clap20.py` | 拍手、拜託時袖子的格點（第三組），量自拍手設定圖 |
 | `ref_clap.py` | 照格點把袖子彎好，當底稿送 .11 畫手肘 |
-| `clapart.py` | 把 .11 畫好的手肘攤平回袖子的格子 → `suit_c_<衣服>.webp`；`suit20.py` 匯出時會自動跑 |
+| `clapart.py` | 把 .11 畫好的拍手袖子攤平回格子 → `suit_c_<衣服>.webp`；冬裝另外輸出拍手自己的圓袖口 `suit_rc_<衣服>.webp`；`suit20.py` 匯出時會自動跑 |
 | `clapalign.py` | 產回來的動作設定圖跟原設定圖對不對得齊 |
 | `body20.py` | 空的衣服（帽子、胸口、口袋、下襬） |
 | `bag20.py` | 背帶、方塊、扣環、包包 |
@@ -39,12 +69,13 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 | `hands21.json` | 每個手勢採用哪一張手圖、手腕畫低了多少 |
 | `skin20.py` | 把手、脖子、胸口的膚色對到臉；直接執行會重做標準手 `joint/ref20m_hand.webp` |
 | `mic20.py`、`mic/` | 拿麥克風的手（直播新聞連線和 GNN 共用）：原圖在 `mic/`，對好膚色後裝到兩邊 |
-| `handfit20.py`、`hand20.json` | 手形對到袖口的位置和大小 |
+| `handfit20.py`、`handfit.json` | 手的大小和角度對到這套衣服的站正設定圖（`hand20.json` 是舊尺寸冬裝用的） |
 | `stdmap.py` | 設定圖 → 畫布座標，去掉灰底 |
 | `suit20.js` | 動作程式 |
-| `patch20.py` | 接進 `lab.js`，抬手節奏的對照表也在這裡 |
+| `lab.base.js` | 還沒接上身體之前的 `lab.js` |
+| `patch20.py` | 把 `suit20.js` 接進 `lab.base.js`；抬手節奏、難過的臉、臉轉正、下顎和脖子影子也在這裡 |
 | `install20.py` | 裝進正式版，或先組一份實測用的 `work/rel` |
-| `ref20.py` | 從設定圖裁出補圖用的底稿 |
+| `ref20.py`、`short20.py`、`winter20.py` | 做底稿用的舊工具：裁設定圖、縮短衣長、冬裝全身 |
 | `paths.py` | 路徑；本機有 PNG 原圖就用原圖，沒有就用 WebP |
 
 ## 檢查
@@ -53,7 +84,17 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 
 | 看什麼 | 工具 |
 |---|---|
-| 四個標準姿勢跟設定圖疊圖，印輪廓重合與色差 | `SUITN=fox bash check/std20.sh` |
+| 站正、舉手、拍手跟設定圖並排、疊圖，印每個高度的寬度 | `bash check/std20.sh fox` |
+| 所有手勢停住的樣子，一張總覽 | `SUITN=fox node check/gall20.cjs 輸出.jpg "cheer,clap,…" 600,250,1462,1180 .62 4` |
+| 兩隻手的袖口近拍 | `cuff20.cjs` |
+| 手勢進行中，某一塊每隔幾格放大 | `zseq20.cjs` |
+| 設定圖和現在，同一塊放大並排 | `python3 check/pp20.py 輸出.jpg 3 "檔.png:左,上,右,下" "h:joint/sheetF_fox_c:左,上,右,下"` |
+| 某一條線、某一塊灰是哪一層畫的 | `lay20.cjs` 拿掉幾層各拍一張；`who20.cjs` 逐層拿掉看顏色變化 |
+| 袖子兩張圖的外緣對不對得齊（差太多會看到兩條輪廓線） | `python3 check/edge20.py` |
+| 全身動作短片，順便抓突然跳一格 | `bash check/film20.sh fox 輸出.mp4` |
+| 新舊兩版每格花多久 | `node check/perf20.cjs 舊lab夾 新lab夾 fox` |
+| 直播頁整頁實跑，看有沒有錯誤、每秒幾格 | `node check/stage20.cjs 輸出.jpg fox` |
+| 難過的臉、餘韻、抬手次數 | `moodlive20.cjs`、`gestsim20.cjs` |
 | 每個手勢從抬到放的接觸表 | `rows.sh 輸出名 "wave cheer …"` |
 | 停住那一格放大 | `hold.sh 輸出名 "wave …"` |
 | 16 個手勢停格，手和臉同框 | `bash check/all16.sh plain` |
@@ -75,7 +116,7 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 | 直播版面的動作總覽影片，字幕標動作名稱 | `demo20.cjs 輸出.mp4 "plain:chat:wave:揮手:2,…"` |
 | 袖子格線、切線疊在補圖上，量 `kit.py` 的數字用 | `SUITN=plain python3 check/grid20.py` → `work/look/grid.png` |
 
-給亞澤看之前：每個手勢逐格看過、深色提亮過、四個標準姿勢的數字沒有變差、直播與 GNN 版面實拍過。
+給亞澤看之前：`std20.sh` 疊圖兩條線幾乎重合、每個手勢逐格看過、深色提亮過、直播與 GNN 版面實拍過。設定圖沒達到就不要開給他看。
 
 ## 新增或重畫一隻手
 
@@ -89,16 +130,24 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 
 2026-12-28 亞澤定的順序：先生成她做這個動作的設定圖，再照那張圖對手臂。直接轉關節會把手肘捲成一團。
 
-1. **生設定圖**：`gen_joint.py` 的 `CLAPS`，底稿用冬黑設定圖，提示詞只寫手臂和手怎麼擺，衣服照舊。挑上臂往外張、手肘圓順的那張，`python3 clapalign.py <圖名>` 要對得齊（中位誤差 1 像素內）。
+1. **生設定圖**：`gen_joint.py` 的 `sheetC_*`，底稿用這套衣服的站正設定圖近拍（`joint/ref22_rest_*`），提示詞只寫手臂和手怎麼擺，衣服照舊。挑上臂往外張、手肘圓順的那張，`python3 clapalign.py <圖名>` 要對得齊（中位誤差 1 像素內）。
 2. **量格點**：照圖上的條紋、折縫量每條橫線，寫進 `clap20.py`。手肘那幾條要照布的走向彎，不能交叉。
 3. **畫手肘**：`python3 ref_clap.py black fox plain` 做底稿，送 .11 只補手肘那段布，選好的填進 `clapart.py` 的 `PICK`。
-4. **貼回同一張網格**：`python3 clapart.py`。動作走到一半時從垂手那張慢慢換過去，不能直接換圖。
+4. **貼回同一張網格**：`python3 clapart.py`。袖口用拍手那張自己的圓袖口，不要沿用垂手那張，會被切平。動作走到一半時從垂手那張慢慢換過去，不能直接換圖。
 5. **換手形要接得上**：切換那一格，兩種手的方向差 10 度內、長度差一成內。小手臂朝著鏡頭時畫面上會縮短，手也要一起縮短（`handAt` 的 `near`），兩手才不會打叉。
 6. 跑 `wrist20.cjs`、`slow20.cjs`、`len20.cjs`、`hole20.cjs`、`regpose.py`，三套都要過。
 
 結印如果兩手交叉，兩隻手畫成一張圖，不要拆開用程式疊。
 
+## 全身
+
+畫布高度超過 1300 才會載入下半身的圖（`mountLabPet(canvas, { pet: true, width: 1500, height: 1900 })`），直播和 GNN 不會多下載。大腿的像素塊、襪子的愛心是程式畫的；裙子的格紋、小貓、愛心框畫在圖上。
+
+全身設定圖 `joint/sheetW_plain_a` 三套共用，換衣服只換下襬的弧線（`kit.py` 的 `hemc`）。
+
 ## 還沒做
 
-- 羊羔絨、厚毛邊、聖誕裝還是舊身體。
+- 像舊立繪那樣歪著站：腰和下半身要另外做網格。
+- 羊羔絨、厚毛邊、聖誕裝還是舊身體；聖誕裝的臉也還沒轉正。
 - 抱胸、捧著光、偵探等 8 種姿勢沒有專屬手勢，先用最接近的手勢演。
+- 平常這套拿麥克風的手（3 月起新聞才用到）還是舊袖口。
