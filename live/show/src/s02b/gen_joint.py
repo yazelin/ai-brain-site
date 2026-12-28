@@ -89,6 +89,10 @@ SOFT2 = {'ease': ('hole_fore_open_black_a', "The waving is over and the hand let
          'rise1': ('hole_fore_h1_black_a', "It takes the pose of the hand in reference image 3. Reference image 2 shows how round and soft the fingers are.")}
 for h, (r, t) in SOFT2.items():
     for v in 'ab': P[f'hole_fore_{h}_black_{v}'] = ([F('hole_fore_open_black_a.png'), F('joint/ref_soft_hand.png')] + ([F(r + '.png')] if h != 'ease' else []), FORE + t + KEEP)
+# 側身與上臂的乾淨版（12-28 亞澤：腋下現在這樣真的可以嗎）：側身不留舊袖子的邊線，肩頭不多一圈弧線
+for v in 'abc':
+    P[f'joint/side_black_{v}'] = ([F('../s02w/body_D.png')], "Edit reference image 1, a headless clothing layer for a 2D puppet. The whole sleeve at the left side of the picture is on another layer and is gone. In its place the side of the hoodie body is visible: one plain, continuous piece of the same black cloth that runs from the crossbody strap outward to the left and ends in one smooth outer outline, which goes down from under the hood in a gentle, nearly vertical curve, about where the middle of the sleeve was. Between the strap and that outer outline the cloth is one even, quiet surface with only very soft, blurred shading: the armhole and the old inner edge of the sleeve have completely disappeared into it. Everything else stays exactly in the same place, size and drawing as in image 1: neck, choker, hood, strap, buckle, cubes, badge, cat print, pixel patches, bag and the other sleeve at the right side. " + G.END)
+    r, t = P['hole_upper_black_b']; P[f'hole_uppr2_black_{v}'] = (r, t + " The shoulder end is one plain rounded cap of smooth black cloth: from the pink patches up to the outline and over to the right outline the cloth is even, with only soft blurred shading, and the only line there is the single thin outer outline of the sleeve.")
 if __name__ == '__main__':
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(6) as ex: list(ex.map(X.gen, [k if k.startswith('hole') else 'joint/' + k for k in ARGS]))
