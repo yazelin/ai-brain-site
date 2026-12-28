@@ -1,0 +1,10 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_0c2cd0c4fc59b7bbc647171f",
+ "prompt": "Edit reference image 1, a headless clothing layer for a 2D puppet wearing a very loose, oversized, thick hoodie. Only the sleeve at the left side of the picture changes: that upper arm is now lifted outward to the left. Reference image 2 is a size guide only: the red shape shows exactly how much space the lifted sleeve fills. Fill the whole red shape with the sleeve; its outline follows the outline of the red shape. The sleeve is baggy and gets wider toward the elbow, with the heavy fabric hanging down in a soft full curve on the underside, like the loose sleeve in reference image 3. No red is left in the picture. The top of the shoulder is one smooth rounded slope coming out from under the hood, the hood rests softly on it, with a few soft folds from the armpit toward the shoulder. The armpit is open: between the underside of the sleeve and the side of the hoodie torso there is a small natural rounded gap where only the green background shows. The sleeve keeps its design from image 1: the pink pixel patches near the shoulder, then a thick white fleece band, the small white square, the second thick white fleece band, then plain deep charcoal black fabric for the elbow, the bands wrapping around the full width of the sleeve and as thick as in image 1. The sleeve ends in a large rounded elbow at the lower left, running off the bottom edge. There is no forearm, no cuff and no hand. Everything else stays exactly in the same place, size and drawing as in image 1: neck, choker, hood with its white fleece, chest, badge, cat print, strap, bag and the other sleeve at the right side of the picture. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "body_D.png",
+  "ref_wide_guide.png",
+  "ref_muse_body.png"
+ ]
+}
