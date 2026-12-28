@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_aa2c598e0517542f993baf03",
+ "prompt": "Reference image 1 is a small detail of an anime drawing, enlarged until it became soft. Redraw it as one clean, sharp, high-resolution layer of a 2D puppet. It is one single flat hand, as when both palms are pressed together, seen from the side of the little finger: the fingers are straight, lie close together one behind the other and point to the upper left. The flat palm side is the upper right edge of the hand, one smooth straight clean outline from the fingertips to the heel of the hand. Everything stays exactly as in image 1: the same place in the picture, the same size, the same gesture, the same outline of the hand, of every finger and of the thumb. The drawing style is that of the hand in reference image 2: the same light peach skin colour, the same soft pink shading, the same thin dark maroon outline of the same width, slender elegant fingers. Below the hand the bare slender arm runs on straight downward from the wrist as a smooth forearm, as wide as the forearm in reference image 2, with the same skin colour, shading and outline at both sides, and ends with a straight cut at three quarters of the height of the picture. There is exactly one hand. The background is one flat solid pure blue #0000FF, no blue on the skin, no shadow on the background, no text. ",
+ "refs": [
+  "ref20h_pray.png",
+  "hole_s20h_wave_e.png"
+ ]
+}

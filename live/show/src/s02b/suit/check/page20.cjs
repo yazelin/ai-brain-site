@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path'),home=process.env.HOME,{chromium}=require(home+'/glitch-live/node_modules/playwright');const SITE=path.resolve(__dirname,'../../../../../..'),LABD=__dirname+'/../work/lab/';
 const type={'.js':'text/javascript','.json':'application/json','.webp':'image/webp','.png':'image/png'};
 module.exports=async(work)=>{const t0=Date.now(),br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--ignore-gpu-blocklist','--enable-gpu','--use-angle=vulkan','--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan','--disable-vulkan-surface']});try{
-const p=await br.newPage();p.on('pageerror',e=>console.log('頁面錯誤',e.message));p.on('console',m=>{if(m.type()==='error'&&!/404/.test(m.text()))console.log('主控台',m.text().slice(0,300))});
+const p=await br.newPage();p.setDefaultTimeout(30000);p.on('pageerror',e=>console.log('頁面錯誤',e.message));p.on('console',m=>{if(m.type()==='error'&&!/404/.test(m.text()))console.log('主控台',m.text().slice(0,300))});
 await p.route('**/*',r=>{const q=new URL(r.request().url()),u=decodeURIComponent(q.pathname);if(q.hostname!=='stage.local')return r.abort();if(u==='/')return r.fulfill({contentType:'text/html',body:'<meta charset=utf-8><canvas id=pet></canvas>'});
 if(u==='/live/lab-pet.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(SITE+u,'utf8').replace('canvas.width = 1280','canvas.width = '+(process.env.CW||1500)).replace('canvas.height = 720','canvas.height = 1180')});let f=SITE+u;if(u.includes('/lab/'))f=LABD+u.split('/lab/')[1];
 if(u==='/live/show/lab/lab.js'){let s=fs.readFileSync(f,'utf8').replace('&& !/_xmas$|^head_(?!bare|ant$|ahoge)/.test(n)','');return r.fulfill({contentType:type['.js'],body:s+'\nwindow.BT={TEX,gesture};'})}

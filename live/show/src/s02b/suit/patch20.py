@@ -14,10 +14,32 @@ for x,y in HO: assert W.count(x)==1,x;W=W.replace(x,y)
 TU='[[0,0],[0.05,0.41],[0.1,0.93],[0.15,1.56],[0.2,2.33],[0.25,3.1],[0.3,4.53],[0.35,5.98],[0.4,7.35],[0.45,8.94],[0.5,10.86],[0.55,12.68],[0.6,13.82],[0.65,15.2],[0.7,16.4],[0.75,17.6]]'
 TD='[[0,0],[0.053,1.0],[0.106,2.5],[0.159,4.6],[0.211,7.3],[0.264,9.75],[0.317,11.65],[0.37,13.2],[0.423,14.6],[0.476,15.65],[0.529,16.3],[0.581,16.83],[0.634,17.3],[0.687,17.7],[0.74,18]]'
 HO2=[("function wavePure(m) {","const upT = (t) => (t < 0.75 ? track(WAVE.tu, t) / 24 : t - 0.0167), dnT = (d) => (d < 0 ? -1 : d < 0.74 ? track(WAVE.td, d) / 28 : 1), DN = 0.76;   // 實際秒數 → 動作進度\nfunction wavePure(m) {"),
-("const use = m.T?.use || 'wave', t = Math.max(0, S.t - (m.r0 ?? m.t0)), d = m.want ? -1 : Math.max(0, S.t - m.d0), [u, f] = at(t, d), g = at(Math.max(0, t - 0.06), d < 0 ? -1 : Math.max(0, d - 0.06))[1];","const use = m.T?.use || 'wave', t0 = Math.max(0, S.t - (m.r0 ?? m.t0)), t = upT(t0), d = m.want ? -1 : Math.max(0, S.t - m.d0), [u, f] = at(t, dnT(d)), g = at(upT(Math.max(0, t0 - 0.06)), d < 0 ? -1 : dnT(Math.max(0, d - 0.06)))[1];"),
+("const x = t * 24, H = (HOLD[m.T?.use] || HOLD.wave)(t), sw = H.f, on = smooth((t - 0.66) / 0.24); let u = track(G.u, x) + on * (H.u || 0), f = track(G.f, x) * (1 - on) + sw * on;","const V = mvOf(m), nw = V !== MV0, x = t * 24, H = (HOLD[m.T?.use] || HOLD.wave)(t), on = smooth((t - V.a) / V.b); let u = nw ? track(G.u, x) * (1 - on) + H.u * on : track(G.u, x) + on * (H.u || 0), f = track(G.f, x) * (1 - on) + H.f * on, k = on;"),
+("if (d >= 0) { const y = d * 28, w = smooth(y / 5); u = u * (1 - w) + track(G.du, y) * w; f = f * (1 - w) + track(G.df, y) * w; }","if (d >= 0) { const y = dnT(Math.max(0, d - V.x)) * 28, w = smooth(y / 5); u = u * (1 - w) + (nw ? Math.min(Math.max(10, H.u), track(G.du, y)) : track(G.du, y)) * w; f = nw ? track(G.df, y) + (f - 8) * (1 - smooth(d / (V.s || V.x + 0.2))) : f * (1 - w) + track(G.df, y) * w; k *= 1 - smooth(d / (V.x + 0.12)); }"),
+("return [u, f]; };","return [u, f, k, H]; };"),
+("const use = m.T?.use || 'wave', t = Math.max(0, S.t - (m.r0 ?? m.t0)), d = m.want ? -1 : Math.max(0, S.t - m.d0), [u, f] = at(t, d), g = at(Math.max(0, t - 0.06), d < 0 ? -1 : Math.max(0, d - 0.06))[1];","const use = m.T?.use || 'wave', t0 = Math.max(0, S.t - (m.r0 ?? m.t0)), t = upT(t0), d = m.want ? -1 : Math.max(0, S.t - m.d0), dd = d < 0 ? -1 : Math.max(0, d - mvOf(m).x), [u, f, on, H] = at(t, d), g = at(upT(Math.max(0, t0 - 0.06)), d < 0 ? -1 : Math.max(0, d - 0.06))[1];"),
+("return { u, tip:","return { u, on, l: (H.l || 0) * on, o: (H.o || 0) * on, z: 1 + ((H.z || 1) - 1) * on, tip:"),
 ("t < 0.33 ? 'B' : t < 0.4 ? 'D' : t < 0.47 ? 'E'","t < 0.31 ? 'B' : t < 0.39 ? 'D' : t < 0.49 ? 'E'"),
-("d < 0.05 ? '' : d < 0.11 ? 'E' : d < 0.18 ? 'F' : 'G'","d < 0.08 ? '' : d < 0.15 ? 'E' : d < 0.22 ? 'F' : 'G'")]
+("d < 0.05 ? '' : d < 0.11 ? 'E' : d < 0.18 ? 'F' : 'G'","dd < 0.08 ? '' : dd < 0.15 ? 'E' : dd < 0.22 ? 'F' : 'G'"),
+("m.off = { t: S.t, u: m.w.u - n.u, f: m.w.f - n.f, h: m.w.h - n.h }","m.off = { t: S.t, u: m.w.u - n.u, f: m.w.f - n.f, h: m.w.h - n.h, l: m.w.l - n.l, o: m.w.o - n.o, z: m.w.z - n.z }"),
+("n.h += m.off.h * c; }","n.h += m.off.h * c; n.l += m.off.l * c; n.o += m.off.o * c; n.z += m.off.z * c; }")]
 for x,y in HO2: assert W.count(x)==1,x;W=W.replace(x,y)
+# ---- 後補的 8 個動作（12-28）：角度、伸長 l、手往外滑 o、放大 z；MV：a/b 什麼時候轉過去、x 放下前先轉回來的時間
+NEWH='''  point: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 30 + 3 * p, u: 2, l: -0.18 - 0.1 * p, z: 1.04 + 0.05 * p, h: -4 }; },
+  think: (t) => ({ f: 44, u: 2, l: 0.12, h: 3 * Math.sin(t * 2.4) }),
+  whisper: (t) => ({ f: 40, u: 2, l: 0.2, h: -6 + 2 * Math.sin(t * 6) }),
+  wipe: (t) => ({ f: 36, u: 16, l: 0.3, h: 5 * Math.sin(t * 5) }),
+  present: (t) => ({ f: -30 + 2 * Math.sin(t * 2.6), u: 24, l: 0.15, h: 5 * Math.sin(t * 2.6 - 0.5) }),
+  wait: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 12, u: 18, l: -0.16 - 0.08 * p, z: 1.14 + 0.07 * p, h: 2 * Math.sin(t * 5) }; },
+  pray: (t) => ({ f: 80, u: 4, l: 0.2, o: 10 }),
+  clap: (t) => ({ f: 80, u: 6, l: 0.2, o: 10 }) };
+const MV = { point: { a: 0.4, b: 0.34, x: 0.08 }, think: { a: 0.36, b: 0.4, x: 0.14 }, whisper: { a: 0.36, b: 0.4, x: 0.14 }, wipe: { a: 0.36, b: 0.4, x: 0.12 }, present: { a: 0.2, b: 0.3, x: 0, s: 0.5 }, wait: { a: 0.5, b: 0.3, x: 0 }, pray: { a: 0.34, b: 0.42, x: 0.18 }, clap: { a: 0.34, b: 0.42, x: 0.18 } }, MV0 = { a: 0.66, b: 0.24, x: 0 }, mvOf = (m) => MV[m?.T?.use] || MV0;
+'''
+k=W.index("  talk: (t) =>");e=W.index("}) };",k)+5;W=W[:e-3]+",\n"+NEWH+W[e:].lstrip('\n')
+JT=[("'cheer', 'palms']), new Set(","'cheer', 'palms', 'present', 'wait', 'pray', 'clap']), new Set("),("'peace', 'cheer', 'palms'])];","'peace', 'cheer', 'palms', 'point', 'think', 'whisper', 'wipe', 'pray', 'clap'])];"),
+("palms: '?!', peace: '♥♥' };","palms: '?!', peace: '♥♥', point: 'AHA', think: '...', whisper: 'SHH', wipe: 'T_T', present: '<<<', wait: 'STOP', pray: 'PLZ', clap: '♪♪' };")]
+for x,y in JT: assert W.count(x)==1,x;W=W.replace(x,y)
+g=g.replace("const GLYPH = {","const GLYPH = { '.': ['.', '.', '.', '.', 'X'], S: ['XXX', 'X..', 'XXX', '..X', 'XXX'], T: ['XXX', '.X.', '.X.', '.X.', '.X.'], P: ['XXX', 'X.X', 'XXX', 'X..', 'X..'], L: ['X..', 'X..', 'X..', 'X..', 'XXX'], Z: ['XXX', '..X', '.X.', 'X..', 'XXX'], '<': ['..XX', '.XX.', 'XX..', '.XX.', '..XX'], '♪': ['..XX', '..X.', '..X.', 'XXX.', 'XX..'],",1)
 i=W.index('  df: [[') if '  df: [[' in W else W.index('df: [[');j=W.index('] };',i);W=W[:j]+'], tu: '+TU+', td: '+TD+' };'+W[j+4:]
 js=W+t+g+open('suit20.js').read()
 rep("const BOUNCE = {",js+"const BOUNCE = {")
@@ -40,4 +62,8 @@ rep("uA = gl.getUniformLocation(prog, 'add');","uA = gl.getUniformLocation(prog,
 rep("  gl.uniform4f(uT, tint[0], tint[1], tint[2], alpha); gl.uniform3f(uA, add[0], add[1], add[2]);\n","  gl.uniform4f(uT, tint[0], tint[1], tint[2], alpha); gl.uniform3f(uA, add[0], add[1], add[2]); gl.uniform1f(uS, fine ? 1 : 0);\n")
 rep("alpha = 1, add = [0, 0, 0], additive = false } = {}) {","alpha = 1, add = [0, 0, 0], additive = false, fine = false, uv = null } = {}) {")
 rep("data[k++] = i / n; data[k++] = j / m;","data[k++] = uv ? uv[0] + ((uv[2] - uv[0]) * i) / n : i / n; data[k++] = uv ? uv[1] + ((uv[3] - uv[1]) * j) / m : j / m;")
+# 手勢結束後要記得是哪個手勢，直到完全放下；不記的話後半段會改用揮手的時間表，手腕一格跳一百多像素
+rep("{ m.T = m.old = null; continue; }","{ if (m.T) m.lt = m.T; m.T = m.old = null; continue; }")
+L,n_=re.subn(r"(?<![\w.])m\.T\?\.use","(m.T || m.lt)?.use",L);assert n_==3,n_
+assert L.count("MV[m?.T?.use]")==1;L=L.replace("MV[m?.T?.use]","MV[(m?.T || m?.lt)?.use]")
 open('work/lab/lab.js','w').write(L);print('lab.js',len(L))

@@ -63,20 +63,23 @@ RF=rd(R+'joint/ref20_wave.png').astype(np.float32);qw,aw=key('hole_s20h_wave_e',
 ms=((aw>.99)&(RF[...,0]-np.maximum(RF[...,1],RF[...,2])<40)&(qw.max(-1)>215)&(RF.max(-1)>215)&(yy<560)).astype(np.uint8);ms=cv2.erode(ms,np.ones((9,9),np.uint8));bl=lambda z:cv2.blur(z,(5,5))[ms>0]
 Xs=np.c_[bl(qw)/255,np.ones(ms.sum())];Ys=bl(RF)/255;lam=np.diag([30.,30.,30.,.1]);I0=np.vstack([np.eye(3),np.zeros((1,3))]);AS=np.linalg.solve(Xs.T@Xs+lam,Xs.T@Ys+lam@I0);print('膚色換算 前',(np.abs(Xs[:,:3]-Ys).mean(0)*255).round(1),'後',(np.abs(Xs@AS-Ys).mean(0)*255).round(1))
 def skinmap(q): l=np.clip((q.max(-1)-120)/90,0,1)[...,None];c=(np.dstack([q/255,np.ones(q.shape[:2])])@AS*255).clip(0,255).astype(np.float32);return q+(c-q)*l
-def hand(nm,f,M,flip=False,keep=None,top=None):
+def hand(nm,f,M,flip=False,keep=None,top=None,dy=0,std=None):   # dy：手腕畫低了多少；std：拿揮手的膚色中位數對齊
     q,a=key(f,'b');q=np.dstack([np.minimum(q[...,0],q[...,1]+.3*np.maximum(q[...,2]-q[...,1],0)+4),q[...,1:3]])   # 指縫透出的藍底：藍不超過同色紅線該有的量
     if flip:q,a=q[:,::-1].copy(),a[:,::-1].copy()
     q=skinmap(q)
     if nm=='wave': q=np.clip(q+tone(q,RF,ms.astype(np.float32),14)*np.clip((q.max(-1)-120)/90,0,1)[...,None],0,255)
     m=(a>.95)&(q.max(-1)>200);t=np.median(q[m],0)
+    if std is not None: l=np.clip((q.max(-1)-120)/90,0,1)[...,None];q=(q+(np.float32(std)-t)*l).clip(0,255)
     if keep is not None:a=a*np.clip((keep-np.arange(1536))/8,0,1)[:,None]
     if top is not None:a=a*np.clip((np.arange(1536)-top)/16,0,1)[:,None]
     pre=np.dstack([q*a[...,None],a*255]).astype(np.float32);ys,xs=np.nonzero(a>.05);x0,y0,x1,y1=max(0,xs.min()-4)//2*2,max(0,ys.min()-4)//2*2,min(1024,xs.max()+6)//2*2,min(1536,ys.max()+6)//2*2
-    save('h_'+nm,cv2.resize(pre[y0:y1,x0:x1],None,fx=(.25 if nm=="rest" else .52),fy=(.25 if nm=="rest" else .52),interpolation=cv2.INTER_AREA),[x0,y0,x1-x0,y1-y0]);return t.round().tolist()
+    save('h_'+nm,cv2.resize(pre[y0:y1,x0:x1],None,fx=(.25 if nm=="rest" else .52),fy=(.25 if nm=="rest" else .52),interpolation=cv2.INTER_AREA),[x0,y0-dy,x1-x0,y1-y0]);return t.round().tolist()
 NAMES=['wave','rise0','rise1b','rise1a','ease','down1','one','thumb','okside','talk','fist','peace'];tn={}
 for n in NAMES:
     f='hole_s20h_wave_e' if n=='wave' else f'hole_s20h_{n}_a'
     if os.path.exists(R+f+'.png'): tn[n]=hand(n,f,MB,n=='peace',700)
+for n,v in(('point','a'),('think','a'),('whisper','a'),('wipe','a'),('wait','a'),('pray','a'),('present','a')):   # 後補的 8 個動作：手腕畫在 y=640，標準是 540
+    if os.path.exists(R+f'hole_s20h_{n}_{v}.png') or os.path.exists(R+f'hole_s20h_{n}_{v}.webp'): tn[n]=hand(n,f'hole_s20h_{n}_{v}',MB,False,800,None,100,tn['wave'])
 iA=np.linalg.inv(MA);i_=rows20.KEYS.index;cz=cv_((Ag[i_('rim'),4]+Ag[i_('cp'),4])/2,VD);cut=float((iA@[cz[0],cz[1]-9*K,1])[1]);tn['rest']=hand('rest','hole_s20_hand_black_b',MA,top=cut);print('膚色',tn)
 S['hand']={'MB':r5(MB[:2]),'MA':r5(MA[:2]),'W':[500,608],'T':[450,330]};A6.setdefault('suit',{})[SUITN]=S
 json.dump(A6,open(OUT+'/assets.json','w'),ensure_ascii=False);print('格點',S['R'],S['C'],'方框',S['box'],'三格',[t[:2] for t in S['trio']])
