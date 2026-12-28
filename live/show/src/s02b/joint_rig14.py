@@ -80,10 +80,10 @@ const CPIX = {
   sleeve: { a: -0.27, c: [[1193.3, 600.4, 7.4, [1, 0.5, 0.98]], [1210.4, 635.4, 7.6, [0.57, 0.74, 0.97]], [1207.6, 644, 7.6, [0.74, 0.71, 0.95]], [1211.2, 650.2, 7.6, [0.8, 0.7, 0.96]], [1218.8, 649, 7.6, [0.94, 0.64, 0.98]], [1224.4, 655.4, 7.6, [0.97, 0.63, 0.99]], [1200.4, 653.4, 7.6, [0.35, 0.82, 0.98]], [1208.6, 657.4, 7.6, [0.4, 0.78, 0.95]], [1230.5, 696.5, 8, [0.25, 0.88, 0.95]], [1238.4, 700.6, 8, [0.2, 0.92, 0.98]]] },
   cuff: { a: 0.1, c: [] } };
 // 小手臂的像素排成字：上手臂熄掉第幾格，字就亮第幾段。S.cuff 可以換字
-const GLYPH = { H: ['X.X', 'X.X', 'XXX', 'X.X', 'X.X'], I: ['XXX', '.X.', '.X.', '.X.', 'XXX'], B: ['XX.', 'X.X', 'XX.', 'X.X', 'XX.'], Y: ['X.X', 'X.X', '.X.', '.X.', '.X.'], E: ['XXX', 'X..', 'XX.', 'X..', 'XXX'], G: ['XXX', 'X..', 'X.X', 'X.X', 'XXX'], K: ['X.X', 'X.X', 'XX.', 'X.X', 'X.X'], 4: ['X.X', 'X.X', 'XXX', '..X', '..X'] };
+const GLYPH = { '^': ['..X..', '.XXX.', 'XX.XX', 'X...X', '.....'], _: ['...', '...', '...', '...', 'XXX'], H: ['X.X', 'X.X', 'XXX', 'X.X', 'X.X'], I: ['XXX', '.X.', '.X.', '.X.', 'XXX'], B: ['XX.', 'X.X', 'XX.', 'X.X', 'XX.'], Y: ['X.X', 'X.X', '.X.', '.X.', '.X.'], E: ['XXX', 'X..', 'XX.', 'X..', 'XXX'], G: ['XXX', 'X..', 'X.X', 'X.X', 'XXX'], K: ['X.X', 'X.X', 'XX.', 'X.X', 'X.X'], 4: ['X.X', 'X.X', 'XXX', '..X', '..X'] };
 function cuffWord(word) {
-  if (CPIX.cuff.word === word) return; const s = 4.7, cols = [...word].length * 4 - 1, a = CPIX.cuff.a, c = []; CPIX.cuff.word = word;
-  [...word].forEach((ch, k) => (GLYPH[ch] || []).forEach((row, y) => [...row].forEach((v, x) => { if (v !== 'X') return; const q = k * 4 + x, dx = (q - (cols - 1) / 2) * s, dy = (y - 2) * s; c.push([809.5 + dx * Math.cos(a) - dy * Math.sin(a), 584 + dx * Math.sin(a) + dy * Math.cos(a), s * 0.94, [1, 0.6, 1], Math.min(2, Math.floor((q / cols) * 3))]); })));
+  if (CPIX.cuff.word === word) return; const wid = [...word].map((ch) => (GLYPH[ch] || ['...'])[0].length), cols = wid.reduce((p, v) => p + v + 1, -1), s = Math.min(4.7, 64 / cols), a = CPIX.cuff.a, c = []; CPIX.cuff.word = word;
+  [...word].forEach((ch, k) => (GLYPH[ch] || []).forEach((row, y) => [...row].forEach((v, x) => { if (v !== 'X') return; const q = wid.slice(0, k).reduce((p, v) => p + v + 1, 0) + x, dx = (q - (cols - 1) / 2) * s, dy = (y - 2) * s; c.push([809.5 + dx * Math.cos(a) - dy * Math.sin(a), 584 + dx * Math.sin(a) + dy * Math.cos(a), s * 0.94, [1, 0.6, 1], Math.min(2, Math.floor((q / cols) * 3))]); })));
   CPIX.cuff.c = c;
 }
 const pixGo = (up) => clamp((up - 0.45) / 0.4);   // 像素從上手臂跑到小手臂的進度
@@ -110,6 +110,6 @@ rep("const hn = 'ah' + q.k + '_' + q.w + R.s, o =","const hn = jointWave(q) ? 'a
 rep("sl = smooth((out - 125) / 70) * smooth((y - 575) / 130)","sl = (!i && S.outfit === 'black' && RB.arm[0]?.T?.use === 'wave' && raised(0) ? 1 - smooth(RB.arm[0].up / 0.35) : 1) * smooth((out - 125) / 70) * smooth((y - 575) / 130)")
 rep("m.up > (m.want ? 0.28 : 0.62) ? 1 : 0","m.up > (m.T.use === 'wave' && S.outfit === 'black' ? 0 : m.want ? 0.28 : 0.62) ? 1 : 0")
 rep("const up = Math.max(0, Math.sin((S.t * 6.283) / 5.2 + ph)) ** 6","const up = (1 - clamp(Math.max(RB.arm[0]?.up || 0, RB.arm[1]?.up || 0))) * Math.max(0, Math.sin((S.t * 6.283) / 5.2 + ph)) ** 6")
-rep("if (TEX[hn]) draw(TEX[hn], A.at[hn], { move: handMove(q), ...o }); }","if (TEX[hn]) draw(TEX[hn], A.at[hn], { move: handMove(q), ...o }); if (jointWave(q)) cuffWord(S.cuff || 'HI'), clothPix('cuff', handMove(q), look, Math.max(0, Math.sin((S.t - q.m.t0) * 7.2)) * 0.8, pixGo(waveNow(q.m).u / 24), 1); }")
+rep("if (TEX[hn]) draw(TEX[hn], A.at[hn], { move: handMove(q), ...o }); }","if (TEX[hn]) draw(TEX[hn], A.at[hn], { move: handMove(q), ...o }); if (jointWave(q)) cuffWord(S.cuff || '^_^'), clothPix('cuff', handMove(q), look, Math.max(0, Math.sin((S.t - q.m.t0) * 7.2)) * 0.8, pixGo(waveNow(q.m).u / 24), 1); }")
 rep("window.LAB = { live: liveApi,","window.LAB = { bm: (x, y) => bodyMove(x, y), am: (x, y) => { const q = armsUp()[0]; return q ? handMove(q)(x, y) : [0, 0]; }, live: liveApi,")
 open(LJ,'w').write(L)
