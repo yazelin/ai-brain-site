@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_60baa96a29887fac9910d071",
+ "prompt": "Edit reference image 1, a layer of a 2D puppet that shows the two raised arms of an anime girl, hands together. In this picture only the arm at the right side of the picture remains, in exactly the same place, size, angle and drawing as in image 1: shoulder, bent elbow, sleeve, cuff and its own hand. The arm and the hand from the left side are on another layer: they are gone, only green background is there. The part of the remaining hand that was hidden by the other hand is painted too, a complete slim natural anime hand with fingers together, same direction, same size. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "clap_fox.png"
+ ]
+}

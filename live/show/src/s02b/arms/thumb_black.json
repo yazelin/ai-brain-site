@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_080a45e347bbd105ea4bb3ac",
+ "prompt": "Edit reference image 1, a layer of a 2D puppet that shows only the raised arms of an anime girl who faces the viewer. Both sleeves with shoulder, elbow, stripes, patches and cuffs stay exactly in the same place, size and drawing as in image 1. Change only the hands, which stay the same size and still come out of the same cuffs with a short wrist: The hand at the left side of the picture is her right hand: a thumbs-up, the same fist as in image 1 with the same curled fingers, but the thumb is stretched straight up from the right side of the fist. The hand at the right side of the picture is her left hand: the exact mirror image, the thumb stretched straight up from the left side of the fist. Slim natural anime hands, exactly four fingers and one thumb each, same skin tone and line art as in image 1. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "cheer_black.png"
+ ]
+}

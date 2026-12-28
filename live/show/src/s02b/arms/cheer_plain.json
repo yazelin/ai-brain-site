@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_1d27bf788deda8792e70c263",
+ "prompt": "Edit reference image 1 into one layer of a 2D puppet. In this picture only the two raised arms of the girl remains (raising both fists), exactly in the same place, size, angle and drawing as in image 1: the sleeve of the upper arm from the shoulder, the bent elbow, the forearm sleeve, the cuff and the hand with exactly the same fingers and the same thumb position, all as one connected piece. The parts of the sleeve that were hidden behind the hood or by the picture are painted too: a smooth rounded shoulder cap at its upper end that reaches a little under where the hood was, and a clean closed outline along the side that touched the chest. The sleeve keeps its colours, stripes and patches: light lavender-blue hoodie fabric with dark indigo-purple stripes and scattered pink and cyan pixel patches, ribbed dark indigo-purple cuffs. Everything else is on other layers and is gone, only green background is there: head, hair, face, neck, choker, hood, chest, badge, cat print, strap, bag. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "cheer_plain.png"
+ ]
+}

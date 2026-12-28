@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_7fc76993c43b2205feca6330",
+ "prompt": "Edit reference image 1, a layer of a 2D puppet that shows only the raised arm at the left side of the picture, the right arm of an anime girl who faces the viewer. The shoulder and the upper arm sleeve stay in the same place and size. The arm now presents something at the left side: the elbow stays near the bottom at the same place, the forearm is lower and leans outward to the upper left, and the open hand is held out palm up toward the left edge, fingers together pointing to the left and slightly up, the palm visible from above, the thumb on the far upper side of the hand pointing up. The hand and the whole arm stay inside the picture. Same sleeve, stripes, patches and cuff. Slim natural anime hand with exactly four fingers and one thumb, same skin tone and line art as in image 1. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "wave_black.png"
+ ]
+}
