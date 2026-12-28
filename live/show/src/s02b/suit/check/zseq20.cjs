@@ -1,0 +1,4 @@
+// 手勢進行中，某一塊每隔幾格放大：node zseq20.cjs 輸出.png 手勢 x,y,w,h "起始秒,間隔秒,幾格" 放大 每列幾個
+const fs=require('fs');
+require('./page20.cjs')(async p=>{const [,,O,G,B,F,Z,N]=process.argv;const u=await p.evaluate(([G,b,f,z,n])=>{const S=LAB.S,c=document.querySelector('#pet'),W=b[2]*z,H=b[3]*z,m=f[2],t=Object.assign(document.createElement('canvas'),{width:W*n,height:H*Math.ceil(m/n)}),g=t.getContext('2d');g.fillStyle='#a6a9b0';g.fillRect(0,0,t.width,t.height);S.pose=G;LAB.step(f[0]);
+for(let i=0;i<m;i++){g.drawImage(c,b[0],b[1],b[2],b[3],(i%n)*W,Math.floor(i/n)*H,W-3,H-3);g.fillStyle='#c00';g.font='13px sans-serif';const s=SU.arm.find(a=>a.w>.05||a.k>.05)||SU.arm[0];g.fillText((f[0]+i*f[1]).toFixed(2)+'s f'+s.f.toFixed(0)+' u'+s.u.toFixed(0),(i%n)*W+4,Math.floor(i/n)*H+14);LAB.step(f[1])}return t.toDataURL('image/png')},[G,B.split(',').map(Number),F.split(',').map(Number),+Z,+N]);fs.writeFileSync(O,Buffer.from(u.split(',')[1],'base64'))});

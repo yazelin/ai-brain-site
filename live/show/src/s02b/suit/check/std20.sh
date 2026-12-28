@@ -1,2 +1,5 @@
-# 四個標準姿勢（不畫頭、停住）跟設定圖疊圖比對：bash check/std20.sh
-cd "$(dirname "$0")" && node s20.cjs s20_${SUITN:-black} '[{"n":"down","still":1,"nohead":1,"pose":[0,0]},{"n":"upL","still":1,"nohead":1,"pose":[1,0]},{"n":"upR","still":1,"nohead":1,"pose":[0,1]},{"n":"upB","still":1,"nohead":1,"pose":[1,1]}]' && python3 cmp20.py
+#!/bin/bash
+# 跟站正設定圖比：bash check/std20.sh 衣服 [輸出.png]。拍站正、舉手、拍手三張，組成並排＋疊圖，印每個高度的寬度差
+set -e; cd "$(dirname "$0")/.."; O=${1:-black}; mkdir -p work/look/std; export SUITN=$O CH=1900 HEAD=1 LABD=${LABD:-$PWD/work/lab}
+node check/still20.cjs work/look/std/$O "rest,up" & node check/uf20.cjs work/look/std/$O "clap:0,-167,0,0,0,1" & wait
+python3 check/sheet20.py $O work/look/std/$O "${2:-work/look/std/$O.png}"

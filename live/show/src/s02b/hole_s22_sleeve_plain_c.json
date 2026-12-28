@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_675ced9b09a4b4e2f8fa9252",
+ "prompt": "Reference image 1 is a pasted-together draft of one layer of a 2D puppet: one empty hanging sleeve of a hoodie, alone on a flat green background. Redraw image 1 as one finished, clean picture, on the same canvas: the outline, the slanted shoulder stripe, the two parallel stripes, the folds and the cuff stay at exactly the same place, size and angle, with the same green area around them. Smooth out the traces of the pasting along the right side of the sleeve: from the armpit down to the cuff runs one single smooth thin dark violet outline, which swells gently outward where the cloth puffs above the cuff, like the outline at the left side of the sleeve. The cloth beside it is one even surface with soft lavender shading that gets a little deeper toward the outline, and one or two short soft gathers rise from the cuff. The colours, the shading and the thickness of the line are those of the left sleeve in image 2: pale ice blue at the shoulder, turning softly lavender toward the cuff. The cuff is empty; at its lower end one looks a little into its opening, a flat dark oval. Clean crisp anime line art with the same thin dark violet outline, sharp at full size, same soft cel shading as image 1. Everything sits at exactly the same place, size and angle as in image 1. Flat solid pure green #00FF00 background, no green on the clothes, no shadow on the background, no text. ",
+ "refs": [
+  "ref22_sleeve_plain.png",
+  "hole_s22_down_plain_b.png"
+ ]
+}

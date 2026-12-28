@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_aecc69e3494b85dcdbc509fa",
+ "prompt": "Edit reference image 1, a close-up of the front view model sheet of an anime girl in a black winter hoodie. Only her two arms change: she claps her hands, exactly as in reference image 2, the same close-up of the same girl in her white winter hoodie, at the same scale. Outline of both sleeves, place and size of the cuffs, and place, size and shape of the hands are those of image 2. The sleeves are the black sleeves of image 1. On each arm there are exactly three fluffy snow-white fleece bands, no more: one around the upper arm and two around the forearm, at exactly the places of the three lavender bands in image 2; then the thick fluffy snow-white fleece cuff around the wrist. The elbow between the upper arm band and the first forearm band is one big round bend of plain black cloth without any white. On the arm at the left side of the picture the small white square outline sits on the forearm, between its two bands. The pink pixel cluster sits on the forearm between the second band and the cuff. The cyan and pink pixels of the other upper arm sit just below its band. Bands and cuff run around the sleeve like rings, square to the direction of the arm at that place. The outside of the elbow is round and smooth; two or three short, soft folds at its inside. Hands: slim natural anime hands, exactly four fingers and one thumb each, of the same skin colour and line art as in image 1. Head, hair, face, choker, hood, screen, cat print, strap, bag, the body of the hoodie, pocket, hem, skirt and legs stay exactly in the same place, size and drawing as in image 1; where the hanging arms had covered the background there is the same flat grey now. ",
+ "refs": [
+  "ref22_rest_black.png",
+  "sheetC_fox_a.png"
+ ]
+}

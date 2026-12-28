@@ -3,7 +3,7 @@ t＝-1 是外緣（垂手時畫面左邊；舉手後小手臂的右邊），t＝
 import cv2,numpy as np
 from paths import *
 from kit import KIT
-TA,TB=KIT['down'][0],KIT['up'][0];OA,OB=25,750
+TA,TB=KIT['down'][0],KIT['up'][0];OA,OB=25,KIT.get('OU',750)
 def load(f,col='b'):
     im=rd(R+f+'.png').astype(np.float32);b,g,r=im[...,0],im[...,1],im[...,2];key=np.clip(((b-np.maximum(r,g) if col=='b' else g-np.maximum(r,b))-24)/120,0,1);return im,1-key
 def px(p,ox): p=np.asarray(p,float);return np.stack([(p[...,0]-ox)*4/3,p[...,1]*4/3+85],-1)
@@ -48,18 +48,26 @@ B_={ 'cap0':[(965,281),(969.5,280.5),(973.5,281)],'cap1':[(947.5,297),(961,291),
  'cp':[(898,314),(888,324),(870,331),(850,334.5),(830,333),(812,327),(798,315),(794,311)] }
 Bcuf_t={'rim':[(903,300),(894,287),(880,294),(862,297.5),(845,298),(825,295),(804,286),(790,300)],'lin':[(903,290),(893,274),(875,266),(850,262.5),(825,265),(805,273),(792,290)]}
 Bcuf_g={'rim':[(901.5,292),(891,274),(880,283),(862,287.5),(845,286),(830,282),(820,274),(797,290)],'lin':[(900.5,284),(893,268),(875,260.5),(850,257),(826,259),(808,268),(798,284)]}
-KEYS=['cap0','cap1','sh','sh2','b1p','b1d','e1','e2','e3','b2p','b2d','b2m','b3p','b3d','w1','w2','cp','rim','lin']
-FUR={'b1p':1,'b1d':-1,'b2p':1,'b2d':-1,'b3p':1,'b3d':-1,'cp':1} if KIT['dark'] else {'b1p':-1,'b1d':1,'b2p':-1,'b2d':1,'b3p':-1,'b3d':1,**({'cp':-1} if KIT.get('stripe') else {})}
+STAND=KIT.get('stand');G2=STAND and KIT.get('stripe')      # STAND：照站正設定圖的尺寸；G2：有兩道平行條紋的衣服，多三列
+KEYS=['cap0','cap1','sh','sh2','b1p']+(['g1','g2'] if G2 else [])+['b1d','e1','e2','e3','b2p','b2d','b2m','b3p','b3d','w1','w2']+(['w3'] if G2 else [])+['cp','rim','lin']      # g1、g2：兩道平行條紋中間空隙的上緣、下緣；w3：袖口上方布鼓起來再收進去的地方
+FUR={'sh':-1,'sh2':1,'b1p':-1,'g1':1,'g2':-1,'b1d':1} if G2 else {'b1p':1,'b1d':-1,'b2p':1,'b2d':-1,'b3p':1,'b3d':-1,'cp':1} if KIT['dark'] else {'b1p':-1,'b1d':1,'b2p':-1,'b2d':1,'b3p':-1,'b3d':1,**({'cp':-1} if KIT.get('stripe') else {})}
+def out_(rim,lin,px=4.): d=lin-rim;m=d.mean(0);return lin+m/np.hypot(*m)*px      # 往手的方向多留幾點
 def build():
     ia,aa=load(TA,KIT['down'][1]);ib,ab=load(TB,KIT['up'][1]);la,lb=lum(ia,aa),lum(ib,ab);o={}
     KA,KB=KIT.get('rowsA',{}),KIT.get('rowsB',{});ra={k:curve(v,N) for k,v in {**A_,**KA}.items() if k!='b2m'};rb={k:curve(v,N) for k,v in {**B_,**KB}.items() if k!='b2m'}
     for k,s in FUR.items():
         ra[k][1:-1]=snap(ra[k],la,OA,s)[1:-1]           # 垂手：由上往下，法線（-dy,dx）往下
-        n=rb[k];hid=(n[:,0]<908)&(k in('b1p','b1d'));q=snap(n,lb,OB,s);n[1:-1]=np.where(hid[1:-1,None],n[1:-1],q[1:-1]);rb[k]=n
+        n=rb[k];hid=(n[:,0]<KIT.get('hidx',908))&(k in('b1p','b1d'));q=snap(n,lb,OB,s);n[1:-1]=np.where(hid[1:-1,None],n[1:-1],q[1:-1]);rb[k]=n
     f=np.linspace(0,1,5)[1:-1]
     for i,k in enumerate(('e1','e2','e3')): ra[k]=ra['b1d']*(1-f[i])+ra['b2p']*f[i]
     ra['b2m']=(ra['b2d']+ra['b3p'])/2;ra['b2m'][0],ra['b2m'][-1]=KA.get('b2m',((119,569),(239.5,608)))
     rb['b2m']=(rb['b2d']+rb['b3p'])/2;rb['b2m'][0],rb['b2m'][-1]=KB.get('b2m',((905.5,411),(763.5,427)))
+    st=lambda d:np.stack([d[k] for k in KEYS])
+    if STAND:
+        ga,gb=[{k:v.copy() for k,v in d.items()} for d in(ra,rb)]
+        for g,n in((ga,'goalA'),(gb,'goalB')): g.update({k:curve(v,N) for k,v in KIT.get(n,{}).items()})      # goalA、goalB：底圖跟設定圖差幾點的橫線，另外寫目標位置
+        for d in(ra,ga,rb,gb): d['lin']=out_(d['rim'],d['lin'])
+        return st(ra),st(ga),st(rb),st(gb)      # 底圖就是照設定圖原位重畫的，貼圖位置＝目標位置
     ga={k:v.copy() for k,v in ra.items()};gb={k:v.copy() for k,v in rb.items()}
     (ca,cg),(da,dg)=KIT.get('cuffA',(Acuf_t,Acuf_g)),KIT.get('cuffB',(Bcuf_t,Bcuf_g))
     for k in('rim','lin'): ra[k]=curve(ca[k],N);ga[k]=curve(cg[k],N);rb[k]=curve(da[k],N);gb[k]=curve(dg[k],N)
@@ -69,7 +77,7 @@ def build():
         ga[k][1:-1]=snap(ra[k],sa,OA,s)[1:-1];n=rb[k].copy();hid=(n[:,0]<908)&(k in('b1p','b1d'));q=snap(n,sb,OB,s);gb[k][1:-1]=np.where(hid[1:-1,None],n[1:-1],q[1:-1])
         for g,r in((ga,ra),(gb,rb)): g[k][0]=r[k][0]+(g[k][1]-r[k][1]);g[k][-1]=r[k][-1]+(g[k][-2]-r[k][-2])
     print('設定圖與重畫圖的毛圈差',{k:(round(float((ga[k]-ra[k])[1:-1,1].mean()),1),round(float((gb[k]-rb[k])[1:-1,1].mean()),1)) for k in FUR})
-    st=lambda d:np.stack([d[k] for k in KEYS]);return st(ra),st(ga),st(rb),st(gb)      # 垂手貼圖、垂手目標、舉手貼圖、舉手目標
+    return st(ra),st(ga),st(rb),st(gb)      # 垂手貼圖、垂手目標、舉手貼圖、舉手目標
 if __name__=='__main__':
     from zoom2 import z2
     from PIL import Image,ImageDraw

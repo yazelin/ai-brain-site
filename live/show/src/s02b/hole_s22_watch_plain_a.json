@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_89d4ef98674029abc4a4735c",
+ "prompt": "Reference image 1 is a strongly enlarged, blurry detail of an anime character sheet: the square wrist device that sits on the cuff of a sleeve. Draw only this device, large, in the middle of the canvas, seen exactly from the front, like a flat icon: the sleeve, the cuff, the hand and the grey background are gone. It is one square with softly rounded corners, exactly as wide as high, its sides parallel to the edges of the canvas, about 620 pixels wide: a broad frame of smooth grey-violet metal, the same width on all four sides, with a thin pale lavender highlight along the upper and the left edge of the frame; in its middle a square turquoise screen with slightly rounded corners, plain, even and empty, with a thin dark outline. No side walls and no thickness are visible, no strap, no buttons. Clean crisp anime line art with one even dark violet outline all around, about 14 pixels thick, soft cel shading with two tones. Flat solid pure green #00FF00 background, no shadow on the background, no text. ",
+ "refs": [
+  "refW_plain.png"
+ ]
+}

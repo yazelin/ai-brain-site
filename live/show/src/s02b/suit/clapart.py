@@ -6,7 +6,7 @@ import sys,json
 from suit20_art import *
 from ref_clap import sub,H as hole,warp as tri,SH
 import clap20
-PICK={'black':('hole_s20_clap_black_b','b'),'fox':('hole_s20_clap_fox_b','g'),'plain':('hole_s20_clap_plain_b','g')};UP=8*4      # UP：這條橫線以前是上臂（先畫），以後是小手臂（疊在上面）
+PICK={'black':('hole_s24_clap_black_a','g'),'fox':('hole_s24_clap_fox_a','g')} if os.environ.get('KITV')!='old' else {'black':('hole_s20_clap_black_b','b'),'fox':('hole_s20_clap_fox_b','g')};SHEET={'plain':'joint/sheetC_plain_a.png'};UP=8*4      # SHEET：有自己的拍手設定圖（整張照 PC 格點畫好的），直接從圖上攤平。 UP：這條橫線以前是上臂（先畫），以後是小手臂（疊在上面）
 pre=lambda z,a:np.dstack([z*a[...,None],a*255]).astype(np.float32)
 def fill(src,S,D,shape,rows):   # 攤平：同一組三角形，從 src 的位置貼到 D 的位置（直接取代，不疊加）
     out=np.zeros(shape+(src.shape[2],),np.float32)
@@ -17,14 +17,23 @@ def fill(src,S,D,shape,rows):   # 攤平：同一組三角形，從 src 的位�
                 M=cv2.getAffineTransform(np.float32(d-[x0,y0]),s).astype(np.float32);xx,yy=np.meshgrid(np.arange(x1-x0,dtype=np.float32),np.arange(y1-y0,dtype=np.float32));u,v=M[0,0]*xx+M[0,1]*yy+M[0,2],M[1,0]*xx+M[1,1]*yy+M[1,2]
                 m=np.zeros((y1-y0,x1-x0),np.uint8);cv2.fillConvexPoly(m,((d-[x0,y0])*16).round().astype(np.int32),255,cv2.LINE_8,4);q=cv2.remap(src,u,v,cv2.INTER_CUBIC,borderMode=cv2.BORDER_CONSTANT);q=q[...,None] if q.ndim==2 else q;R_=out[y0:y1,x0:x1];R_[:]=np.where((m>0)[...,None],q,R_)
     return out
+def fit(full,C,o,hold=None):   # .11 重畫時手肘常常畫胖幾點：只看外形和毛圈（不看新畫的摺痕），用平滑的位移收回底稿的輪廓
+    def lab(v): a=v[...,3]/255;c=v[...,:3]/np.maximum(v[...,3:],1)*255;w=np.clip((c.min(-1)-110)/60,0,1) if o=='black' else np.clip((c[...,0]-c[...,1]-40)/40,0,1);return cv2.GaussianBlur((a*(120+110*(w if o=='black' else -w*.6))).astype(np.float32),(0,0),1.8)
+    A,B=lab(full),lab(C);d=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM);d.setFinestScale(1);y,x=np.mgrid[0:SH[0],0:SH[1]].astype(np.float32);v=np.zeros(SH+(2,),np.float32);wp=lambda q,m=cv2.INTER_LINEAR:cv2.remap(q,x+v[...,0],y+v[...,1],m);e0=np.abs(A-B)[:,:500].mean()
+    for sg in(26,18,12,9): b=wp(B);f=np.clip(d.calc(A.clip(0,255).astype(np.uint8),b.clip(0,255).astype(np.uint8),None),-12,12);g=np.hypot(cv2.Sobel(A,cv2.CV_32F,1,0),cv2.Sobel(A,cv2.CV_32F,0,1));w=cv2.GaussianBlur(np.clip(g/60,0,1),(0,0),1.5)+1e-4;n=cv2.GaussianBlur(w,(0,0),sg);v+=np.stack([cv2.GaussianBlur(f[...,i]*w,(0,0),sg)/n for i in(0,1)],-1)
+    if hold is not None: v*=(1-hold)[...,None]      # 袖口照拍手這張自己的圓形，不往底稿收
+    print(o,'手肘外形對底稿：最大移 %.1f px，差 %.2f → %.2f'%(np.hypot(v[...,0],v[...,1])[A>60].max(),e0,np.abs(A-wp(B))[:,:500].mean()),flush=True);C=wp(C,cv2.INTER_CUBIC);C[...,3]=C[...,3].clip(0,255);C[...,:3]=np.minimum(C[...,:3].clip(0,255),C[...,3:]);return C
 def make(o,J):
     f,col=PICK[o];Q=J['suit'][o];n='at' if os.path.exists(W+f'lab/assets/suit_at_{o}.webp') else 'a';q=cv2.imread(W+f'lab/assets/suit_{n}_{o}.webp',-1).astype(np.float32);A=pre(q[...,:3],q[...,3]/255);h,w=A.shape[:2]
     T=sub(np.array(Q['uvA']).reshape(Q['R'],Q['C'],2)*[w,h]);p=sub(hole(clap20.back(np.array(Q['PC']).reshape(Q['R'],Q['C'],2))))
-    full=tri(A,T,p,SH,0,9*4);fore=tri(A,T,p,SH,UP);full=tri(A,T,p,SH,UP,None,full);z,a=key(f,col);z=rimtint(z,a) if o=='black' else rimfluff(f,z,a) if o=='fox' else z
+    full=tri(A,T,p,SH,0,9*4);fore=tri(A,T,p,SH,UP);full=tri(A,T,p,SH,UP,None,full);z,a=key(f,col,40);z[...,1]=np.minimum(z[...,1],np.maximum(z[...,0],z[...,2])+2) if col=='g' else z[...,1];z=rimtint(z,a) if o=='black' else rimfluff(f,z,a) if o=='fox' else z
+    if o=='black': mx=np.maximum(z[...,0],z[...,2]);z[...,1]=np.where(mx<110,np.minimum(z[...,1],mx*.78),z[...,1])      # 折縫的黑線裡殘留一點底色：照黑布的色相壓回紫黑
     # 對位：產圖會整隻偏一兩個像素，照底稿對回來
     x0,x1=0,500;m=cv2.dilate((full[...,3]>127).astype(np.uint8),np.ones((25,25),np.uint8));m[:,x1:]=0;g=lambda v,al:cv2.GaussianBlur((v@np.float32([.2,.5,.3]))+120*(1-al),(0,0),1.5).astype(np.float32);M=np.float32([[1,0,0],[0,1,0]])
     cc,M=cv2.findTransformECC(g(full[...,:3],full[...,3]/255),g(z*a[...,None],a),M,cv2.MOTION_TRANSLATION,(cv2.TERM_CRITERIA_EPS|cv2.TERM_CRITERIA_COUNT,80,1e-6),m,5)      # 只平移：毛尖每張不一樣，仿射會被騙去拉歪
-    mv=np.abs(p@M[:,:2].T+M[:,2]-p).max();C=cv2.warpAffine(pre(z,a),M,SH[::-1],flags=cv2.INTER_CUBIC|cv2.WARP_INVERSE_MAP);C[...,3]=C[...,3].clip(0,255);C[...,:3]=np.minimum(C[...,:3].clip(0,255),C[...,3:])
+    mv=np.abs(p@M[:,:2].T+M[:,2]-p).max();C=cv2.warpAffine(pre(z,a),M,SH[::-1],flags=cv2.INTER_CUBIC|cv2.WARP_INVERSE_MAP);C[...,3]=C[...,3].clip(0,255);C[...,:3]=np.minimum(C[...,:3].clip(0,255),C[...,3:]);CF=bool(Q.get('stand'));hd_=np.zeros(SH,np.float32)
+    if CF: cv2.fillConvexPoly(hd_,cv2.convexHull(p[int(4*15.7):].reshape(-1,2).astype(np.float32)).astype(np.int32),1.);hd_=cv2.GaussianBlur(cv2.dilate(hd_,np.ones((9,9),np.uint8)),(0,0),7)
+    C=fit(full,C,o,hd_) if CF else C
     # 色差：條紋、布各自調回袖子原本的顏色。照網格的位置量（條紋列、布列），手肘有新折痕不列入
     er=lambda v:cv2.erode((v>250).astype(np.uint8),np.ones((5,5),np.uint8))>0;s=lambda v:v[...,:3]/np.maximum(v[...,3:],1)*255;ok=er(full[...,3])&er(C[...,3]);sf,sc=s(full),s(C)
     def band(L):
@@ -35,17 +44,46 @@ def make(o,J):
     ln=lambda v,ax:np.hypot(*np.moveaxis(np.diff(v,axis=ax),-1,0));hc,ht=ln(p,0),ln(T,0);rowh=np.maximum(hc[:,1:-1].max(1),ht[:,1:-1].max(1)).clip(2);colw=np.maximum(ln(p,1).max(0),ln(T,1).max(0)).clip(2);Y,X=np.r_[0,np.cumsum(rowh)]+3,np.r_[0,np.cumsum(colw)]+3;shp=(int(np.ceil(Y[-1]))+4,int(np.ceil(X[-1]))+4);D=np.stack(np.meshgrid(X,Y),-1)
     N=len(p)-1;c=fill(C,p,D,shp,(0,N));b=fill(A,T,D,shp,(0,N));yy=np.arange(shp[0],dtype=np.float32);rr=np.interp(yy,Y,np.arange(N+1)/4)
     hid=cv2.GaussianBlur(cv2.erode((fore[...,3]>240).astype(np.uint8),np.ones((3,3),np.uint8)).astype(np.float32),(0,0),.8);hd=fill(hid[...,None],p,D,shp,(0,N))[...,0]*np.clip((UP/4-rr)/.15,0,1)[:,None]      # 上臂被小手臂蓋住的地方
-    xm=np.interp(np.arange(shp[1],dtype=np.float32),X,np.linspace(-1,1,len(X)));ex=np.clip((12.8-rr)/.6,0,1)[:,None]*(n=='at');lim=cv2.dilate(b[...,3],np.ones((3,3),np.uint8))/255*(1-ex)+cv2.dilate(b[...,3],np.ones((17,17),np.uint8))/255*ex;inn=np.clip((xm-.1)/.2,0,1)[None];c*=(1-inn+inn*np.clip(lim,0,1))[...,None]      # 靠身體那一側只留袖子本身：外面畫的是另一截手臂的布，手肘打開時不能一起帶走。毛衣服的邊是一根根毛尖，折縫附近兩邊各多留幾個像素的毛，才不會從毛尖之間透出背景
-    end=np.maximum(np.clip((3.9-rr)/.7,0,1),np.clip((rr-14.1)/.7,0,1))[:,None];wb=np.maximum(hd,end)[...,None];out=c*(1-wb)+b*wb
-    a_=out[...,3:];st=np.dstack([np.clip(out[...,:3]*255/np.maximum(a_,1),0,255),a_.clip(0,255)]);nm=f'suit_c_{o}';cv2.imwrite(W+f'lab/assets/{nm}.webp',bleed(st),[cv2.IMWRITE_WEBP_QUALITY,101]);txt+=(f'\n{o} 對位最多移 {mv:.1f} px（相似 {cc:.3f}），貼圖 {shp[1]}x{shp[0]}，{os.path.getsize(W+f"lab/assets/{nm}.webp")//1024} KB');return out,b,np.round(X/shp[1],5).tolist(),np.round(Y/shp[0],5).tolist(),txt
+    xm=np.interp(np.arange(shp[1],dtype=np.float32),X,np.linspace(-1,1,len(X)));ex=np.clip((12.8-rr)/.6,0,1)[:,None]*(n=='at');lim=cv2.dilate(b[...,3],np.ones((3,3),np.uint8))/255*(1-ex)+cv2.dilate(b[...,3],np.ones((17,17),np.uint8))/255*ex;inn=np.clip((xm-.1)/.2,0,1)[None];lim=np.maximum(lim,np.clip((rr-15.8)/.2,0,1)[:,None]) if CF else lim;c*=(1-inn+inn*np.clip(lim,0,1))[...,None]      # 靠身體那一側只留袖子本身：外面畫的是另一截手臂的布，手肘打開時不能一起帶走。毛衣服的邊是一根根毛尖，折縫附近兩邊各多留幾個像素的毛，才不會從毛尖之間透出背景
+    end=np.maximum(np.clip((3.9-rr)/.7,0,1)[:,None],np.clip((rr[:,None]-14.1+.8*np.clip((xm[None]-.55)/.2,0,1))/.7,0,1)*(0 if CF else 1));wb=np.maximum(hd,end)[...,None];out=c*(1-wb)+b*wb
+    a_=out[...,3:];st=np.dstack([np.clip(out[...,:3]*255/np.maximum(a_,1),0,255),a_.clip(0,255)]);nm=f'suit_c_{o}';cv2.imwrite(W+f'lab/assets/{nm}.webp',bleed(st),[cv2.IMWRITE_WEBP_QUALITY,101]);
+    if CF:   # 袖口前緣另存一層，畫在手的前面：開口前緣（rim 那一列）以下整塊，再往上到淡紫開口之前的毛
+        s_=st[...,:3];t_=np.clip((s_[...,0]-s_[...,1]-28)/20,0,1);wh=1-t_*t_*(3-2*t_);g0=np.clip((rr-15.9)/.06,0,1)*np.clip((17.03-rr)/.06,0,1);g1=np.clip((rr-15.9)/.06,0,1)*np.clip((17.45-rr)/.1,0,1);m=np.maximum(g0[:,None],g1[:,None]*cv2.GaussianBlur(wh.astype(np.float32),(0,0),.6)*np.clip((.52-np.abs(xm))/.16,0,1)[None]);z_=out*m[...,None]
+        if o=='fox': sh=cv2.GaussianBlur(cv2.warpAffine(m.astype(np.float32),np.float32([[1,0,0],[0,1,4]]),m.shape[::-1]),(0,0),3.2)*.34*(1-m)*(out[...,3]/255)*np.clip((.74-np.abs(xm))/.2,0,1)[None];z_=z_+np.dstack([sh*168,sh*140,sh*214,sh*255])
+        a2=z_[...,3:];cv2.imwrite(W+f'lab/assets/suit_rc_{o}.webp',bleed(np.dstack([np.clip(z_[...,:3]*255/np.maximum(a2,1),0,255),a2.clip(0,255)])),[cv2.IMWRITE_WEBP_QUALITY,101])
+    txt+=(f'\n{o} 對位最多移 {mv:.1f} px（相似 {cc:.3f}），貼圖 {shp[1]}x{shp[0]}，{os.path.getsize(W+f"lab/assets/{nm}.webp")//1024} KB');return out,b,np.round(X/shp[1],5).tolist(),np.round(Y/shp[0],5).tolist(),txt
+def make_sheet(o,J):
+    """平常這套（12-29）：格點本來就是照拍手設定圖量的，袖子在圖上完全沒被擋住 → 直接攤平。左右兩緣找到輪廓線，線外面切掉"""
+    Q=J['suit'][o];I={k:i for i,k in enumerate(Q['keys'])};n='at' if os.path.exists(W+f'lab/assets/suit_at_{o}.webp') else 'a';q=cv2.imread(W+f'lab/assets/suit_{n}_{o}.webp',-1).astype(np.float32);A=pre(q[...,:3],q[...,3]/255);h,w=A.shape[:2];im=rd(R+SHEET[o]).astype(np.float32)
+    T=sub(np.array(Q['uvA']).reshape(Q['R'],Q['C'],2)*[w,h]);p=sub(hole(clap20.back(np.array(Q['PC']).reshape(Q['R'],Q['C'],2))));ln=lambda v,ax:np.hypot(*np.moveaxis(np.diff(v,axis=ax),-1,0))
+    hc,ht=ln(p,0),ln(T,0);rowh=np.maximum(hc[:,1:-1].max(1),ht[:,1:-1].max(1)).clip(2);colw=np.maximum(ln(p,1).max(0),ln(T,1).max(0)).clip(2);Y,X=np.r_[0,np.cumsum(rowh)]+3,np.r_[0,np.cumsum(colw)]+3;shp=(int(np.ceil(Y[-1]))+4,int(np.ceil(X[-1]))+4);D=np.stack(np.meshgrid(X,Y),-1);N=len(p)-1
+    c,b=fill(im,p,D,shp,(0,N)),fill(A,T,D,shp,(0,N));yy,xx=np.arange(shp[0],dtype=np.float32),np.arange(shp[1],dtype=np.float32);rr=np.interp(yy,Y,np.arange(N+1)/4);L=cv2.GaussianBlur(c.mean(2),(0,0),.6);al=np.ones(shp,np.float32);ok=(rr>I['b1p']-.9)&(rr<I['w3']+.97)
+    from scipy.ndimage import median_filter as mf,gaussian_filter1d as gf
+    for sd,ie,rows in((-1,2,ok),(1,len(X)-3,ok&(rr>I['b2m']-.4))):      # sd：哪一側；ie：那一側的邊在第幾欄；rows：有輪廓線的列（上臂靠身體那側沒有線，邊就是手肘折縫）
+        e0=X[ie];s=np.arange(-7,11.01,.25);V=np.stack([np.interp(e0+sd*s,xx,L[y]) for y in range(shp[0])]);j=np.argmin(V[:,:57],1);m=mf(s[j],15,mode='nearest');hw=[]
+        for y in np.where(rows)[0]:
+            v=np.interp(m[y]+np.arange(0,5,.1),s,V[y]);k=np.where(v>(v[0]+v.max())/2)[0];hw.append(k[0]*.1 if len(k) else 2.)
+        g=np.full(shp[0],np.median(hw),np.float32);y0=np.where(rows)[0];e=e0+sd*(gf(np.interp(yy,y0,m[y0]),4)+g.clip(1,2.6));t=(xx[None]-e[:,None])*sd;a1=np.clip(.5-t,0,1);on=np.interp(yy,[y0[0]-1,y0[0],y0[-1],y0[-1]+1],[0,1,1,0])[:,None];al*=1-(1-a1)*(on>.5)
+        cx=np.clip(np.where(sd*(xx[None]-(e-sd*g)[:,None])>0,(e-sd*g)[:,None],xx[None]),0,shp[1]-1).astype(np.float32);cc=cv2.remap(c,cx,np.repeat(yy[:,None],shp[1],1).astype(np.float32),cv2.INTER_LINEAR);c=np.where(on[...,None]>.5,cc,c);print(o,'左右'[sd>0],'輪廓線半寬 %.2f 偏離格點 %.1f～%.1f'%(np.median(hw),m[y0].min(),m[y0].max()))      # 線的外半邊用線中間的顏色，不會沾到背景的灰
+    up=(rr<=I['b2p'])&ok;lim=np.interp(rr,[I['b1p'],I['b1d'],I['e1'],I['b2p']],[4,6,11,16])[:,None];al*=np.where(up[:,None],np.clip((X[-3]+lim-xx[None])/1.5,0,1),1);al*=np.clip((X[-1]-1-xx[None])/1.5,0,1)*np.clip((xx[None]-X[0]-1)/1.5,0,1)      # 上臂往折縫底下多留一點布，手肘才不會裂一條縫；小手臂剛離開折縫那一小段沒有線，整片留著
+    xm=np.interp(xx,X,np.linspace(-1,1,len(X)));md=lambda v,a_,L_:np.median(np.concatenate([v[(rr>r0)&(rr<r1)][:,abs(xm)<.45].reshape(-1,3) for r0,r1 in L_]),0).astype(np.float32);sb=b[...,:3]*255/np.maximum(b[...,3:],1)
+    S1,S0=[(I['b1p']+.25,I['g1']-.25),(I['g2']+.25,I['b1d']-.25)],[(I['sh2']+.45,I['b1p']-.3),(I['g1']+.25,I['g2']-.25)];c1,c0,f1,f0=md(c,0,S1),md(c,0,S0),md(sb,0,S1),md(sb,0,S0);ax=c1-c0;k=np.clip((((c-c0)@ax)/(ax@ax)-.25)/.5,0,1).astype(np.float32)[...,None];c=(c+(f1-c1)*k+(f0-c0)*(1-k)).clip(0,255)
+    top=(rr<2.1)[:,None];gd=np.abs(fill(im,p,D,shp,(0,N))-np.median(im[20:300,20:80].reshape(-1,3),0)).max(-1);m0=((gd<34)&top).astype(np.uint8);lb=cv2.connectedComponents(m0,connectivity=4)[1];sd_=np.unique(lb[(xm[None]<-.88)&(m0>0)]);bgm=np.isin(lb,sd_[sd_>0]).astype(np.uint8);ga=np.where(cv2.dilate(bgm,np.ones((3,3),np.uint8))>0,np.clip((gd-28)/20,0,1),1);al=np.where(top,ga*np.clip((xx[None]-X[0]-2)/1.5,0,1)*np.clip((yy-Y[0]-1)/1.,0,1)[:,None],al);c=np.where((top&(ga<.98)&(xm[None]<0))[...,None],np.float32([72,30,34]),c)      # 肩膀最上面那段：輪廓線跟橫線平行，直接去掉設定圖的灰底
+    out=np.dstack([c*al[...,None],al*255]);xm_=np.clip((xm-.1)/.4,0,1)[None];end=np.maximum(np.clip((3.9-rr)/.6,0,1)[:,None]*(1-xm_)+np.clip((3.25-rr)/.15,0,1)[:,None]*xm_,np.clip((rr-I['cp']+.09)/.07,0,1)[:,None])[...,None];su=np.clip((I['sh']-.26-rr)/.08,0,1)[:,None,None];end=end*(1-su)+np.clip((xm-.55)/.3,0,1)[None,:,None]*su;out=(out*(1-end)+b*end*(1-su*np.clip((xm-.62)/.2,0,1)[None,:,None])).astype(np.float32)
+    if SHEET: k_,l_,s_,_=cv2.connectedComponentsWithStats((out[...,3]>8).astype(np.uint8),connectivity=4);out*=(np.isin(l_,[i for i in range(1,k_) if s_[i,4]>300])|(out[...,3]<=0))[...,None]      # 不相連的零星小點清掉
+    a_=out[...,3:];st=np.dstack([np.clip(out[...,:3]*255/np.maximum(a_,1),0,255),a_.clip(0,255)]);nm=f'suit_c_{o}';cv2.imwrite(W+f'lab/assets/{nm}.webp',bleed(st),[cv2.IMWRITE_WEBP_QUALITY,101])
+    return out,b,np.round(X/shp[1],5).tolist(),np.round(Y/shp[0],5).tolist(),f'{o} 色差 條紋 {(f1-c1).round(1)} 布 {(f0-c0).round(1)}，貼圖 {shp[1]}x{shp[0]}，{os.path.getsize(W+f"lab/assets/{nm}.webp")//1024} KB'
 def run(L):
     from multiprocessing import Pool
-    for o in set(L)-set(PICK): print(o,'還沒有拍手的手肘圖，先沿用垂手那張')
-    L=[o for o in L if o in PICK]
+    from paths import has as got;has=lambda o:o in SHEET or(o in PICK and got(R+PICK[o][0]+'.png'))
+    for o in L: has(o) or print(o,'還沒有拍手的手肘圖，先沿用垂手那張')
+    L=[o for o in L if has(o)]
     if not L: return
     p_=W+'lab/assets/assets.json';J=json.load(open(p_));V=[]
-    with Pool(len(L)) as P_: R_=P_.starmap(make,[(o,J) for o in L])      # 三套同時做；設定檔最後一次寫
+    with Pool(len(L)) as P_: R_=[v.get() for v in[P_.apply_async(make_sheet if o in SHEET else make,(o,J)) for o in L]]      # 三套同時做；設定檔最後一次寫
     for o,(out,b,uc,vc,txt) in zip(L,R_):
-        nm=f'suit_c_{o}';J['img'][nm]=nm+'.webp';J['at'][nm]=[0,0,1,1];J['suit'][o].update(uc=uc,vc=vc);print(txt);bg=np.float32([150,170,120]);V.append(np.hstack([v[...,:3]+bg*(1-v[...,3:]/255) for v in(out,b)]))
+        
+        for nm in [f'suit_c_{o}']+([f'suit_rc_{o}'] if J['suit'][o].get('stand') and o not in SHEET else []): J['img'][nm]=nm+'.webp';J['at'][nm]=[0,0,1,1]
+        J['suit'][o].update(uc=uc,vc=vc);print(txt);bg=np.float32([150,170,120]);V.append(np.hstack([v[...,:3]+bg*(1-v[...,3:]/255) for v in(out,b)]))
     json.dump(J,open(p_,'w'),ensure_ascii=False,separators=(',',':'));h=max(v.shape[0] for v in V);cv2.imwrite(W+'look/x.png',np.hstack([cv2.copyMakeBorder(v,0,h-v.shape[0],0,8,cv2.BORDER_CONSTANT) for v in V]).clip(0,255).astype(np.uint8))
 if __name__=='__main__': run(sys.argv[1:] or ['black','fox','plain'])

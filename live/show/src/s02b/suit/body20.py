@@ -1,8 +1,9 @@
 from suit20_art import *
 import skin20
 SH=(1536,1024);BLK=KIT.get('blk',KIT['pix']);CXR=-5.5          # 身體中心在 V 左邊 5.5（設定圖像素）
-YC,XC,YU,XU=[KIT[k] for k in('YC','XC','YU','XU')]     # 側邊離中心多遠：在 kit.py
-def body_layer():
+YC,XC=KIT['YC'],KIT['XC'];import short20;YU,XU=short20.side()     # 側邊離中心多遠：在 kit.py；舉手那側的腰身（短版）：在 short20.py
+LONG={}      # 長版的身體：影子層算「暗了幾成」要用
+def body_layer(long=False):   # long：設定圖原本的長度（只給 short20.py 做底稿）
     D=sheet(KIT['sd'],OD,SH);q,a=key(*KIT['body']);q=rimtint(q,a,1.,.28) if KIT['dark'] else rimfluff(KIT['body'][0],q,a) if KIT.get('tuft') else q;T=np.float32([[1,0,(VD-OD)*Z-(VU-OU)*Z],[0,1,0]]);q=cv2.warpAffine(q,T,(SH[1],SH[0]),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE).clip(0,255);a=cv2.warpAffine(a,T,(SH[1],SH[0])).clip(0,1)
     p=lambda pts:P(pts,OD)
     hood=poly(SH,p([(199,300),(203,260),(222,240),(216,200),(240,165),(330,148),(410,146),(500,150),(575,172),(592,200),(584,240),(606,262),(611,300),(604,322),(566,284),(480,296),(409,318),(330,297),(250,283),(212,322)]),-3)
@@ -26,7 +27,8 @@ def body_layer():
             ok=(out>.98)&(cv2.dilate((D[...,1]<130).astype(np.uint8),np.ones((3,3),np.uint8))==0)&(zone>.02);fl=shade20.fill(D,ok.astype(np.float32));q2=q2*(1-zone[...,None])+(D*out[...,None]+fl*(1-out[...,None]))*zone[...,None]
     # 脖子、胸口：膚色對到臉（12-28）。領口範圍裡偏紅的才是皮膚，白毛和布不動
     nk=poly(SH,p([(330,196),(490,196),(512,262),(409,328),(306,262)]),0,3);b_,g_,r_=[cv2.GaussianBlur(q2[...,i].astype(np.float32),(0,0),1.2) for i in range(3)];w_=nk*np.clip((r_-b_-3)/9,0,1)*np.clip((r_-g_-5)/8,0,1)*np.clip((r_-120)/50,0,1);w_=cv2.GaussianBlur(w_,(0,0),1.)
-    q2=skin20.skin(q2,a1,w=w_).astype(np.float32)
+    q2=skin20.skin(q2,a1,w=w_).astype(np.float32);yy,xx=np.mgrid[0:SH[0],0:SH[1]].astype(np.float32)
+    q2=skin20.chin(q2,w_,1031+(xx/Z+OD-VD)*K,VY+((yy-85)/Z-316)*K,**KIT.get('chin',dict(edge=560.,choker=519.))).astype(np.float32)      # 下巴落在脖子上的影子（12-29，跟平常這套同一個做法）
     # 側邊輪廓
     h,w=SH;ys=(np.arange(h)-85)/Z;c=(VD-OD+CXR)*Z;X=np.arange(w,dtype=np.float32)[None].repeat(h,0);out=[]
     e=np.zeros((2,h))
@@ -46,6 +48,7 @@ def body_layer():
     keep=np.clip(poly(SH,p(L+[(150,450),(150,960),(660,960),(660,450)]+rr[::-1]),0,.6)+poly(SH,p([(180,130),(180,330),(203,331),(212,322),(222,300),(232,287),(250.5,282.5),(330,297),(409,320),(480,296),(555.5,282.5),(574,287),(584,300),(594,322),(603,331),(640,330),(640,130)]),0,.6),0,1)
     if KIT.get('trim'): keep=np.maximum(keep,sum(poly(SH,p([(c0+k*(x-250),y) for x,y in((236,283),(246,280),(257,280),(257,300),(240,300))]),0,.6) for c0,k in((250,1),(2*(VD+CXR)-250,-1))))      # 袖子上端往外收了一點，這個角由身體補滿
     z*=keep[...,None]
+    if not long: LONG[SUITN]=z;z=short20.put(z)      # 衣長對齊全身立繪：貓圖以下換成短版
     return D,z,vis
 if __name__=='__main__':
     D,z,vis=body_layer();a=z[...,3:]/255.;q=z[...,:3]/np.maximum(a,.02);f=lambda v:(np.clip(v/255.,0,1)**.6*255).astype(np.uint8);bg=np.float32([200,170,120]);c=z[...,:3]+bg*(1-a);sl=(slice(270,1290),slice(210,830));e=np.abs(q-D).max(-1)*vis;print('剩餘差 平均 %.2f'%e[vis>.5].mean())

@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_fe821dddad0b67bac33050e2",
+ "prompt": "Reference image 1 is a pasted-together draft of one layer of a 2D puppet: one empty hanging sleeve of a winter hoodie of long plush snow-white fur, alone on a flat green background. Redraw image 1 as one finished, clean picture, on the same canvas: the outline, the three lavender fur bands, the soft puff above the cuff and the cuff stay at exactly the same place, size and angle, with the same green area around them. Smooth out the traces of the pasting along the right side of the sleeve: from the armpit down to the cuff runs one soft outline with short fur tips, like the ones at the left side but a little shorter, which swells gently outward down to the puff above the cuff. The fur beside it lies in the same direction as in the rest of the sleeve, with a little more lavender shading toward the edge, and the three bands run on evenly to the right edge. The fur, the colours, the shading and the soft lavender line are those of the left sleeve in image 2. The cuff is empty; at its lower end one looks a little into its opening, a flat oval in soft lavender shadow. Clean crisp anime drawing, sharp at full size, with the same line art, colours and soft cel shading as image 1. Everything sits at exactly the same place, size and angle as in image 1. Flat solid pure green #00FF00 background, no green on the clothes, no shadow on the background, no text. ",
+ "refs": [
+  "ref22_sleeve_fox.png",
+  "hole_s24_down_fox_a.png"
+ ]
+}

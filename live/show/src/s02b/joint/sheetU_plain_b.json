@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_8b329f1f0b1e73c16f78a2e9",
+ "prompt": "Edit reference image 1, the front view model sheet of an anime girl. Only her arm at the left side of the picture changes: she raises it and waves, exactly as in reference image 2, the official illustration of the same girl. The upper arm still hangs down from the shoulder, only a little outward. The elbow is bent sharply; it is the lowest point of the sleeve, a soft round bulge of loose cloth at the height of the belly. The forearm stands upright in front of the upper arm, close beside the body, and gets a little narrower toward the wrist. The cuff sits at the height of the shoulder. The open hand shows its palm to the viewer, with five slender, loosely spread fingers, beside her hair at the height of her mouth. Length and width of this sleeve, its cuff and its hand are the same as those of the other arm. The raised sleeve keeps its decoration: the dark violet stripe across the shoulder with its small pink pixels, the two parallel dark violet stripes on the upper arm above the elbow, of which the forearm in front hides the outer part, a plain forearm, and the smooth cuff of three flat stripes, dark violet, light lavender, dark violet. There is no wrist device on this arm. The side of the hoodie that the hanging arm had covered is visible now: one smooth soft outline runs from the armpit down to the bulge of the cloth above the hem, with two or three short soft folds that fan out from the armpit. Head, hair, face, hoodie, strap, bag, the other arm with its wrist device, skirt, legs and shoes stay exactly in the same place, size and drawing as in image 1. Background: one flat, even, light grey, without shadow, without floor. No text except the word ERROR on the badge. ",
+ "refs": [
+  "sheetF_plain_c.png",
+  "refF0.png"
+ ]
+}

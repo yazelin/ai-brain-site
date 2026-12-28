@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_d7d9da74f0f81e965cb4ae48",
+ "prompt": "Edit reference image 1, a design drawing of the lower half of a standing anime character, into one layer of a 2D puppet: the two legs alone. The hoodie and the pleated skirt are on other layers and are gone. In their place she wears plain, opaque, dark slate-violet sports shorts, drawn flat and simple: they reach from the waist, near the upper edge of the picture, down to a line a little above the place where the lower edge of the skirt was, so that the skirt will cover them completely. Everything below that line stays exactly as in image 1: the thighs with their soft shadow, the dark strap that comes down to the band around the thigh with the square buckle, the sock, the two sticking plasters, the leg warmers, the shoes. The dark strap at the right leg continues upward over the shorts to the waist. The narrow dark strap with the metal buckle at the far left also continues upward, straight, over the side of the shorts to the waist. From the shorts down there is clear background between the two legs. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading, same colours, crisp clean edges. Flat solid pure green #00FF00 background instead of the grey, no green on the clothes, no green tint along the outlines, no shadow on the background, no text. ",
+ "refs": [
+  "sheetW_plain_a.png"
+ ]
+}

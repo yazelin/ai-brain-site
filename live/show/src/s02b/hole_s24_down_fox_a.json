@@ -1,0 +1,12 @@
+{
+ "from": "hole_s23_down_fox_a",
+ "by": "suit/regist20.py（對回站正設定圖的位置，樣式沒有改）",
+ "origin": {
+  "service": ".11 codex-image",
+  "job": "img_065de0fb5cef73504f827fb5",
+  "prompt": "Reference image 1 is a close-up of the official front view model sheet of an anime girl in a winter hoodie. Redraw only her hoodie as one clean layer of a 2D puppet, with both sleeves hanging, as if an invisible person wore it: head, hair, neck, choker and both hands are gone. The hoodie is long, plush, snow-white faux fur all over, with soft pointed tufts along the outlines and very soft pale lavender shading. The hood lies around the neck as one thick ring of long white fur, which frames the V neckline exactly as in image 1 and is seen all the way round behind the neck. Below the V hangs the black framed screen; the screen is dark and empty, without letters. Under it is the pixel cat face print, drawn complete with crisp square pixels in the same colours. The kangaroo pocket is the same roomy pocket with thin lavender seams. The fur above the hem is loose and bulges softly over it. The hem is one band of short dense white fleece, curved like a shallow bowl. Each sleeve keeps its three bands of lavender fur and its thick cuff of short dense white fleece at exactly the same place, with long white fur between them. Both cuffs are empty: one looks a little into the opening, a flat oval in soft lavender shadow. Gone as well are the black shoulder strap with its buckle and coloured blocks, the bag, the skirt, the legs and the grey background; whatever they had covered is drawn complete, as clean cloth. Clean crisp anime drawing, sharp at full size, with the same line art, colours and soft cel shading as image 1. Everything sits at exactly the same place, size and angle as in image 1. Flat solid pure green #00FF00 background, no green on the clothes, no shadow on the background, no text. ",
+  "refs": [
+   "ref22_rest_fox.png"
+  ]
+ }
+}

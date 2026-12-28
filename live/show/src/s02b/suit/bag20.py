@@ -1,5 +1,5 @@
 from suit20_art import *
-SH=(1536,1024)
+SH=(1536,1024);OU=750.      # 背帶包包的座標一律是半身設定圖的舉手那張，新身體（kit.py 的 bag）匯出時再整張縮放搬過去
 ST=[[(975,281.3),(985,283),(1000,285.3),(1015.6,288.3),(1025.4,318),(1020,335),(1005,340),(988.6,327)],                                             # 帽子下到扣環
  [(986.7,332.9),(989.7,328.6),(1019.3,317.6),(1027.1,316.6),(1030.6,319.3),(1034.4,330.4),(1037.8,332.7),(1037.3,336.2),(1040.6,347.9),(1038.8,353),(1002.1,366.3),(996.9,363.8),(992.3,351.6),(988.3,347.9),(989.8,344.3)],   # 扣環
  [(1003.9,364),(1038.4,352),(1046.3,383),(1040,390),(1012,396)],
@@ -12,7 +12,7 @@ CATL=[(1157.5,568.7),(1166.7,566.3),(1178,576.3),(1213.3,562.5),(1211.3,558.3),(
 def bag(body):   # body：身體的遮罩（貼圖空間、沒舉手座標），影子只落在衣服上
     u,b=key('hole_s20_up_black_c','b');m=np.zeros(SH,np.float32)
     raw=rd(R+'hole_s20_up_black_c.png').astype(np.float32)          # 包包本身有藍紫反光，不去底
-    U=sheet(KIT['su'],OU,SH);cm=poly(SH,P(CATL,OU),7*Z,4.);ring=np.clip(poly(SH,P(CATL,OU),16*Z,2.)-poly(SH,P(CATL,OU),7*Z,2.),0,1);raw=U*(1-cm[...,None])+(raw+tone(raw,U,ring,14))*cm[...,None];u=np.where(b[...,None]>.98,U,u)   # 設定圖原像素；貓臉由程式畫，那一塊用重畫的空面板
+    U=sheet(KIT.get('bag',{}).get('sheet',KIT['su']),OU,SH,old=True);cm=poly(SH,P(CATL,OU),7*Z,4.);ring=np.clip(poly(SH,P(CATL,OU),16*Z,2.)-poly(SH,P(CATL,OU),7*Z,2.),0,1);raw=U*(1-cm[...,None])+(raw+tone(raw,U,ring,14))*cm[...,None];u=np.where(b[...,None]>.98,U,u)   # 設定圖原像素；貓臉由程式畫，那一塊用重畫的空面板
     for s in ST:m=np.maximum(m,poly(SH,P(s,OU),.35,.45))
     for h in HOLE:m*=1-poly(SH,P(h,OU),-.4,.5)
     out=P([(1300,515),(1330,515),(1330,560),(1300,560)],OU);side=poly(SH,out,0,.4);m=np.where(side>.5,np.minimum(m,b),m);raw=np.where((side>.5)[...,None],u,raw)
@@ -23,10 +23,13 @@ def bag(body):   # body：身體的遮罩（貼圖空間、沒舉手座標），
         top=poly(SH,g([(300,120),(480,120),(480,345),(425,318),(345,258),(300,300)]),0,1.2)[...,None];m=np.maximum(m*(1-old),new);raw=np.where((new>0)[...,None],U*(1-top)+z*top,raw)
     if KIT.get('strapB'):   # 右段背帶整條用 .11 畫在同一件衣服上的那張（沒有袖子擋住，尾端繞到身側收圓）；x0 右邊橫向壓一點，對齊身體側邊
         f_,x0,k_=KIT['strapB'];q=rd(R+f_+'.png').astype(np.float32);s4=4;xs=(np.arange(SH[1]*s4)+.5)/s4-.5;gx=x0;ox=(gx-OU)*Z;xs=np.where(xs>ox,ox+(xs-ox)/k_,xs);bx=P([(1276,500),(1336,580)],OU).astype(int);X=np.repeat(xs[None,bx[0,0]*s4:bx[1,0]*s4],(bx[1,1]-bx[0,1])*s4,0);Y=np.repeat(((np.arange(bx[0,1]*s4,bx[1,1]*s4)+.5)/s4-.5)[:,None],X.shape[1],1)
-        big=cv2.remap(q,X.astype(np.float32),Y.astype(np.float32),cv2.INTER_CUBIC).clip(0,255);dk=(big[...,1]<128).astype(np.uint8);e_=lambda v:((P([(x if x<x0 else x0+(x-x0)*k_,y) for x,y in v],OU)-bx[0]+.5)*s4).round().astype(np.int32);reg=np.zeros(dk.shape,np.uint8);cv2.fillPoly(reg,[e_([(1280.3,546),(1296,536),(1311,528),(1319,519),(1321.2,509),(1322,504),(1332,504),(1332,546),(1325.2,546),(1323.1,550.6),(1318.6,556.8),(1311.9,562.6),(1304.2,567.4),(1296.5,570.3),(1286,572.5),(1285.6,566),(1286,556),(1281.5,551)])],1)
+        big=cv2.remap(q,X.astype(np.float32),Y.astype(np.float32),cv2.INTER_CUBIC).clip(0,255);dk=(big[...,1]<128).astype(np.uint8);e_=lambda v:((P([(x if x<x0 else x0+(x-x0)*k_,y) for x,y in v],OU)-bx[0]+.5)*s4).round().astype(np.int32);reg=np.zeros(dk.shape,np.uint8);cv2.fillPoly(reg,[e_([(1280.3,546),(1296,536)]+KIT.get('strapTop',[(1311,528),(1319,519),(1321.2,509),(1322,504),(1332,504)])+[(1332,546),(1325.2,546),(1323.1,550.6),(1318.6,556.8),(1311.9,562.6),(1304.2,567.4),(1296.5,570.3),(1286,572.5),(1285.6,566),(1286,556),(1281.5,551)])],1)
         c_=cv2.connectedComponentsWithStats(dk&reg);dk=(c_[1]==1+np.argmax(c_[2][1:,4])).astype(np.uint8);ct=cv2.findContours(dk,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE)[0];cv2.drawContours(dk,ct,-1,1,-1);dk=cv2.GaussianBlur((dk&reg).astype(np.float32),(0,0),1.3);w_,h_=bx[1]-bx[0];al=cv2.resize(dk,(int(w_),int(h_)),interpolation=cv2.INTER_AREA);co=cv2.resize(big,(int(w_),int(h_)),interpolation=cv2.INTER_AREA)
         i_=(al>.99).astype(np.float32);t_=cv2.GaussianBlur(np.dstack([co*i_[...,None],i_]),(0,0),1.1);co=np.where(i_[...,None]>0,co,t_[...,:3]/np.maximum(t_[...,3:],1e-4));sl_=(slice(bx[0,1],bx[1,1]),slice(bx[0,0],bx[1,0]))
-        old=poly(SH,P([(1286.5,500),(1340,500),(1340,590),(1286.5,590)],OU),0,.4);m=m*(1-old);A_=np.zeros(SH,np.float32);A_[sl_]=al;A_*=np.clip(((np.arange(SH[1])/Z+OU)-1281)/3,0,1)[None];C_=raw.copy();C_[sl_]=co;mx=np.clip(((np.arange(SH[1])/Z+OU)-1288)/4,0,1)[None,:,None]*(A_>0)[...,None];raw=raw*(1-mx)+C_*mx;m=np.maximum(m,A_)
+        old=poly(SH,P([(1286.5,500),(1340,500),(1340,590),(1286.5,590)],OU),0,.4);m0_=m;m=m*(1-old);A_=np.zeros(SH,np.float32);A_[sl_]=al;A_*=np.clip(((np.arange(SH[1])/Z+OU)-1281)/3,0,1)[None]
+        if KIT.get('strapfit'):   # 冬裝：帶子的顏色照同一條背帶原本那截調，尾端收在身側（毛邊取平滑的輪廓）
+            y_,x_=np.nonzero(al>.97);X_,Y_=x_+bx[0,0],y_+bx[0,1];ok_=(m0_[Y_,X_]>.97)&(X_/Z+OU>1291);a_=raw[Y_[ok_],X_[ok_]];b_=co[y_[ok_],x_[ok_]];f_=lambda v:np.median(v[(v.max(1)<120)],0);g_=f_(a_)/f_(b_);print('背帶尾端調色 ×',g_.round(2),'取樣',ok_.sum());co=(co*g_).clip(0,255);A_*=np.clip((cv2.GaussianBlur(body.astype(np.float32),(0,0),5)-.42)/.08,0,1)
+        C_=raw.copy();C_[sl_]=co;mx=np.clip(((np.arange(SH[1])/Z+OU)-1288)/4,0,1)[None,:,None]*(A_>0)[...,None];raw=raw*(1-mx)+C_*mx;m=np.maximum(m,A_)
     sh=cv2.GaussianBlur(cv2.warpAffine(m,np.float32([[1,0,-3.5],[0,1,7]]),(SH[1],SH[0])),(0,0),6)*KIT['sh'][1]*np.clip((np.arange(SH[0])[:,None]-(292*Z+85))/16,0,1)*cv2.GaussianBlur(cv2.erode(body,np.ones((9,9),np.uint8)),(0,0),2)
     al=m+sh*(1-m);c=raw*m[...,None]+np.float32(KIT['sh'][0])*(sh*(1-m))[...,None];return np.dstack([c,al*255]).clip(0,255)
 if __name__=='__main__':

@@ -26,5 +26,5 @@ def sleeve(o,P=None):
     o_=warp(q,T,p,SH,0,9*4);return warp(q,T,p,SH,8*4,None,o_),p      # 上臂先畫、小手臂疊上去
 if __name__=='__main__':
     for o in sys.argv[1:]:
-        z,p=sleeve(o);bg=np.float32([255,0,0] if o=='black' else [0,255,0]);f=np.zeros_like(z);M=np.float64([[-1,0,2*(403-25)*Z],[0,1,0]]);m=cv2.warpAffine(z,M,SH[::-1]);z=z+m*(1-z[...,3:]/255);r=z[...,:3]+bg*(1-z[...,3:]/255);cv2.imwrite(R+f'joint/refC_{o}.png',r.clip(0,255).astype(np.uint8))
-    I=[cv2.imread(R+f'joint/refC_{o}.png')[420:960] for o in sys.argv[1:]];cv2.imwrite(W+'look/x.png',np.vstack(I))
+        new=json.load(open(W+'lab/assets/assets.json'))['suit'][o].get('stand');z,p=sleeve(o);bg=np.float32([255,0,0] if o=='black' and not new else [0,255,0]);M=np.float64([[-1,0,2*((407.875 if new else 403)-25)*Z],[0,1,0]]);m=cv2.warpAffine(z,M,SH[::-1]);z=z+m*(1-z[...,3:]/255);r=z[...,:3]+bg*(1-z[...,3:]/255);cv2.imwrite(R+f'joint/refC_{o}.png',r.clip(0,255).astype(np.uint8))
+    I=[rd(R+f'joint/refC_{o}.png')[420:960] for o in sys.argv[1:]];cv2.imwrite(W+'look/x.png',np.vstack(I))

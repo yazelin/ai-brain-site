@@ -40,6 +40,6 @@ def locate(F,pt):   # 點 → （第幾列、第幾欄），用細分後的格�
 
 def at(F,r,c):   # 細分格子上某個（列、欄）的位置
     y=min(max(r*4,0),len(F)-1.001);x=min(max(c*2,0),F.shape[1]-1.001);j,i=int(y),int(x);a,b=y-j,x-i;return (1-a)*((1-b)*F[j,i]+b*F[j,i+1])+a*((1-b)*F[j+1,i]+b*F[j+1,i+1])
-def rigid(F,p,K,mir=False):   # 中心貼在布的哪裡、垂手時橫線的角度、四個角離中心多遠（畫布像素）：動的時候整格轉，不變形
-    p=np.asarray(p,float);m=p.mean(0);g=lambda v:np.array([806-v[0],v[1]]) if mir else np.asarray(v);r,c=locate(F,g(m));u,w=g(at(F,r,c-.6)),g(at(F,r,c+.6))
+def rigid(F,p,K,mir=False,ax=806):   # 中心貼在布的哪裡、垂手時橫線的角度、四個角離中心多遠（畫布像素）：動的時候整格轉，不變形
+    p=np.asarray(p,float);m=p.mean(0);g=lambda v:np.array([ax-v[0],v[1]]) if mir else np.asarray(v);r,c=locate(F,g(m));u,w=g(at(F,r,c-.6)),g(at(F,r,c+.6))
     return {'r':r,'k':c,'a':round(float(np.arctan2(w[1]-u[1],w[0]-u[0])),4),'q':[[round(float(v),2) for v in (x-m)*K] for x in p]}

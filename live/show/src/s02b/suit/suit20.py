@@ -2,7 +2,9 @@
 手形（suit_h_*）三套共用，只在做冬黑時匯出"""
 import sys,os;HERE=os.path.dirname(os.path.abspath(__file__));os.chdir(HERE)
 from suit20_art import *
-import skin20,body20,arm20,bag20,rows20,shade20,pix20
+import skin20,arm20,bag20,rows20,shade20,pix20;STAND=KIT.get('stand');FOLD=KIT['js'].get('fold')
+if STAND: import stand20
+else: import body20
 OUT=W+'lab/assets';A6=json.load(open(OUT+'/assets.json'));MAIN=SUITN=='black'
 mine=lambda n:n.startswith('suit_') and (n.endswith('_'+SUITN) or MAIN and n.startswith('suit_h_'))
 for n in [n for n in A6['img'] if mine(n)]: os.path.exists(f'{OUT}/{n}.webp') and os.remove(f'{OUT}/{n}.webp')
@@ -20,37 +22,51 @@ def crop(pre,ox,v,box=None,pad=3):   # 貼圖座標裁切＋換算畫布位置
     ys,xs=np.nonzero(pre[...,3]>3) if box is None else (None,None)
     x0,y0,x1,y1=(max(0,xs.min()-pad),max(0,ys.min()-pad),min(pre.shape[1],xs.max()+pad+1),min(pre.shape[0],ys.max()+pad+1)) if box is None else box
     a,b=[cv_([(p[0]/Z+ox,(p[1]-85)/Z)],v)[0] for p in((x0,y0),(x1,y1))];return pre[y0:y1,x0:x1],[a[0],a[1],b[0]-a[0],b[1]-a[1]]
-S=dict(KIT['js'])
+S={**KIT['js'],**({'stand':1} if STAND else {})}
 # ---- 身體
-D,body,_=body20.body_layer();q,at=crop(body,OD,VD);save('body',q,at)
-S['side']={'cx':r3(VX+body20.CXR*K),'y':r3([VY+(y-316)*K for y in body20.YU]),'d':r3([x*K for x in body20.XU])}
+if STAND: body=stand20.body_layer();S['side']={'cx':KIT['mx'],'y':[600,1000],'d':[0,0]};S['hem']=KIT['hem']      # 照站正設定圖：舉手時腰不變寬
+else: D,body,_=body20.body_layer()
+q,at=crop(body,OD,VD);save('body',q,at)
+if not STAND: S['side']={'cx':r3(VX+body20.CXR*K),'y':r3([VY+(y-316)*K for y in body20.YU]),'d':r3([x*K for x in body20.XU])};S['hem']=r3(body20.short20.NEW[5])      # hem：下襬在畫布的哪一列
 # ---- 背帶包包
-T=np.float32([[1,0,-(VD-OD)*Z+(VU-OU)*Z],[0,1,0]]);bg=bag20.bag(cv2.warpAffine(body[...,3],T,(SH[1],SH[0]))/255);q,at=crop(bg,OU,VU);save('bag',q,at)
+T=np.float32([[1,0,-(VD-OD)*Z+(VU-OU)*Z],[0,1,0]]);BG=KIT.get('bag');mv=(lambda p:[BG['o'][i]+BG['z']*p[i] for i in(0,1)]) if BG else (lambda p:list(p));kz=BG['z'] if BG else 1.      # mv：半身設定圖上的位置（畫布點）→ 搬到新身體以後
+if BG:   # 新身體的 alpha 先換到包包那張圖的座標，影子才只落在衣服上；背帶上端收在新帽子的下緣底下
+    f_=lambda i,v:(BG['o'][i]+BG['z']*v);g_=lambda px,py:(f_(0,VX+(px/Z+750-VU)*K),f_(1,VY+((py-85)/Z-316)*K));b_=lambda X,Y:(((X-VX)/K+VD-OD)*Z,((Y-VY)/K+316)*Z+85);x0_,y0_=b_(*g_(0,0));bd=cv2.warpAffine(body[...,3],np.float64([[BG['z'],0,x0_],[0,BG['z'],y0_]]),(SH[1],SH[0]),flags=cv2.INTER_LINEAR|cv2.WARP_INVERSE_MAP)
+    bg=bag20.bag(bd/255);gx,gy=g_(np.arange(SH[1])[None],np.arange(SH[0])[:,None]);hx,hy=cv_(KIT['hood'],VD).T;bg=bg*np.where((gy<600)&(gx<960),np.clip((gy-np.interp(gx,hx,hy)-.6)/1.2+.5,0,1),1.)[...,None]
+else: bg=bag20.bag(cv2.warpAffine(body[...,3],T,(SH[1],SH[0]))/255)
+q,at=crop(bg,750.,VU);at=mv(at[:2])+[at[2]*kz,at[3]*kz];save('bag',q,at)
 # ---- 袖子：貼圖、格點
 sl=arm20.sleeves();At,Ag,Bt,Bg=rows20.build();MG=14.
+if STAND and not FOLD and 'at' in sl:   # 垂手時下襬跟袖子之間：設定圖是貼著的，縫裡補上袖子完整那張的布（下襬仍在前面）
+    w_,c_,ox_=sl['a'];h_,k_=w_.shape[:2];yy_,xx_=np.mgrid[0:h_,0:k_];oy=(yy_+c_[1]-85)/Z;gap=sl['at'][0]*(1-w_[...,3:]/255)*(1-body[c_[1]:c_[1]+h_,c_[0]:c_[0]+k_,3:]/255);xm_=np.interp(oy,[640,712],[190,170]);gap*=(np.clip((oy-640)/8,0,1)*np.clip((712-oy)/6,0,1)*((xx_+c_[0])/Z+ox_>xm_))[...,None];sl['a']=(w_+gap,c_,ox_);print('下襬旁補縫 %d 點'%(gap[...,3]>60).sum())
 # ---- 影子與折痕
-for n,z in shade20.build(body,bg[...,3]/255,Ag,Bg).items():
+for n,z in (stand20.shades(body,Ag,Bg) if STAND else shade20.build(body,bg[...,3]/255,Ag,Bg)).items():
     ox,v=(OD,VD) if n[1]=='d' else (OU,VU);q,at=crop(z,ox,v);q=q[:q.shape[0]//4*4,:q.shape[1]//4*4];at[2]=q.shape[1]/Z*K;at[3]=q.shape[0]/Z*K;save(n,cv2.resize(q,None,fx=.75,fy=.75,interpolation=cv2.INTER_AREA),at)
 def margin(P):   # 兩側各多一欄，白毛伸出輪廓的部分也畫得到
     a,b=P[:,0]-P[:,1],P[:,-1]-P[:,-2];a/=np.hypot(*a.T)[:,None]+1e-6;b/=np.hypot(*b.T)[:,None]+1e-6;return np.concatenate([(P[:,0]+a*MG)[:,None],P,(P[:,-1]+b*MG)[:,None]],1)
 def uv(P,n): w,c,ox=sl[n];p=arm20.P(margin(P),ox)-c;return r5(np.stack([p[...,0]/w.shape[1],p[...,1]/w.shape[0]],-1).reshape(-1))
 rim={}
-for n,ref,ox,v in((('at',At,OD,VD),) if 'at' in sl else ())+(('a',At,OD,VD),('au',At,OD,VD),('bu',Bt,OU,VU),('bs',Bt,OU,VU),('bf',Bt,OU,VU),('bt',Bt,OU,VU),('bq',Bt,OU,VU)):
+for n,ref,ox,v in((('at',At,OD,VD),) if 'at' in sl else ())+(('a',At,OD,VD),('au',At,OD,VD),*((('bh',Bt,OU,VU),('bx',Bt,OU,VU)) if FOLD else (('bu',Bt,OU,VU),)),('bs',Bt,OU,VU),('bf',Bt,OU,VU),('bt',Bt,OU,VU),('bq',Bt,OU,VU)):
     w,c,_=sl[n];save(n,w,[0,0,1,1])
     if n in('a','bf'):   # 袖口前緣：手畫好以後再疊一次，手腕才會在袖口裡面
         I={k:i for i,k in enumerate(rows20.KEYS)};cp,rm=ref[I['cp']],ref[I['rim']];e=lambda p,d:p+np.array(d)
         up=n=='a';far=[e(cp[0],(-16 if up else 16,0)),e(cp[-1],(16 if up else -16,0))];pts=np.concatenate([rm,[e(rm[-1],(14 if up else -14,0)),e(cp[-1],(14 if up else -14,-22 if up else 22)),e(cp[0],(-14 if up else 14,-22 if up else 22)),e(rm[0],(-14 if up else 14,0))]])
+        if STAND: s_=1 if up else -1;pts=np.concatenate([rm,[e(rm[-1],(14*s_,0)),e(cp[-1],(14*s_,0))],cp[::-1]-[0,.6*s_],[e(cp[0],(-14*s_,0)),e(rm[0],(-14*s_,0))]])      # 只蓋袖口本身：多蓋到上面的布，換圖時會留一條線
         cut_=lambda v:v[c[1]:c[1]+w.shape[0],c[0]:c[0]+w.shape[1]]
         if KIT.get('rimfur'):   # 白毛袖口：前緣是白毛、開口裡面是淡紫，照顏色分界蓋住手腕，絨毛才會壓在手上；下面再落一點影子
             d=4.5 if up else -4.5;p2=pts.copy();p2[:len(rm)+1]+=[0,d];p2[-1]+=[0,d];s_=w[...,:3]/np.maximum(w[...,3:],1)*255;t_=np.clip((s_[...,0]-s_[...,1]-30)/22,0,1);wh=1-t_*t_*(3-2*t_);m=cut_(poly(SH,P(p2,ox),0,.7))*cv2.GaussianBlur(wh.astype(np.float32),(0,0),.6)
-            sh=cv2.GaussianBlur(cv2.warpAffine(m,np.float32([[1,0,0],[0,1,4 if up else -4]]),m.shape[::-1]),(0,0),3.2)*.34*(1-m)*(w[...,3]/255);z=w*m[...,None]+np.dstack([sh*168,sh*140,sh*214,sh*255])
+            sh=cv2.GaussianBlur(cv2.warpAffine(m,np.float32([[1,0,0],[0,1,4 if up else -4]]),m.shape[::-1]),(0,0),3.2)*.34*(1-m)*(w[...,3]/255);l0=(P(rm[:1],ox)-c[:2])[0];l1=(P(rm[-1:],ox)-c[:2])[0]-l0;gy_,gx_=np.mgrid[0:m.shape[0],0:m.shape[1]];sh=sh*np.clip((.74-np.abs(((gx_-l0[0])*l1[0]+(gy_-l0[1])*l1[1])/(l1@l1)*2-1))/.2,0,1) if STAND else sh;z=w*m[...,None]+np.dstack([sh*168,sh*140,sh*214,sh*255])
         else: m=cut_(poly(SH,P(pts,ox),.6,.7));z=w*m[...,None]
+        if FOLD:   # 袖口前緣壓在手腕上的那條線（設定圖有，單獨畫的袖子沒有手、所以沒畫）
+            pl=P(rm,ox)-c[:2];g_=np.zeros((w.shape[0]*4,w.shape[1]*4),np.uint8);cv2.polylines(g_,[((pl+.5)*4*16-8).round().astype(np.int32)],False,255,11,cv2.LINE_AA,4);ln_=cv2.resize(g_,(w.shape[1],w.shape[0]),interpolation=cv2.INTER_AREA)/255.*np.minimum(1,w[...,3]/255);ln_=ln_[...,None];z=z*(1-ln_)+np.float32([62,26,40,255])*ln_
         save('r'+n[0],z,[0,0,1,1])
-S.update(R=len(rows20.KEYS),C=At.shape[1]+2,keys=rows20.KEYS,mx=r3(VX-6*K),uvA=uv(At,'a'),uvU=uv(Bt,'bu'),uvF=uv(Bt,'bf'),PA=r3(cv_(margin(Ag),VD).reshape(-1)),PB=r3(cv_(margin(Bg),VU).reshape(-1)))
+S.update(R=len(rows20.KEYS),C=At.shape[1]+2,keys=rows20.KEYS,mx=KIT.get('mx',r3(VX-6*K)),uvA=uv(At,'a'),uvU=uv(Bt,'bu'),uvF=uv(Bt,'bf'),PA=r3(cv_(margin(Ag),VD).reshape(-1)),PB=r3(cv_(margin(Bg),VU).reshape(-1)))
 # ---- 袖子上的像素與白方框：設定圖位置 → 格點上的 [列, 欄, 相對角度]
 def find(Pm,pt):   # 在格點上找最接近的參數位置
     R,C=Pm.shape[:2];f=np.array([[(1-a)*((1-b)*Pm[r,c]+b*Pm[r,c+1])+a*((1-b)*Pm[r+1,c]+b*Pm[r+1,c+1]) for b in np.linspace(0,1,21) for a in np.linspace(0,1,21)] for r in range(R-1) for c in range(C-1)]);d=np.hypot(*(f-pt).transpose(2,0,1));i=np.unravel_index(d.argmin(),d.shape);r,c=divmod(i[0],C-1);b,a=divmod(i[1],21);return [round(r+a/20,3),round(c+b/20,3)]
-if KIT['pix']:
+if FOLD: PX=stand20.pixels(S,margin(Ag),K);save('px',stand20.atlas(PX),[0,0,len(PX),1])      # 肩條、口袋飾帶上的粉紅像素
+elif STAND and KIT['pix']: stand20.winter_pixels(S,margin(Ag),margin(Bg),find,save)
+elif KIT['pix']:
     mA,mB=margin(Ag),margin(Bg);mirA=lambda x,y:(806-x,y);dn=D
     PINK,CYAN=[1,.51,.98],[.14,.93,1];col=lambda x,y,c='p':PINK if c=='p' else CYAN
     FA=pix20.fine(mA);PX=pix20.TL+pix20.TR+pix20.UP+pix20.LOW+pix20.CH;pc=lambda c:[round(v,3) for v in (PINK if c=='p' else CYAN)]
@@ -66,10 +82,10 @@ if KIT['pix']:
         k=8;w_,h_=44*2,50*2;g_=np.zeros((h_*k,w_*k),np.uint8);rr=lambda s,r,v:[cv2.rectangle(g_,(int(w_*k/2-s*k+r*k*e),int(h_*k/2-s*k+r*k*(1-e))),(int(w_*k/2+s*k-r*k*e),int(h_*k/2+s*k-r*k*(1-e))),v,-1) for e in(0,1)]+[cv2.circle(g_,(int(w_*k/2+a*(s-r)*k),int(h_*k/2+b*(s-r)*k)),int(r*k),v,-1) for a in(-1,1) for b in(-1,1)]
         rr(36,9,255);rr(21,3,0);al=cv2.resize(g_,(w_,h_),interpolation=cv2.INTER_AREA).astype(np.float32);save('box',np.dstack([np.float32(KIT['box'])*(al/255)[...,None],al]),[-22*K,-25*K,44*K,50*K])
 else: S.update(px=0,trio=[[],[]],zig=[],chest=[])
-S['led']={'x':r3(VX+(351.5-VD)*K),'y':r3(VY+(336.5-316)*K),'w':r3(118.5*K),'h':r3(39*K),'k':K}
-S['cat']={'at':r3(cv_((1197.9,580.1),VU)),'a':-.3133,'k':K}
+S['led']=KIT.get('led',stand20.LED) if STAND else {'x':r3(VX+(351.5-VD)*K),'y':r3(VY+(336.5-316)*K),'w':r3(118.5*K),'h':r3(39*K),'k':K}
+S['cat']={'at':r3(mv(cv_((1197.9,580.1),VU))),'a':-.3133,'k':r3(K*kz)}
 # ---- 背帶分段（設定圖座標 → 畫布）：扣環、粉、藍、青、下端
-seg=[(1013.5,341.5,.2),(1036,406.5,.5),(1051.5,443.5,.65),(1068,480,.8)];S['strap']={'top':r3(cv_((995,284),VU)),'seg':[r3(cv_((x,y),VU))+[w] for x,y,w in seg],'ring':r3(cv_((1110,566),VU)),'side':r3(cv_((1300,545),VU))}
+seg=[(1013.5,341.5,.2),(1036,406.5,.5),(1051.5,443.5,.65),(1068,480,.8)];mc=lambda x,y:r3(mv(cv_((x,y),VU)));S['strap']={'top':mc(995,284),'seg':[mc(x,y)+[w] for x,y,w in seg],'ring':mc(1110,566),'side':mc(1300,545),**({'z':BG['z'],'o':list(BG['o'])} if BG else {})}
 # ---- 手：hole_s20h_* 原圖像素 → 畫布
 H=json.load(open('hand20.json'));cm=lambda M,v:np.float64([[K,0,VX-v*K],[0,K,VY-316*K],[0,0,1]])@np.vstack([M,[0,0,1]])
 MB=(cm(H['upL'],1135.)+cm(H['upB'],1132.))/2;MA=cm(H['down_b'],409.)
@@ -89,11 +105,15 @@ def hands():
     old=dict(wave='hole_s20h_wave_e',**{n:f'hole_s20h_{n}_a' for n in('rise0','rise1b','rise1a','ease','down1','one','thumb','okside','talk','fist','peace','point','think','whisper','wipe','wait','pray','present')})
     late=('point','think','whisper','wipe','wait','pray','present')   # 上一批後補的：手腕畫在 y=640，標準是 540
     for n,f in old.items():
-        if n in PICK: hand(n,PICK[n][0],MB,False,(675 if n=='pray' else 700)+PICK[n][1],None,PICK[n][1])      # 合掌時袖口斜著，手腕留短一點才不會穿出袖子
-        else: hand(n,f,MB,n=='peace',800 if n in late else 700,None,100 if n in late else 0)
-    iA=np.linalg.inv(MA);i_=rows20.KEYS.index;cz=cv_((Ag[i_('rim'),4]+Ag[i_('cp'),4])/2,VD);cut=float((iA@[cz[0],cz[1]-9*K,1])[1]);hand('rest','hole_s20_hand_black_b',MA,top=cut)
+        if n in PICK: hand(n,PICK[n][0],MB,False,652+PICK[n][1],None,PICK[n][1])      # 手腕留到袖口前緣底下約 33 點：再長會從冬裝的袖口下緣露出來
+        else: hand(n,f,MB,n=='peace',752 if n in late else 652,None,100 if n in late else 0)
+    cut=287.95;hand('rest','hole_s20_hand_black_b',MA,top=cut)      # cut：垂手的手腕留到原圖第幾列（藏在袖口裡的長度）
     for n,v in tn.items(): print('  %-8s 亮%s 影%s 陰影收到%s'%(n,*v))
 if MAIN: hands()
-S['hand']={'MB':r5(MB[:2]),'MA':r5(MA[:2]),'W':[500,608],'T':[450,330]};import clap20;clap20.put(S,None if MAIN else A6['suit']['black']);A6.setdefault('suit',{})[SUITN]=S      # 拍手的格點（要先匯出過冬黑）
+if STAND: hf=json.load(open('handfit.json'))[SUITN];MB,MA=np.array(hf['MB']),np.array(hf['MA'])      # 手的大小、位置照這套的設定圖（handfit20.py）
+S['hand']={'MB':r5(MB[:2]),'MA':r5(MA[:2]),'W':[500,608],'T':[450,330]};import clap20;clap20.put(S,None if MAIN else A6['suit']['black'],clap20.OWN[SUITN] if STAND else None);A6.setdefault('suit',{})[SUITN]=S      # 拍手的格點（要先匯出過冬黑）
+if FOLD: stand20.clap_pix(S)
+elif STAND and KIT['pix']: stand20.clap_trio(S)
+if KIT.get('watch'): S['watch']=stand20.watch(S);save('watch',stand20.watch_art(),[0,0,2,1]);print('手錶',S['watch'])
 json.dump(A6,open(OUT+'/assets.json','w'),ensure_ascii=False);print(SUITN,'格點',S['R'],S['C'],'方框',S.get('box'),'像素塊',S['px'])
 import clapart;clapart.run([SUITN])      # 拍手時的第二份畫

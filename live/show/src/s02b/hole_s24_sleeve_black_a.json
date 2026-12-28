@@ -1,0 +1,13 @@
+{
+ "from": "hole_s23_sleeve_black_a",
+ "by": "suit/regist20.py（對回站正設定圖的位置，樣式沒有改）",
+ "origin": {
+  "service": ".11 codex-image",
+  "job": "img_cf4b5cb0d7f46a2c4157bded",
+  "prompt": "Edit reference image 1, one layer of a 2D puppet: one empty hanging sleeve of a hoodie, alone on a flat green background. Only the fabric changes: it becomes the sleeve at the left side of the picture of the winter hoodie that the girl in reference image 2 wears, at the same scale. Outline, slope, length and width of the sleeve and the place of the cuff stay exactly as in image 1, with the same green area around it. The sleeve is deep black soft cloth, with three fluffy snow-white fleece bands around it, at exactly the heights and with the slope they have on that sleeve in image 2, and at the wrist the thick fluffy snow-white fleece cuff, a little thicker than the cuff of image 1. The stripes of image 1 are gone. All small glowing pixels and the white square outline are gone. The right side of the sleeve, which the body hides in image 2, is drawn complete: the bands run on around it to its edge. The cuff is empty; at its lower end one looks a little into its opening, a flat oval with soft lavender fleece inside. Clean crisp anime drawing, sharp at full size, with the line art, colours and soft cel shading of image 2. Flat solid pure green #00FF00 background, no green on the clothes, no shadow on the background, no text. ",
+  "refs": [
+   "hole_s22_sleeve_plain_c.png",
+   "ref22_rest_black.png"
+  ]
+ }
+}

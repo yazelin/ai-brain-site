@@ -21,6 +21,10 @@ def skin(im,a,base=None,depth=1.,keep=.35,w=None):
     f=lambda c,v:np.stack([np.interp(v,T,c[:,i]) for i in range(3)],2).astype(np.float32)
     q=f(FC,np.clip(t,0,FHI))+(im-f(own,np.clip(l,lo,hi)))*keep+np.maximum(t-FHI,0)[...,None]*.6;q=q.clip(0,255)
     return q if w is None else im+(q-im)*np.clip(w,0,1)[...,None]
+def chin(im,w,X,Y,edge=562.,choker=526.,up=34.,low=17.):
+    """下巴落在脖子、鎖骨上的影子（12-29 照站正設定圖）：頸圈以上深、頸圈到鎖骨淺，鎖骨以下照亮。im：BGR；w：哪裡是皮膚；X、Y：每個點的畫布座標；edge：影子下緣在正中間的高度"""
+    sm=lambda v:(lambda t:t*t*(3-2*t))(np.clip(v,0,1));im=im.astype(np.float32);l=im.mean(2);e=edge-6*(np.abs(X-1030)/43)**1.5;d=(up-(up-low)*sm((Y-choker+4)/8)-low*sm((Y-e+6)/12))*np.clip((l-140)/40,0,1);t=np.clip(l,FLO,FHI)
+    f=lambda v:np.stack([np.interp(v,T,FC[:,i]) for i in range(3)],2).astype(np.float32);return im+(f(np.maximum(t-d,FLO))-f(t))*np.clip(w,0,1)[...,None]
 def shade(im,a): p=im[(a>.98)&(im.mean(2)>175)];l=p.mean(1);return float(np.percentile(l,70)-np.percentile(l,15))   # 陰影比亮部暗多少
 def stat(im,a): p=im[(a>.98)&(im.mean(2)>170)];l=p.mean(1);return [np.median(p[abs(l-np.percentile(l,v))<4],0)[::-1].astype(int).tolist() for v in(70,15)]
 if __name__=='__main__':

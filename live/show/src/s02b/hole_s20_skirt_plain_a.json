@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_6ff370dedb02ff5d6ee6b0f4",
+ "prompt": "Edit reference image 1, a design drawing of the lower half of a standing anime character, into one layer of a 2D puppet: the pleated skirt alone, complete. The hoodie, the legs, the shoes, the strap with the buckle at the left and the strap at the thigh are on other layers and are gone. The visible part of the skirt stays exactly as in image 1: every pleat, the lavender-pink pixel stripes, the small pixel cat, the small pixel heart outline, the lower edge and both side edges. Its upper part, which the hoodie covered in image 1, is now visible: the same pleats run on upward, getting a little narrower, for about 90 pixels to a plain dark waistband. Below the lower edge of the skirt there is only background. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading, same colours, crisp clean edges. Flat solid pure green #00FF00 background instead of the grey, no green on the clothes, no green tint along the outlines, no shadow on the background, no text. ",
+ "refs": [
+  "sheetW_plain_a.png"
+ ]
+}

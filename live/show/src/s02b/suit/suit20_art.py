@@ -6,10 +6,10 @@ from paths import *
 from kit import KIT,SUITN
 Z=4/3;K=.905;VX,VY=1031.,597.
 VD,VU=409.,1132.                 # V 尖端：sheet_black_a 左件、sheetR_black_c 右件
-OD,OU=25.,750.                   # hole 圖的 x 原點（設定圖座標），y 原點 -63.75（85/Z）
-def key(f,col):   # 去藍底／綠底，修掉邊緣染色；回傳 float32 直通色 + alpha(0-1)
+OD,OU=25.,KIT.get('OU',750.)       # hole 圖的 x 原點（設定圖座標），y 原點 -63.75（85/Z）
+def key(f,col,least=400):   # 去藍底／綠底，修掉邊緣染色；回傳 float32 直通色 + alpha(0-1)
     q=rd(R+f+'.png').astype(np.float32);c={'b':0,'g':1}[col];o=[i for i in(0,1,2) if i!=c];g=q[...,c]-np.maximum(q[...,o[0]],q[...,o[1]])
-    lab=cv2.connectedComponentsWithStats((g>95).astype(np.uint8));big=np.isin(lab[1],[i for i in range(1,lab[0]) if lab[2][i,4]>400])   # 包包的藍紫反光不是底色：只認大塊連通的底色
+    lab=cv2.connectedComponentsWithStats((g>95).astype(np.uint8));big=np.isin(lab[1],[i for i in range(1,lab[0]) if lab[2][i,4]>least])   # 包包的藍紫反光不是底色：只認大塊連通的底色
     near=cv2.dilate(big.astype(np.uint8),np.ones((9,9),np.uint8))>0;t=np.percentile(g[big],50);a=1-np.clip((g-10)/(t-22),0,1);a=np.where(near,a,1.);a[a<.04]=0
     bg=np.median(q[big],0);z=(q-(1-a)[...,None]*bg)/np.maximum(a,.06)[...,None];z=np.where(near[...,None],z,q).clip(0,255);rim=cv2.GaussianBlur((cv2.dilate((a<.98).astype(np.uint8),np.ones((5,5),np.uint8))*near).astype(np.float32),(0,0),1.)   # 邊緣兩三個像素：底色那個色版壓到不超過另外兩色（毛邊原本是淡紫灰）
     lim=np.minimum(z[...,o[0]],z[...,o[1]])+(1 if c==1 else 14);z[...,c]=np.where(near,np.minimum(z[...,c],lim*rim+z[...,c]*(1-rim)),z[...,c]);z[...,c]=np.where(near,np.minimum(z[...,c],np.maximum(z[...,o[0]],z[...,o[1]])+(2 if c==1 else 14)),z[...,c]);return z.astype(np.float32),a.astype(np.float32)
@@ -26,8 +26,10 @@ def rimfluff(f,z,a):   # 淺色長毛的邊：被綠底染到的像素換成旁�
     for s in(6.,2.5):
         b=cv2.GaussianBlur(np.dstack([z*i[...,None],i]),(0,0),s);k=np.clip(b[...,3:]/.02,0,1);t=t*(1-k)+b[...,:3]/np.maximum(b[...,3:],1e-4)*k
     d=(l(t)-l(z)).clip(0,90)[...,None]*.2;t=t-d*np.float32([.5,1.3,1.]);w=np.maximum(cv2.GaussianBlur(((a>.02)&(cv2.erode((a>.99).astype(np.uint8),np.ones((5,5),np.uint8))<1)).astype(np.float32),(0,0),.8),dirty)[...,None];return (z*(1-w)+t*w).clip(0,255)
-def sheet(f,ox,shape):   # 設定圖放大到 hole 圖的座標
-    im=rd(R+'joint/'+f);M=np.float64([[Z,0,-ox*Z],[0,Z,85.]]);return cv2.warpAffine(im,M,(shape[1],shape[0]),flags=cv2.INTER_CUBIC).astype(np.float32)
+def sheet(f,ox,shape,old=False):   # 設定圖放大到 hole 圖的座標；old：半身的舊設定圖（包包還是用那張）
+    im=rd(R+'joint/'+f)
+    if KIT.get('stand') and not old: import stand20;return stand20.hole(im).astype(np.float32)
+    M=np.float64([[Z,0,-ox*Z],[0,Z,85.]]);return cv2.warpAffine(im,M,(shape[1],shape[0]),flags=cv2.INTER_CUBIC).astype(np.float32)
 def P(pts,ox): p=np.asarray(pts,float);return np.stack([(p[...,0]-ox)*Z,p[...,1]*Z+85],-1)
 def poly(shape,pts,grow=0.,soft=.5):   # 多邊形遮罩，四倍取樣；grow＝往外幾個貼圖像素
     p=np.float32(pts);n=6+int(abs(grow));x0,y0=np.maximum(np.floor(p.min(0)).astype(int)-n,0);x1,y1=np.minimum(np.ceil(p.max(0)).astype(int)+n,[shape[1],shape[0]]);out=np.zeros(shape[:2],np.float32)
