@@ -1,0 +1,8 @@
+// 沒有顯示卡（GNN 出片那台主機）時，兩份 lab 用同一支出片程式各畫同樣的格子，交錯量：node check/soft20.cjs 日期夾 舊lab 新lab [每段格數] [段數]
+const fs=require('fs'),path=require('path'),home=process.env.HOME,[,,D0,A,B,K='8',R='9']=process.argv;const S0=fs.readFileSync(home+'/glitch-growth/studio/variants/news/gnn/film.cjs','utf8');
+let s=S0.replace(/const p=await br\.newPage\(\),err=\[\];/,'const open=async LAB=>{const p=await br.newPage(),err=[];').replace(/if\(err\.length\)throw Error\(err\.join\(\)\);\nfs\.writeFileSync\(D\+'\/cover\.jpg'[\s\S]*?\n\}finally/,`if(err.length)throw Error(err.join());return p};
+const P=[await open(${JSON.stringify(path.resolve(A))}),await open(${JSON.stringify(path.resolve(B))})],T=[[],[]],K=${+K},R=${+R};const run=(p,a,n)=>p.evaluate(([a,n])=>{const t=performance.now();for(let i=a;i<a+n;i++)drawFrame(i,true);return(performance.now()-t)/n},[a,n]);
+for(let r=0;r<R;r++)for(const j of r%2?[1,0]:[0,1]){const v=await run(P[j],r*K,K);if(r)T[j].push(v)}
+const m=a=>a.slice().sort((x,y)=>x-y)[a.length>>1];console.log('舊',m(T[0]).toFixed(0),'新',m(T[1]).toFixed(0),'毫秒／格，新是舊的',(m(T[1])/m(T[0])).toFixed(2),'倍',T.map(t=>t.map(v=>v.toFixed(0)).join(' ')).join(' ｜ '),'整支',spec.levels.length,'格');
+}finally`).replace("const D=path.resolve(process.argv[2]),LAB=process.env.GNN_LAB||home+'/ai-brain-site-xmas/live/show/lab';","const D=path.resolve(process.argv[2]);").replace(/^const fs=require\('fs'\),path=require\('path'\),home=process\.env\.HOME,/,'const fs=require("fs"),path=require("path"),home=process.env.HOME,').replaceAll('__dirname+',"'"+home+"/glitch-growth/studio/variants/news/gnn'+");
+const M=require('module'),m=new M(__dirname+'/y.cjs');m.filename=__dirname+'/y.cjs';m.paths=M._nodeModulePaths(__dirname);m._compile(s,m.filename);

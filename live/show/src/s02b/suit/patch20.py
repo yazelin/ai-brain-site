@@ -85,7 +85,25 @@ rep("const edge = !PET_ONLY && (S.lk > 0.5 || S.layout === 'news');","const edge
 rep("gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 v;uniform sampler2D t;uniform vec4 tint;uniform vec3 add;void main(){vec4 c=texture2D(t,v);gl_FragColor","const SS4 = gl.getExtension('OES_standard_derivatives');\ngl.attachShader(prog, shader(gl.FRAGMENT_SHADER, (SS4 ? '#extension GL_OES_standard_derivatives : enable\\n' : '') + '#ifdef GL_FRAGMENT_PRECISION_HIGH\\nprecision highp float;\\n#else\\nprecision mediump float;\\n#endif\\nvarying vec2 v;uniform sampler2D t;uniform vec4 tint;uniform vec3 add;uniform float ss;void main(){vec4 c;' + (SS4 ? 'if(ss>0.){vec2 a=dFdx(v)*ss,b=dFdy(v)*ss;c=(texture2D(t,v+.125*a+.375*b)+texture2D(t,v-.125*a-.375*b)+texture2D(t,v+.375*a-.125*b)+texture2D(t,v-.375*a+.125*b))*.25;}else ' : '') + 'c=texture2D(t,v);gl_FragColor")
 rep("uA = gl.getUniformLocation(prog, 'add');","uA = gl.getUniformLocation(prog, 'add'), uS = gl.getUniformLocation(prog, 'ss');")
 rep("  gl.uniform4f(uT, tint[0], tint[1], tint[2], alpha); gl.uniform3f(uA, add[0], add[1], add[2]);\n","  gl.uniform4f(uT, tint[0], tint[1], tint[2], alpha); gl.uniform3f(uA, add[0], add[1], add[2]); gl.uniform1f(uS, fine ? 1 : 0);\n")
-rep("alpha = 1, add = [0, 0, 0], additive = false } = {}) {","alpha = 1, add = [0, 0, 0], additive = false, fine = false, uv = null } = {}) {")
+rep("alpha = 1, add = [0, 0, 0], additive = false } = {}) {","alpha = 1, add = [0, 0, 0], additive = false, fine = false, uv = null, cells = null } = {}) {")
+# 只畫有內容的格子（12-29）：背帶、包包那張圖三分之二是空的，卻用很密的網格畫四次。第一次用到時照原圖算好哪些格子有畫，畫面逐點相同
+rep("// rect：圖在畫面上的原始位置；move(x,y) 回傳變形後的位置\n","""// 圖上有內容的格子（往外多留 3 個像素給平滑取樣）：回傳要畫的三角形和要算的格點
+const CELLS = {};
+function cellsOf(name, n, m) {
+  const key = name + ' ' + n + 'x' + m; if (key in CELLS) return CELLS[key]; CELLS[key] = null;   // 讀不到圖就照舊整張畫
+  const im = IMG[name], w = im.width, h = im.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+  let d; try { d = g.getImageData(0, 0, w, h).data; } catch { return null; } const ix = [], on = new Uint8Array((n + 1) * (m + 1));
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+    const x0 = Math.max(0, Math.floor((i * w) / n) - 3), x1 = Math.min(w, Math.ceil(((i + 1) * w) / n) + 3), y0 = Math.max(0, Math.floor((j * h) / m) - 3), y1 = Math.min(h, Math.ceil(((j + 1) * h) / m) + 3);
+    let hit = false; for (let y = y0; y < y1 && !hit; y++) for (let x = x0; x < x1; x++) if (d[(y * w + x) * 4 + 3]) { hit = true; break; }
+    if (hit) { const a = j * (n + 1) + i, b = a + n + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); on[a] = on[a + 1] = on[b] = on[b + 1] = 1; }
+  }
+  return (CELLS[key] = { ix: new Uint16Array(ix), on });
+}
+// rect：圖在畫面上的原始位置；move(x,y) 回傳變形後的位置
+""")
+rep("  for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {\n    const px = x + (w * i) / n,","  for (let j = 0, v = 0; j <= m; j++) for (let i = 0; i <= n; i++, v++) {\n    if (cells && !cells.on[v]) { k += 4; continue; }\n    const px = x + (w * i) / n,")
+rep("  const ix = grid(n, m); gl.bufferData(","  const ix = cells ? cells.ix : grid(n, m); gl.bufferData(")
 rep("data[k++] = i / n; data[k++] = j / m;","data[k++] = uv ? uv[0] + ((uv[2] - uv[0]) * i) / n : i / n; data[k++] = uv ? uv[1] + ((uv[3] - uv[1]) * j) / m : j / m;")
 # 手勢結束後要記得是哪個手勢，直到完全放下；不記的話後半段會改用揮手的時間表，手腕一格跳一百多像素
 rep("{ m.T = m.old = null; continue; }","{ if (m.T) m.lt = m.T; m.T = m.old = null; continue; }")

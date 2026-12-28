@@ -305,8 +305,9 @@ function suitBody(look) {
   if (!SUT.still) draw(haloTex(), [(Q.neck?.[0] ?? 1033) - 18, (Q.neck?.[1] ?? 521.5) - 11.5, 36, 23], { move: suitMove, n: 2, additive: true, alpha: 0.35 + 0.3 * Math.sin(S.t * 2.4), tint: [0.4, 0.95, 1] });
   LURE.on = false; if (Q.cords) suitCords(look);                      // 帽繩在背帶底下（照立繪），舉起來的手也蓋得住
   armUpper(L, look); if (!inFront(L)) armFore(L, look);
-  if (!SUT.skip?.includes('bagsh')) for (const q of [0.45, 0.75, 1.05]) draw(TEX[sx('bag')], A.at[sx('bag')], { move: (x, y) => { const p = strapMove(x, y), k = smooth((x - 975) / 40) * smooth((y - 745) / 40); return [p[0] - (3 - 1.5 * k) * q, p[1] + (3 + 7 * k) * q]; }, n: 60, m: 64, tint: [0, 0, 0], add: (Q.cast || [0, 0, 0]).slice(0, 3), alpha: (Q.cast?.[3] ?? 0.17) * (look.alpha ?? 1) });   // 背帶、包包落在衣服上的影子
-  draw(TEX[sx('bag')], A.at[sx('bag')], { move: strapMove, fine: !SUT.rough, ...look, n: 90, m: 96 }); suitCat(look);
+  const near = SUT.nocells ? null : cellsOf(sx('bag'), 60, 64);
+  if (!SUT.skip?.includes('bagsh')) for (const q of [0.45, 0.75, 1.05]) draw(TEX[sx('bag')], A.at[sx('bag')], { move: (x, y) => { const p = strapMove(x, y), k = smooth((x - 975) / 40) * smooth((y - 745) / 40); return [p[0] - (3 - 1.5 * k) * q, p[1] + (3 + 7 * k) * q]; }, n: 60, m: 64, cells: near, tint: [0, 0, 0], add: (Q.cast || [0, 0, 0]).slice(0, 3), alpha: (Q.cast?.[3] ?? 0.17) * (look.alpha ?? 1) });   // 背帶、包包落在衣服上的影子
+  draw(TEX[sx('bag')], A.at[sx('bag')], { move: strapMove, fine: !SUT.rough, ...look, n: 90, m: 96, cells: SUT.nocells ? null : cellsOf(sx('bag'), 90, 96) }); suitCat(look);
   if (!SUT.still) Q.strap.seg.slice(1).forEach(([x, y], i) => { const v = Math.max(0, Math.cos((S.t * 1.6 - (2 - i) / 3) * 6.283)) ** 3 * 0.42 + (S.talk ? 0.14 : 0), p = turnAt(strapNow().seg[i + 1], x, y); if (v > 0.02) draw(haloTex(), [p[0] - 30, p[1] - 30, 60, 60], { n: 1, additive: true, alpha: v, tint: [[1, 0.42, 0.85], [0.5, 0.72, 1], [0.35, 0.9, 1]][i] }); });
   armUpper(R, look); zigUpper(R, look); if (!inFront(R)) armFore(R, look);
 }

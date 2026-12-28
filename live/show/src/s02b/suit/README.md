@@ -93,6 +93,7 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 | 袖子兩張圖的外緣對不對得齊（差太多會看到兩條輪廓線） | `python3 check/edge20.py` |
 | 全身動作短片，順便抓突然跳一格 | `bash check/film20.sh fox 輸出.mp4` |
 | 新舊兩版每格花多久 | `node check/perf20.cjs 舊lab夾 新lab夾 fox` |
+| 沒有顯示卡時每格花多久（GNN 出片用） | `node check/soft20.cjs 日期夾 舊lab夾 新lab夾 5 25`，只讀日期夾、不寫檔 |
 | 直播頁整頁實跑，看有沒有錯誤、每秒幾格 | `node check/stage20.cjs 輸出.jpg fox` |
 | 難過的臉、餘韻、抬手次數 | `moodlive20.cjs`、`gestsim20.cjs` |
 | 臉的近拍，表情和說話的嘴形 | `SUITN=fox node check/face20.cjs 輸出.png "cry,cry+a,sad"` |

@@ -37,10 +37,24 @@ function grid(nx, ny) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   return (GRIDS[key] = new Uint16Array(idx));
 }
+// 圖上有內容的格子（往外多留 3 個像素給平滑取樣）：回傳要畫的三角形和要算的格點
+const CELLS = {};
+function cellsOf(name, n, m) {
+  const key = name + ' ' + n + 'x' + m; if (key in CELLS) return CELLS[key]; CELLS[key] = null;   // 讀不到圖就照舊整張畫
+  const im = IMG[name], w = im.width, h = im.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+  let d; try { d = g.getImageData(0, 0, w, h).data; } catch { return null; } const ix = [], on = new Uint8Array((n + 1) * (m + 1));
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+    const x0 = Math.max(0, Math.floor((i * w) / n) - 3), x1 = Math.min(w, Math.ceil(((i + 1) * w) / n) + 3), y0 = Math.max(0, Math.floor((j * h) / m) - 3), y1 = Math.min(h, Math.ceil(((j + 1) * h) / m) + 3);
+    let hit = false; for (let y = y0; y < y1 && !hit; y++) for (let x = x0; x < x1; x++) if (d[(y * w + x) * 4 + 3]) { hit = true; break; }
+    if (hit) { const a = j * (n + 1) + i, b = a + n + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); on[a] = on[a + 1] = on[b] = on[b + 1] = 1; }
+  }
+  return (CELLS[key] = { ix: new Uint16Array(ix), on });
+}
 // rect：圖在畫面上的原始位置；move(x,y) 回傳變形後的位置
-function draw(tex, rect, { move, n = 1, m = n, tint = [1, 1, 1], alpha = 1, add = [0, 0, 0], additive = false, fine = false, uv = null } = {}) {
+function draw(tex, rect, { move, n = 1, m = n, tint = [1, 1, 1], alpha = 1, add = [0, 0, 0], additive = false, fine = false, uv = null, cells = null } = {}) {
   const [x, y, w, h] = rect, data = new Float32Array((n + 1) * (m + 1) * 4); let k = 0;
-  for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
+  for (let j = 0, v = 0; j <= m; j++) for (let i = 0; i <= n; i++, v++) {
+    if (cells && !cells.on[v]) { k += 4; continue; }
     const px = x + (w * i) / n, py = y + (h * j) / m, q0 = move ? move(px, py) : [px, py], q = camWorld ? camMap(q0[0], q0[1]) : q0;
     data[k++] = q[0]; data[k++] = q[1]; data[k++] = uv ? uv[0] + ((uv[2] - uv[0]) * i) / n : i / n; data[k++] = uv ? uv[1] + ((uv[3] - uv[1]) * j) / m : j / m;
   }
@@ -48,7 +62,7 @@ function draw(tex, rect, { move, n = 1, m = n, tint = [1, 1, 1], alpha = 1, add 
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
   gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 16, 0); gl.vertexAttribPointer(aU, 2, gl.FLOAT, false, 16, 8);
-  const ix = grid(n, m); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STREAM_DRAW);
+  const ix = cells ? cells.ix : grid(n, m); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STREAM_DRAW);
   gl.uniform4f(uT, tint[0], tint[1], tint[2], alpha); gl.uniform3f(uA, add[0], add[1], add[2]); gl.uniform1f(uS, fine ? 1 : 0);
   gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0);
 }
@@ -1870,8 +1884,9 @@ function suitBody(look) {
   if (!SUT.still) draw(haloTex(), [(Q.neck?.[0] ?? 1033) - 18, (Q.neck?.[1] ?? 521.5) - 11.5, 36, 23], { move: suitMove, n: 2, additive: true, alpha: 0.35 + 0.3 * Math.sin(S.t * 2.4), tint: [0.4, 0.95, 1] });
   LURE.on = false; if (Q.cords) suitCords(look);                      // 帽繩在背帶底下（照立繪），舉起來的手也蓋得住
   armUpper(L, look); if (!inFront(L)) armFore(L, look);
-  if (!SUT.skip?.includes('bagsh')) for (const q of [0.45, 0.75, 1.05]) draw(TEX[sx('bag')], A.at[sx('bag')], { move: (x, y) => { const p = strapMove(x, y), k = smooth((x - 975) / 40) * smooth((y - 745) / 40); return [p[0] - (3 - 1.5 * k) * q, p[1] + (3 + 7 * k) * q]; }, n: 60, m: 64, tint: [0, 0, 0], add: (Q.cast || [0, 0, 0]).slice(0, 3), alpha: (Q.cast?.[3] ?? 0.17) * (look.alpha ?? 1) });   // 背帶、包包落在衣服上的影子
-  draw(TEX[sx('bag')], A.at[sx('bag')], { move: strapMove, fine: !SUT.rough, ...look, n: 90, m: 96 }); suitCat(look);
+  const near = SUT.nocells ? null : cellsOf(sx('bag'), 60, 64);
+  if (!SUT.skip?.includes('bagsh')) for (const q of [0.45, 0.75, 1.05]) draw(TEX[sx('bag')], A.at[sx('bag')], { move: (x, y) => { const p = strapMove(x, y), k = smooth((x - 975) / 40) * smooth((y - 745) / 40); return [p[0] - (3 - 1.5 * k) * q, p[1] + (3 + 7 * k) * q]; }, n: 60, m: 64, cells: near, tint: [0, 0, 0], add: (Q.cast || [0, 0, 0]).slice(0, 3), alpha: (Q.cast?.[3] ?? 0.17) * (look.alpha ?? 1) });   // 背帶、包包落在衣服上的影子
+  draw(TEX[sx('bag')], A.at[sx('bag')], { move: strapMove, fine: !SUT.rough, ...look, n: 90, m: 96, cells: SUT.nocells ? null : cellsOf(sx('bag'), 90, 96) }); suitCat(look);
   if (!SUT.still) Q.strap.seg.slice(1).forEach(([x, y], i) => { const v = Math.max(0, Math.cos((S.t * 1.6 - (2 - i) / 3) * 6.283)) ** 3 * 0.42 + (S.talk ? 0.14 : 0), p = turnAt(strapNow().seg[i + 1], x, y); if (v > 0.02) draw(haloTex(), [p[0] - 30, p[1] - 30, 60, 60], { n: 1, additive: true, alpha: v, tint: [[1, 0.42, 0.85], [0.5, 0.72, 1], [0.35, 0.9, 1]][i] }); });
   armUpper(R, look); zigUpper(R, look); if (!inFront(R)) armFore(R, look);
 }
