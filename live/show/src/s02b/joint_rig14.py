@@ -24,7 +24,8 @@ ke=np.maximum(eg*(1-mask([[1196,628],[1222,628],[1242,664],[1216,664]],1.5)),hd)
 cc=bz.copy();cc[...,1]=np.minimum(cc[...,1],np.maximum(cc[...,0],cc[...,2]));bz=bz*(1-eg)+cc*eg   # 螢幕用原本的空螢幕，字由程式畫
 HOOD=[[904,553.5],[893,549.5],[880,553.5],[868,565],[854,589],[838,600],[828,560],[830,440]]   # 帽子下緣，照原本身體圖
 kO=mask([[1400,440],[1400,760],[965,760],[953,705],[946,680],[941,652],[938,634],[930,616],[923,603],[919,588],[912,571]]+HOOD,.6)   # 右界走在背帶左緣：原本手臂的邊線不留在胸口
-save('ahL_waveH_black',un(bz*kO),ZB)
+kH=mask([[1400,440],[1400,760],[965,760],[953,705],[946,680],[941,652],[938,634],[930,616],[923,603],[919,588],[912,571],[903,549.5],[890,547],[862,547],[862,440]],.6)   # 最上層只有帽子正面和背帶；帽子左緣在肩膀後面，跟原圖一樣
+save('ahL_waveH_black',un(bz*kH),ZB)
 # 身體層的側身：沒有手臂的完整身體（另外畫好的），墊在手臂後面；不拉伸布料，淺色或有花紋的衣服也能照做
 to=key(cv2.imread(R+'joint/side13clean_black_a.png'));Mo,no=fit(to,raw);print('側身對位',no,Mo.round(4).tolist())
 tt=cv2.warpAffine(cv2.GaussianBlur(pm(to),(0,0),.45),(np.diag([ZB,ZB,1.])@full(M)@full(Mo))[:2].astype(np.float32),(tw.shape[1],tw.shape[0]),flags=cv2.INTER_CUBIC).clip(0,255)
@@ -41,6 +42,9 @@ def part(f,Mp,Z=1.25):
 Mg=np.float64([[383/1024,0,275],[0,574/1536,500],[0,0,1]]);Mf=full(cv2.invertAffineTransform(cv2.invertAffineTransform(M[:2])))@Mg if 0 else np.float64([[0.647,-0.002,530.03],[0.002,0.647,58.496],[0,0,1]])@Mg
 for nm,f in (('wave','hole_fore_plain_black_a.png'),('waveB','hole_plain_rise0_black_a.png'),('waveD','hole_plain_rise1b_black_a.png'),('waveE','hole_plain_rise1a_black_a.png'),('waveF','hole_plain_ease_black_a.png'),('waveG','hole_plain_down1_black_a.png')): a,Z=part(f,Mf);save(f'ahL_{nm}_black',a,Z)
 a,Z=part('joint/upper13_black_b.png',np.float64([[.415,0,524.5],[0,.415,427],[0,0,1]]));save('ahL_waveU_black',a,Z)
+# 肩膀落在帽子上的影子（原圖交界有一條深色）：只在帽子範圍，往下漸淡，不落到背景
+yy,xx=np.mgrid[0:a.shape[0],0:a.shape[1]]/Z;sa=cv2.GaussianBlur(a[...,3].astype(np.float32)/255,(0,0),3.2*Z);sa=np.clip(sa*2.6,0,1)*np.clip((573-yy)/12,0,1)*np.clip((912-xx)/8,0,1)
+save('ahL_waveS_black',np.dstack([np.full(sa.shape,38),np.full(sa.shape,14),np.full(sa.shape,20),sa*225]).astype(np.uint8),Z)
 t=np.zeros((720,1440,4),np.uint8);t[500:504,900:904,3]=5;save('afL_wave_black',t)
 pt=lambda x,y:(Mf@[x,y,1])[:2].round(1).tolist();E,W,T=pt(384,1170),pt(500,600),pt(450,330);print('小手臂手肘',E,'手腕',W)
 json.dump(A6,open(OUT+'/assets.json','w'),ensure_ascii=False)
@@ -66,20 +70,21 @@ const armTurn = (x, y, c, a) => { const s = Math.sin(a), k = Math.cos(a), dx = x
 const IN = 7, LONG = 45, ELBOW = [798, 688], AX = [-0.519, 0.855];   // 圖＝抬手的樣子（手肘往外、朝前所以看起來短）；垂手＝同一張往身體收 7 度、毛帶以下伸長
 const armMove = (up) => (x, y) => { const G = WAVE, dn = 1 - up, v = (x - G.P[0]) * AX[0] + (y - G.P[1]) * AX[1], p = (y - G.P[1]) * -AX[0] + (x - G.P[0]) * AX[1], e = LONG * dn * smooth((v - 100) / 75), c = -0.14 * dn * (p - 17), q = armTurn(x + AX[0] * e + AX[1] * c, y + AX[1] * e - AX[0] * c, G.P, -IN * dn * Math.PI / 180); return bodyMove(q[0], q[1]); };
 function waveBody(q, look) {                                       // 上臂從頭到尾同一張圖、同一組網格
-  const o = { n: 44, m: 36, ...look }, d = (n, move) => draw(TEX[n], A.at[n], { move, ...o });
-  d('ahL_waveT_black', bodyMove); d('ahL_waveU_black', armMove(q ? waveNow(q.m).u / 24 : 0)); d('ahL_waveH_black', bodyMove); clothPix('chest', bodyMove, look); clothPix('sleeve', bodyMove, look);
+  const up = q ? waveNow(q.m).u / 24 : 0, o = { n: 44, m: 36, ...look }, d = (n, move) => draw(TEX[n], A.at[n], { move, ...o });
+  d('ahL_waveT_black', bodyMove); d('ahL_waveS_black', armMove(up)); d('ahL_waveU_black', armMove(up)); clothPix('arm', armMove(up), look, 0, 1 - clamp((up - 0.45) / 0.4)); d('ahL_waveH_black', bodyMove); clothPix('chest', bodyMove, look); clothPix('sleeve', bodyMove, look);
 }
 // 衣服上的像素塊由程式畫（12-28 亞澤）：[x, y, 邊長, 顏色]，a＝斜度；會閃、偶爾整格跳開再歸位，揮手時袖口那組亮一下
 const CPIX = {
   chest: { a: 0, c: [[1131.5, 601.5, 9, [1, 0.6, 1]], [1138.8, 610, 7.6, [0.86, 0.68, 0.96]], [1130.3, 619.5, 10, [0.36, 0.84, 1]]] },
+  arm: { a: 0.36, c: [[869.4, 583.5, 11, [1, 0.62, 1]], [855.9, 590.4, 11, [1, 0.62, 1]], [873.6, 596.7, 11, [1, 0.62, 1]]] },
   sleeve: { a: -0.27, c: [[1193.3, 600.4, 7.4, [1, 0.5, 0.98]], [1210.4, 635.4, 7.6, [0.57, 0.74, 0.97]], [1207.6, 644, 7.6, [0.74, 0.71, 0.95]], [1211.2, 650.2, 7.6, [0.8, 0.7, 0.96]], [1218.8, 649, 7.6, [0.94, 0.64, 0.98]], [1224.4, 655.4, 7.6, [0.97, 0.63, 0.99]], [1200.4, 653.4, 7.6, [0.35, 0.82, 0.98]], [1208.6, 657.4, 7.6, [0.4, 0.78, 0.95]], [1230.5, 696.5, 8, [0.25, 0.88, 0.95]], [1238.4, 700.6, 8, [0.2, 0.92, 0.98]]] },
   cuff: { a: 0.1, c: [[810.9, 581.5, 10.6, [1, 0.54, 0.99]], [800.7, 591.9, 10.6, [1, 0.52, 1]], [818.3, 593.8, 10.6, [1, 0.54, 0.99]]] } };
-function clothPix(name, move, look, hot = 0) {
+function clothPix(name, move, look, hot = 0, on = 1) {   // on：1 全亮，往 0 一格一格熄
   if (!WHITE) { const c = document.createElement('canvas'); c.width = c.height = 2; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 2, 2); WHITE = texture(c); }
   const G = CPIX[name], C = Math.cos(G.a), Z = Math.sin(G.a), T = look.tint || [1, 1, 1], n = G.c.length, ph = name.length * 1.7, beat = (S.t + ph) / 3.4, who = Math.floor(beat) %% n, k = (beat %% 1) * 3.4, hop = k < 0.5 ? Math.round(Math.sin((k / 0.5) * Math.PI) * 2) / 2 : 0;
   for (const lit of [1, 0]) G.c.forEach(([x0, y0, s, col], i) => {   // 先畫全部光暈，再畫方塊
-    const h = i === who ? hop * s * 0.6 : 0, dir = i %% 2 ? -1 : 1, x = x0 + C * h * dir, y = y0 + Z * h * dir, tw = 0.98 + 0.05 * Math.sin(S.t * 2.6 + i * 1.9 + ph) + hot * 0.12, b = col.map((v, j) => Math.min(1, v * tw) * T[j]);
-    const turn = (px, py) => { const dx = px - x, dy = py - y; return move(x + dx * C - dy * Z, y + dx * Z + dy * C); }, r = s * (1.7 + hot * 0.4), e = s / 2;
+    const lv = smooth((on * (1 + (n - 1) * 0.35) - (n - 1 - i) * 0.35)); if (lv < 0.02) return; const h = i === who ? hop * s * 0.6 : 0, dir = i %% 2 ? -1 : 1, x = x0 + C * h * dir, y = y0 + Z * h * dir, tw = 0.98 + 0.05 * Math.sin(S.t * 2.6 + i * 1.9 + ph) + hot * 0.12, b = col.map((v, j) => Math.min(1, v * tw) * T[j]);
+    const turn = (px, py) => { const dx = px - x, dy = py - y; return move(x + dx * C - dy * Z, y + dx * Z + dy * C); }, r = s * (1.7 + hot * 0.4) * lv, e = (s / 2) * lv;
     if (lit) draw(haloTex(), [x - r, y - r, r * 2, r * 2], { move: turn, n: 1, additive: true, alpha: 0.8 + 0.15 * Math.sin(S.t * 2.6 + i * 1.9 + ph) + hot * 0.2, tint: col.map((v, j) => (col[0] > 0.7 ? [1, 0.12, 0.92] : [0, 0.72, 0.9])[j] * T[j]) });
     else draw(WHITE, [x - e, y - e, s, s], { move: turn, n: 1, ...look, tint: b });
   });
