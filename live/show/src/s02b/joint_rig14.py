@@ -71,21 +71,29 @@ const IN = 7, LONG = 45, ELBOW = [798, 688], AX = [-0.519, 0.855];   // 圖＝�
 const armMove = (up) => (x, y) => { const G = WAVE, dn = 1 - up, v = (x - G.P[0]) * AX[0] + (y - G.P[1]) * AX[1], p = (y - G.P[1]) * -AX[0] + (x - G.P[0]) * AX[1], e = LONG * dn * smooth((v - 100) / 75), c = -0.14 * dn * (p - 17), q = armTurn(x + AX[0] * e + AX[1] * c, y + AX[1] * e - AX[0] * c, G.P, -IN * dn * Math.PI / 180); return bodyMove(q[0], q[1]); };
 function waveBody(q, look) {                                       // 上臂從頭到尾同一張圖、同一組網格
   const up = q ? waveNow(q.m).u / 24 : 0, o = { n: 44, m: 36, ...look }, d = (n, move) => draw(TEX[n], A.at[n], { move, ...o });
-  d('ahL_waveT_black', bodyMove); d('ahL_waveS_black', armMove(up)); d('ahL_waveU_black', armMove(up)); clothPix('arm', armMove(up), look, 0, 1 - clamp((up - 0.45) / 0.4)); d('ahL_waveH_black', bodyMove); clothPix('chest', bodyMove, look); clothPix('sleeve', bodyMove, look);
+  d('ahL_waveT_black', bodyMove); d('ahL_waveS_black', armMove(up)); d('ahL_waveU_black', armMove(up)); clothPix('arm', armMove(up), look, 0, 1 - pixGo(up)); d('ahL_waveH_black', bodyMove); clothPix('chest', bodyMove, look); clothPix('sleeve', bodyMove, look);
 }
 // 衣服上的像素塊由程式畫（12-28 亞澤）：[x, y, 邊長, 顏色]，a＝斜度；會閃、偶爾整格跳開再歸位，揮手時袖口那組亮一下
 const CPIX = {
   chest: { a: 0, c: [[1131.5, 601.5, 9, [1, 0.6, 1]], [1138.8, 610, 7.6, [0.86, 0.68, 0.96]], [1130.3, 619.5, 10, [0.36, 0.84, 1]]] },
   arm: { a: 0.36, c: [[869.4, 583.5, 11, [1, 0.62, 1]], [855.9, 590.4, 11, [1, 0.62, 1]], [873.6, 596.7, 11, [1, 0.62, 1]]] },
   sleeve: { a: -0.27, c: [[1193.3, 600.4, 7.4, [1, 0.5, 0.98]], [1210.4, 635.4, 7.6, [0.57, 0.74, 0.97]], [1207.6, 644, 7.6, [0.74, 0.71, 0.95]], [1211.2, 650.2, 7.6, [0.8, 0.7, 0.96]], [1218.8, 649, 7.6, [0.94, 0.64, 0.98]], [1224.4, 655.4, 7.6, [0.97, 0.63, 0.99]], [1200.4, 653.4, 7.6, [0.35, 0.82, 0.98]], [1208.6, 657.4, 7.6, [0.4, 0.78, 0.95]], [1230.5, 696.5, 8, [0.25, 0.88, 0.95]], [1238.4, 700.6, 8, [0.2, 0.92, 0.98]]] },
-  cuff: { a: 0.1, c: [[810.9, 581.5, 10.6, [1, 0.54, 0.99]], [800.7, 591.9, 10.6, [1, 0.52, 1]], [818.3, 593.8, 10.6, [1, 0.54, 0.99]]] } };
-function clothPix(name, move, look, hot = 0, on = 1) {   // on：1 全亮，往 0 一格一格熄
+  cuff: { a: 0.1, c: [] } };
+// 小手臂的像素排成字：上手臂熄掉第幾格，字就亮第幾段。S.cuff 可以換字
+const GLYPH = { H: ['X.X', 'X.X', 'XXX', 'X.X', 'X.X'], I: ['XXX', '.X.', '.X.', '.X.', 'XXX'], B: ['XX.', 'X.X', 'XX.', 'X.X', 'XX.'], Y: ['X.X', 'X.X', '.X.', '.X.', '.X.'], E: ['XXX', 'X..', 'XX.', 'X..', 'XXX'], G: ['XXX', 'X..', 'X.X', 'X.X', 'XXX'], K: ['X.X', 'X.X', 'XX.', 'X.X', 'X.X'], 4: ['X.X', 'X.X', 'XXX', '..X', '..X'] };
+function cuffWord(word) {
+  if (CPIX.cuff.word === word) return; const s = 4.7, cols = [...word].length * 4 - 1, a = CPIX.cuff.a, c = []; CPIX.cuff.word = word;
+  [...word].forEach((ch, k) => (GLYPH[ch] || []).forEach((row, y) => [...row].forEach((v, x) => { if (v !== 'X') return; const q = k * 4 + x, dx = (q - (cols - 1) / 2) * s, dy = (y - 2) * s; c.push([809.5 + dx * Math.cos(a) - dy * Math.sin(a), 584 + dx * Math.sin(a) + dy * Math.cos(a), s * 0.94, [1, 0.6, 1], Math.min(2, Math.floor((q / cols) * 3))]); })));
+  CPIX.cuff.c = c;
+}
+const pixGo = (up) => clamp((up - 0.45) / 0.4);   // 像素從上手臂跑到小手臂的進度
+function clothPix(name, move, look, hot = 0, on = 1, first = 0) {   // on：1 全亮，往 0 一格一格熄；first＝1 時第一格先亮，跟另一組剛好一格換一格
   if (!WHITE) { const c = document.createElement('canvas'); c.width = c.height = 2; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 2, 2); WHITE = texture(c); }
   const G = CPIX[name], C = Math.cos(G.a), Z = Math.sin(G.a), T = look.tint || [1, 1, 1], n = G.c.length, ph = name.length * 1.7, beat = (S.t + ph) / 3.4, who = Math.floor(beat) %% n, k = (beat %% 1) * 3.4, hop = k < 0.5 ? Math.round(Math.sin((k / 0.5) * Math.PI) * 2) / 2 : 0;
   for (const lit of [1, 0]) G.c.forEach(([x0, y0, s, col], i) => {   // 先畫全部光暈，再畫方塊
-    const lv = smooth((on * (1 + (n - 1) * 0.35) - (n - 1 - i) * 0.35)); if (lv < 0.02) return; const h = i === who ? hop * s * 0.6 : 0, dir = i %% 2 ? -1 : 1, x = x0 + C * h * dir, y = y0 + Z * h * dir, tw = 0.98 + 0.05 * Math.sin(S.t * 2.6 + i * 1.9 + ph) + hot * 0.12, b = col.map((v, j) => Math.min(1, v * tw) * T[j]);
+    const g = G.c[i][4] ?? i, m = G.c[i][4] == null ? n : 3, ord = first ? g : m - 1 - g, lv = on >= 1 ? 1 : on * m > ord + 0.5 ? 1 : 0; if (!lv) return; const h = i === who && G.c[i][4] == null ? hop * s * 0.6 : 0, dir = i %% 2 ? -1 : 1, x = x0 + C * h * dir, y = y0 + Z * h * dir, tw = 0.98 + 0.05 * Math.sin(S.t * 2.6 + i * 1.9 + ph) + hot * 0.12, b = col.map((v, j) => Math.min(1, v * tw) * T[j]);
     const turn = (px, py) => { const dx = px - x, dy = py - y; return move(x + dx * C - dy * Z, y + dx * Z + dy * C); }, r = s * (1.7 + hot * 0.4) * lv, e = (s / 2) * lv;
-    if (lit) draw(haloTex(), [x - r, y - r, r * 2, r * 2], { move: turn, n: 1, additive: true, alpha: 0.8 + 0.15 * Math.sin(S.t * 2.6 + i * 1.9 + ph) + hot * 0.2, tint: col.map((v, j) => (col[0] > 0.7 ? [1, 0.12, 0.92] : [0, 0.72, 0.9])[j] * T[j]) });
+    if (lit) draw(haloTex(), [x - r, y - r, r * 2, r * 2], { move: turn, n: 1, additive: true, alpha: (name === 'cuff' ? 0.3 : 0.8) + 0.15 * Math.sin(S.t * 2.6 + i * 1.9 + ph) + hot * 0.2, tint: col.map((v, j) => (col[0] > 0.7 ? [1, 0.12, 0.92] : [0, 0.72, 0.9])[j] * T[j]) });
     else draw(WHITE, [x - e, y - e, s, s], { move: turn, n: 1, ...look, tint: b });
   });
 }
@@ -102,6 +110,6 @@ rep("const hn = 'ah' + q.k + '_' + q.w + R.s, o =","const hn = jointWave(q) ? 'a
 rep("sl = smooth((out - 125) / 70) * smooth((y - 575) / 130)","sl = (!i && S.outfit === 'black' && RB.arm[0]?.T?.use === 'wave' && raised(0) ? 1 - smooth(RB.arm[0].up / 0.35) : 1) * smooth((out - 125) / 70) * smooth((y - 575) / 130)")
 rep("m.up > (m.want ? 0.28 : 0.62) ? 1 : 0","m.up > (m.T.use === 'wave' && S.outfit === 'black' ? 0 : m.want ? 0.28 : 0.62) ? 1 : 0")
 rep("const up = Math.max(0, Math.sin((S.t * 6.283) / 5.2 + ph)) ** 6","const up = (1 - clamp(Math.max(RB.arm[0]?.up || 0, RB.arm[1]?.up || 0))) * Math.max(0, Math.sin((S.t * 6.283) / 5.2 + ph)) ** 6")
-rep("if (TEX[hn]) draw(TEX[hn], A.at[hn], { move: handMove(q), ...o }); }","if (TEX[hn]) draw(TEX[hn], A.at[hn], { move: handMove(q), ...o }); if (jointWave(q)) clothPix('cuff', handMove(q), look, Math.max(0, Math.sin((S.t - q.m.t0) * 7.2)) * 0.8); }")
+rep("if (TEX[hn]) draw(TEX[hn], A.at[hn], { move: handMove(q), ...o }); }","if (TEX[hn]) draw(TEX[hn], A.at[hn], { move: handMove(q), ...o }); if (jointWave(q)) cuffWord(S.cuff || 'HI'), clothPix('cuff', handMove(q), look, Math.max(0, Math.sin((S.t - q.m.t0) * 7.2)) * 0.8, pixGo(waveNow(q.m).u / 24), 1); }")
 rep("window.LAB = { live: liveApi,","window.LAB = { bm: (x, y) => bodyMove(x, y), am: (x, y) => { const q = armsUp()[0]; return q ? handMove(q)(x, y) : [0, 0]; }, live: liveApi,")
 open(LJ,'w').write(L)
