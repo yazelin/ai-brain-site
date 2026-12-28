@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_7c816c9d53038b04e0a36e9c",
+ "prompt": "Edit reference image 1, a headless clothing layer for a 2D puppet. The whole sleeve at the left side of the picture, from the shoulder seam under the hood down to the bottom edge, is on another layer and is gone. What it had covered is painted: the side of the hoodie torso, plain deep charcoal black fabric with soft folds, whose left outline runs from under the hood straight down to the bottom edge of the picture, close to the seam where the sleeve had been attached. Left of that outline there is only green background. The left end of the hood stays complete. Everything else stays exactly in the same place, size and drawing as in image 1: neck, choker, hood, chest, badge, cat print, strap, bag and the other sleeve at the right side of the picture. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "body_D.png"
+ ]
+}

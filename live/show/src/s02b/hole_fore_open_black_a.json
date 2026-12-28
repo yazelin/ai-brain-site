@@ -1,0 +1,10 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_82b3395a6a7463a89fb99255",
+ "prompt": "Redraw reference image 1 as one clean, sharp, high-resolution layer of a 2D puppet: one raised arm of an anime girl, with forearm sleeve, cuff and hand in one piece. Keep the same position, size, outline, angle and proportions of sleeve, cuff and wrist. The white cuff and the upper white band stay where they are. The lowest white band of image 1 is gone: from below the upper band down to the elbow the sleeve is one long area of plain deep charcoal black fabric with a few soft folds, as in reference image 2, and it closes at the bottom as a large smooth rounded elbow, complete, not cut off. There is no white square and there are no pink patches on this sleeve. One thin continuous outline around the sleeve, crisp folds, snow white fleece with soft lavender shadows. The open waving hand keeps the same five fingers and thumb as in image 1 and is drawn like the clean hand of the girl in reference image 3: smooth even light pink peach skin, soft simple cel shading, only two very faint short palm lines, one thin continuous dark brown-red outline. The background is one flat solid pure blue #0000FF, with no blue on the clothes, no glow and no shadow on the background, no text. ",
+ "refs": [
+  "ref_arm_wave_black.png",
+  "ref_muse_open.png",
+  "wave.png"
+ ]
+}

@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_25293106b49c7721e3c3944b",
+ "prompt": "Redraw reference image 1 as one clean, sharp, high-resolution layer of a 2D puppet: a single upper arm sleeve of a black hoodie, running from the shoulder at the upper right down to the elbow at the lower left. Everything visible in image 1 keeps exactly the same position, size, slope and drawing: the outline, the three glowing pink pixel patches, the two white fleece bands, the small white square and the folds. Image 1 is cut off by a straight horizontal line; the sleeve continues below that line in the same slope and the same width, as plain deep charcoal black fabric with a few soft folds, and closes as a large smooth rounded elbow. The shoulder end at the top is a smooth rounded closed end. There is a thin continuous outline around the whole piece. No hand, no cuff, no further band. The background is one flat solid pure blue #0000FF, with no blue on the clothes, no glow and no shadow on the background, no text. ",
+ "refs": [
+  "ref_upper_black.png"
+ ]
+}
