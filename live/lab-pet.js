@@ -8,10 +8,10 @@ const ASSET_DIR = new URL('./show/lab/assets/', import.meta.url);
 let emoteSeq = 0;
 const EXPR = { happy: 'wink', surprise: 'surprise', error: 'dizzy', sleep: 'sleepy', thinking: 'flat',
   // 玩作品時她看著畫面自己決定的心情（brain 的 MOODS）
-  smile: 'smile', laugh: 'laugh', excited: 'star', scared: 'shock', touched: 'happycry', cry: 'cry', proud: 'smug', shy: 'shy', angry: 'angry', doubt: 'confused',
+  smile: 'smile', laugh: 'laugh', excited: 'star', scared: 'shock', touched: 'cry', cry: 'cry', sad: 'sad', proud: 'smug', shy: 'shy', angry: 'angry', doubt: 'confused',
   // 12-27 第二批表情：名稱跟大腦 glitch-vtuber 的 src/faces.mjs 對得上
   holdlaugh: 'holdlaugh', wry: 'wry', mischief: 'mischief', worry: 'worry', confused: 'confused', focus: 'focus', guilty: 'guilty', grudge: 'grudge', relief: 'relief', blank: 'blank' };
-const REST = { laugh: 'smile' };   // 心情底色要停很久：大笑收成微笑，不一直張著嘴
+const REST = { laugh: 'smile', touched: 'sad', cry: 'sad' };   // 心情底色要停很久：大笑收成微笑，不一直張著嘴；難過的餘韻收掉眼淚，嘴角微微往下（12-29）
 const HOLD = { touched: 6500, cry: 8000, laugh: 4500 };   // 感動的臉留久一點；其他 4 秒
 const STRIKES = new Set(['wave', 'clap', 'tehe', 'wipe', 'ganba']);   // 大腦說話時可以叫的姿勢（say 事件的 pose）
 let struck = null, strikeUntil = 0;

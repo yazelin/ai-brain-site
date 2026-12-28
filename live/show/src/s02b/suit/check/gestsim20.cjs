@@ -1,0 +1,7 @@
+// 說話手勢抬得多不多：拿彩排、直播的事件紀錄（say_start 的時間與長度）跑一遍，算抬手次數。node gestsim20.cjs [lab.js] 事件檔…
+const fs=require('fs');const a=process.argv.slice(2),lab=/lab[^/]*\.js$/.test(a[0])?a.shift():__dirname+'/../../../../lab/lab.js',src=fs.readFileSync(lab,'utf8');
+const body=src.slice(src.indexOf('const GEST_HOLD'),src.indexOf('function rigStep()'));
+const run=new Function('ev',`let seed=7;const rnd=(a,b)=>{seed=(seed*16807)%2147483647;return a+(b-a)*(seed/2147483647)},S={t:0},RB={},micUp=()=>false,talkArm=(k,e,u)=>({k,e,u});${body}
+ let n=0,up=0,was=-1,k=0,gap=[],last=null;const T=ev[ev.length-1][0]+ev[ev.length-1][1]+5;for(;S.t<T;S.t+=1/30){while(k<ev.length&&S.t>ev[k][0]+ev[k][1])k++;S.talk=k<ev.length&&S.t>=ev[k][0];const i=talkGesture(false,null);if(i>=0&&was<0){n++;if(last!=null)gap.push(S.t-last);last=S.t}if(i>=0)up+=1/30;was=i}return{n,up,gap,T}`);
+for(const f of a){const ev=[];let t0;for(const l of fs.readFileSync(f,'utf8').split('\n')){let e;try{e=JSON.parse(l)}catch{continue}if(e.type==='say_start'&&e.sec){t0??=e.ts;ev.push([(e.ts-t0)/1000,e.sec])}}
+if(ev.length<60)continue;const old=ev.reduce((v,[,s])=>v+Math.max(0,Math.ceil((s-.5)/5.2)),0),r=run(ev),m=r.T/60,g=r.gap.sort((x,y)=>x-y);console.log(f.split('/').pop().slice(0,15),`${m.toFixed(0)} 分鐘 ${ev.length} 句：抬手 ${old} 次（每分鐘 ${(old/m).toFixed(1)}）→ ${r.n} 次（每分鐘 ${(r.n/m).toFixed(1)}），平均舉 ${(r.up/r.n).toFixed(1)} 秒，兩次最短間隔 ${g[0]?.toFixed(0)} 秒、中位 ${g[g.length>>1]?.toFixed(0)} 秒`)}

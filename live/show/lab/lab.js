@@ -65,8 +65,11 @@ const S = {
 // 表情圖自帶漫畫嘴（12-22 亞澤：漫畫嘴要留，說話時不能露出原嘴，嘴一定要會動）。素材由 mouths.py 產生：
 // 張嘴的格子改畫補好皮膚的 expr_<表情>_nm，star、angry、shock 用自己的嘴照嘴型拉開，smug、shy 疊去底的一般嘴型；閉嘴時照原表情。
 const OWN_MOUTH = new Set(['smug', 'star', 'angry', 'shock', 'shy', 'cry', 'surprise', 'huff', 'sulk', 'rage',
-  'laugh', 'happycry', 'holdlaugh', 'wry', 'mischief', 'worry', 'confused', 'focus', 'guilty', 'grudge', 'relief', 'blank']);   // 第二排是 12-27 第二批
+  'laugh', 'happycry', 'holdlaugh', 'wry', 'mischief', 'worry', 'confused', 'focus', 'guilty', 'grudge', 'relief', 'blank', 'sad']);   // 第二排是 12-27 第二批，sad 是 12-29
 const STRETCH_MOUTH = new Set(['star', 'angry', 'rage', 'shock', 'surprise', 'laugh', 'relief', 'worry', 'blank']);
+const ART_OF = { sad: 'worry' }, artOf = (e) => ART_OF[e] || e;   // 借別張的眼睛和眉毛，只換嘴
+const REST_MOUTH = { sad: ['mouth_happycry', 1025, 455, 32, 9] };   // 不說話時的嘴：微笑那條線上下翻過來，嘴角微微往下（左、上、寬、高）
+const DOWN_TALK = new Set(['cry', 'sad']);                       // 難過時說話：張開的嘴角往下，不用平常那組往上的
 const SMALL_MOUTH = new Set(['huff', 'sulk', 'holdlaugh', 'grudge', 'guilty', 'focus', 'confused']);   // 嘴抿著的表情，說話時嘴張小一點
 // 姿勢圖也照同一套：張嘴的拉開壓扁，一條線的疊一般嘴型。值是 mouths.py 切出來的嘴
 // 衣服總表（12-28）：新增一套只在這裡加一行。name＝按鈕名稱；cord＝帽繩顏色與毛球大小（fur）；shiftX＝記者連線時往右移多少（圖靠右切齊的寬衣服才要）。
@@ -672,7 +675,7 @@ function laugh(sec = 4) {
     g.save(); g.globalAlpha = clamp(left / 0.3); g.translate(x + d * u * 95 * z, y - Math.sin(u * 3) * 46 * z + u * u * 110 * z); g.rotate(d * (0.9 - u)); g.fillStyle = '#c9f2ff'; g.strokeStyle = 'rgba(70,130,200,.8)'; g.lineWidth = 1.8 * z;
     g.beginPath(); g.moveTo(0, -r * 1.6); g.quadraticCurveTo(r * 1.1, 0, r * 0.75, r * 0.5); g.arc(0, r * 0.4, r * 0.78, 0.1, Math.PI - 0.1); g.quadraticCurveTo(-r * 1.1, 0, 0, -r * 1.6); g.fill(); g.stroke(); g.restore(); }, 0.2 + i * 0.32); }
 }
-const MOOD = { angry: ['#ff6a7a', '#5a0a1e'], huff: ['#ff6a7a', '#5a0a1e'], sulk: ['#ff6a7a', '#5a0a1e'], rage: ['#ff6a7a', '#5a0a1e'], cry: ['#7aa4ff', '#0e1a4a'], shy: ['#ffb0e0', '#5a1040'], shock: ['#f4f4ff', '#3a3a5a'], dizzy: ['#c9b0ff', '#2a1458'], star: ['#ffe9a0', '#6a3a00'], smug: ['#a8ffd0', '#0a3a2a'] };
+const MOOD = { angry: ['#ff6a7a', '#5a0a1e'], huff: ['#ff6a7a', '#5a0a1e'], sulk: ['#ff6a7a', '#5a0a1e'], rage: ['#ff6a7a', '#5a0a1e'], cry: ['#7aa4ff', '#0e1a4a'], sad: ['#7aa4ff', '#0e1a4a'], shy: ['#ffb0e0', '#5a1040'], shock: ['#f4f4ff', '#3a3a5a'], dizzy: ['#c9b0ff', '#2a1458'], star: ['#ffe9a0', '#6a3a00'], smug: ['#a8ffd0', '#0a3a2a'] };
 function closeupBack(g, a) {
   const [c0, c1] = MOOD[S.expr] || ['#d4bcff', '#2a1458'], [cx, cy] = camMap(...herRaw(1040, 380));
   g.save(); g.globalAlpha = a;
@@ -1257,7 +1260,7 @@ const LED_MODES = {
 };
 // 每張臉配哪種燈、天線往上翹還是垂下來（度），亞澤 12-26 同意的對照
 const LED_OF = { smile: ['breathe', 6], wink: ['hop', 10], star: ['rainbow', 16], surprise: ['flash', 20], shock: ['flash', 24], cry: ['dim', -22], smug: ['gold', 8], shy: ['heart', -8], angry: ['alarm', 14], huff: ['alarm', -6], sulk: ['alarm', -20], rage: ['alarm', 24], pout: ['alarm', -6], flat: ['think', -4], dizzy: ['error', -12], sleepy: ['sleep', -24],
-  laugh: ['hop', 14], happycry: ['heart', -6], holdlaugh: ['hop', 4], wry: ['dim', -10], mischief: ['gold', 12], worry: ['dim', -14], confused: ['think', 2], focus: ['charge', 12], guilty: ['error', -16], grudge: ['alarm', -12], relief: ['breathe', -10], blank: ['sleep', -8] };
+  laugh: ['hop', 14], happycry: ['heart', -6], holdlaugh: ['hop', 4], wry: ['dim', -10], mischief: ['gold', 12], worry: ['dim', -14], confused: ['think', 2], focus: ['charge', 12], guilty: ['error', -16], grudge: ['alarm', -12], relief: ['breathe', -10], blank: ['sleep', -8], sad: ['dim', -18] };
 const LED = { mode: 'breathe', since: 0, manual: null, until: 0, col: [CYAN, CYAN].map((c) => [0, 1, 2, 3].map(() => [...c])), lv: [[0.7, 0.7, 0.7, 0.7], [0.7, 0.7, 0.7, 0.7]], ang: [0, 0], vel: [0, 0] };
 function led(mode, sec = 4) { LED.manual = LED_MODES[mode] ? mode : null; LED.until = S.t + sec; }
 function ledStep(dt) {
@@ -1352,7 +1355,7 @@ function gestStep(dt) {
 }
 // 換表情時順手帶的小動作；同一張臉接著講不重做
 const GEST_OF = { smile: 'nod', star: 'bounce', surprise: 'back', shock: 'back', cry: 'sigh', smug: 'tilt', shy: 'tiltL', angry: 'bignod', huff: 'tiltL', sulk: 'back', rage: 'fume', pout: 'tiltL', flat: 'tilt', sleepy: 'doze',
-  laugh: 'giggle', happycry: 'nod', holdlaugh: 'giggle', wry: 'tilt', mischief: 'peer', worry: 'peer', confused: 'tiltL', focus: 'perk', guilty: 'lookaround', grudge: 'fume', relief: 'sigh', blank: 'tilt' };
+  laugh: 'giggle', happycry: 'nod', holdlaugh: 'giggle', wry: 'tilt', mischief: 'peer', worry: 'peer', confused: 'tiltL', focus: 'perk', guilty: 'lookaround', grudge: 'fume', relief: 'sigh', blank: 'tilt', sad: 'sigh' };
 
 /* ---------- 每一格 ---------- */
 const PIV_HEAD = [1026, 515];
@@ -1365,7 +1368,7 @@ function body(x, y) {                                           // 呼吸、左�
   return camMap(SEAT.x + (X - 1025) * SEAT.z, SEAT.y + (Y - 722) * SEAT.z);   // 最後套鏡頭（特寫、推近）
 }
 // 換裝：assets 有「名字_造型」的圖就換，沒有就用平常的。姿勢圖連頭帶衣服畫死，沒有該造型的姿勢就改用表情代替，免得演到一半變裝
-const POSE_FACE = { think: 'flat', point: 'smug', cheeks: 'shy', peace: 'wink', head: 'shock', detective: 'smug', arms: 'pout', cheer: 'star', pray: 'shy', cool: 'smug', panic: 'shock', wait: 'surprise', hold: 'star', wave: 'smile', clap: 'laugh', tehe: 'holdlaugh', wipe: 'happycry', ganba: 'focus' };
+const POSE_FACE = { think: 'flat', point: 'smug', cheeks: 'shy', peace: 'wink', head: 'shock', detective: 'smug', arms: 'pout', cheer: 'star', pray: 'shy', cool: 'smug', panic: 'shock', wait: 'surprise', hold: 'star', wave: 'smile', clap: 'laugh', tehe: 'holdlaugh', wipe: 'cry', ganba: 'focus' };
 // 新聞台服裝：主播台穿主播裝，連線現場換記者裝（拿麥克風）；離開新聞版面自動換回來
 // S.newsOwn＝新聞台也穿自己選的衣服（S.outfit），不換主播裝、記者裝；沒選過就照節目流程自動換
 // 直播預設穿自己的衣服播新聞（12-27 亞澤：主播裝蓋掉她的帽T，不像她）；試玩台按「主播裝」「記者裝」仍可換
@@ -1382,7 +1385,7 @@ const SP = {};                                                    // 彈簧：[�
 function spring(name, to, f, z, dt) { const p = SP[name] || (SP[name] = [to, 0]); if (!dt) return p[0]; for (let n = Math.ceil(dt / 0.012), h = dt / n; n > 0; n--) { p[1] += ((to - p[0]) * f * f - 2 * z * f * p[1]) * h; p[0] += p[1] * h; } return p[0]; }
 const RB = { t: 0, tw: 0, sh: [0, 0], br: 0, hx: 0, hy: 0, slv: [0, 0], strap: 0, bag: 0, arm: [null, null], talk: 0, beat: 0, side: 1, on: false };
 // 聳肩、沉肩：[畫面左肩, 畫面右肩]，正數往上
-const SHRUG = { surprise: [7, 7], shock: [10, 10], confused: [9, 3], wry: [6, 6], shy: [7, 7], worry: [4, 4], cry: [5, 5], guilty: [5, 5], sulk: [4, 4], angry: [3, 3], rage: [6, 6], star: [4, 4], relief: [-4, -4], sleepy: [-5, -5], blank: [-3, -3], smug: [-2, 3], flat: [-3, -3] };
+const SHRUG = { surprise: [7, 7], shock: [10, 10], confused: [9, 3], wry: [6, 6], shy: [7, 7], worry: [4, 4], cry: [5, 5], sad: [-4, -4], guilty: [5, 5], sulk: [4, 4], angry: [3, 3], rage: [6, 6], star: [4, 4], relief: [-4, -4], sleepy: [-5, -5], blank: [-3, -3], smug: [-2, 3], flat: [-3, -3] };
 // 手勢：L、R＝畫面左、右的手；use 用哪一張手臂圖；at 整隻平移、th 前臂多轉幾度；f(時間) 回傳要加上去的變化：x、y 手腕移動（手肘跟一半）、th 前臂、hr 手腕。R 的左右方向自動相反
 const both = (o) => ({ L: o, R: { ...o } });
 const ARMS = {
@@ -1410,6 +1413,16 @@ const talkArm = (k, ex, alt) => { const h = TALK_HAND[ex] || (alt ? 'one' : 'tal
 const MIC_ARM = { cheer: 'ganba', palms: 'talk', pray: null, clap: null }, MIC_DO = {};   // 拿麥克風時，兩手的動作改用另一隻手做；做不到的就不做
 const micUp = () => reporting() || S.mic;         // 畫面左邊那隻手已經拿著麥克風（直播連線、GNN 直式片）：只動另一隻，才不會多出一隻手
 const armPose = () => (S.pose && ARMS[S.pose] && suitRig() ? ARMS[S.pose] : null);
+// 說話時手多半垂著，靠頭、肩膀、身體帶語氣。連續講了一陣子才抬一次手，抬起來就比完一段（換句、換氣不放下），比完歇一會兒；情緒強的那句可以早一點抬
+const GEST_HOLD = [3.4, 4.8], GEST_REST = [16, 28], GEST_EARLY = 9, GEST_GAP = 1.4, GEST_HOT = new Set(['surprise', 'shock', 'star', 'laugh', 'angry', 'rage', 'smug', 'mischief']);
+function talkGesture(edge, ex) {                                   // 回傳現在該抬哪隻手（0 畫面左、1 畫面右、-1 都垂著）
+  let g = RB.ges; if (!g || S.t < g.last - 0.5) g = RB.ges = { i: -1, side: 1, n: 0, last: -99, run: S.t, until: 0, rest: S.t + rnd(4, 9), T: null };
+  if (S.talk) { if (S.t - g.last > GEST_GAP) g.run = S.t; g.last = S.t; }                 // run：這一段話從什麼時候開始（停頓不到 1.4 秒算同一段）
+  const no = S.pose || S.noHands || (edge && micUp()); if (S.pose) g.rest = Math.max(g.rest, S.t + 8);                    // 剛比完指定的動作，先歇一下
+  if (g.i >= 0) { if (no || S.t > g.until || S.t - g.last > GEST_GAP || (edge && g.i && !micUp())) { g.i = -1; g.rest = Math.max(g.rest, S.t + rnd(...GEST_REST)); } return g.i; }
+  if (no || !S.talk || S.t - g.run < 1 || S.t < g.rest - (GEST_HOT.has(ex) ? GEST_EARLY : 0)) return -1;
+  g.side = 1 - g.side; g.i = micUp() ? 1 : edge ? 0 : g.side; g.until = S.t + rnd(...GEST_HOLD); g.T = talkArm(g.i ? 'R' : 'L', ex, ++g.n % 3 === 0); return g.i;
+}
 function rigStep() {
   const gap = S.t - RB.t, dt = gap > 0 && gap < 0.5 ? gap : 0, G = GEST.now; RB.t = S.t; if (gap < 0 || gap > 0.5) { for (const k in SP) delete SP[k]; RB.arm = [null, null]; }
   const a = S.head.a + G.a, talking = S.talk && S.mouth !== 'closed' ? 1 : 0, P = edgePose(armPose()) || {}, ex = S.expr || POSE_FACE[S.pose];
@@ -1424,12 +1437,11 @@ function rigStep() {
   RB.strap = spring('strap', RB.tw * 0.8 + G.x * 0.5, 11, 0.12, dt) - (RB.tw * 0.8 + G.x * 0.5) + 0.5 * Math.sin(S.t * 1.7);
   RB.bag = spring('bag', RB.tw * 0.8 + G.x * 0.5, 7, 0.14, dt) - (RB.tw * 0.8 + G.x * 0.5);
   { const by = lift * -0.9 + RB.dip * 0.5 + G.y * 0.5; RB.bagy = spring('bagy', by, 9, 0.16, dt) - by; RB.hem = spring('hem', RB.tw, 6, 0.2, dt) - RB.tw; }
-  // 說話手勢：開口 0.5 秒後才抬手，不搶指定的姿勢；拿著麥克風時只用另一隻手
-  if (S.talk && !RB.wasTalk) { RB.saidAt = S.t; RB.side = 1 - RB.side; RB.kind = (RB.n = (RB.n || 0) + 1) % 3 === 0 ? 'up' : ''; } RB.wasTalk = !!S.talk;
+  // 說話手勢：不搶指定的姿勢；拿著麥克風時只用另一隻手
   const edge = atEdge();   // 直播時她貼著畫面右緣的版面：右手會被切掉，只用左手；左手拿麥克風就不比
-  const said = S.t - (RB.saidAt ?? -9), auto = S.talk && !(edge && micUp()) && !S.pose && said > 0.5 && (said - 0.5) % 5.2 < 3.2 && !S.noHands ? (micUp() ? 1 : edge ? 0 : (RB.side + Math.floor((said - 0.5) / 5.2)) % 2) : -1;
+  const auto = talkGesture(edge, ex);
   for (const i of [0, 1]) {
-    const k = i ? 'R' : 'L', free = !(micUp() && !i), g = i ? -1 : 1, want = (free && (micUp() && MIC_ARM[P[k]?.use] !== undefined ? MIC_ARM[P[k].use] && (MIC_DO[P[k].use] ||= { ...P[k], use: MIC_ARM[P[k].use] }) : P[k])) || (auto === i ? talkArm(k, ex, RB.kind) : null), T = want && armTex(k, want.use) ? want : null, m = RB.arm[i] || (RB.arm[i] = { up: 0, t0: 0, T: null, old: null, k: 1 });
+    const k = i ? 'R' : 'L', free = !(micUp() && !i), g = i ? -1 : 1, want = (free && (micUp() && MIC_ARM[P[k]?.use] !== undefined ? MIC_ARM[P[k].use] && (MIC_DO[P[k].use] ||= { ...P[k], use: MIC_ARM[P[k].use] }) : P[k])) || (auto === i ? RB.ges.T : null), T = want && armTex(k, want.use) ? want : null, m = RB.arm[i] || (RB.arm[i] = { up: 0, t0: 0, T: null, old: null, k: 1 });
     if (T && m.T !== T) { if (!m.T || m.up < 0.05) { for (const q of ['ex', 'ey', 'wx', 'wy', 'hr']) delete SP[q + i]; m.old = null; m.k = 1; } else if (m.T.use !== T.use) { m.old = m.T; m.k = 0; } if (!m.T || m.up < 0.05 || !m.want || !JOINT[i].has(m.T.use) || !INW[m.T.use] !== !INW[T.use]) m.r0 = S.t; m.t0 = m.d0 = S.t; m.T = T; m.on = false; }
     if (m.want && !T) m.d0 = S.t; m.want = !!T; m.up = clamp(spring('up' + i, T ? 1 : 0, T ? 11 : 10, 1, dt)); if (!T && m.up < 0.03) { if (m.T) m.lt = m.T; m.T = m.old = null; continue; }
     if (!m.T) continue; m.k = Math.min(1, m.k + dt / 0.2); if (m.k >= 1) m.old = null;
@@ -1891,7 +1903,7 @@ const PIX = {
   dots: { col: [0.55, 0.62, 0.82], rows: ['XX.XX.XX', 'XX.XX.XX'] },
 };
 const PIX_OF = { happy: 'heart', laugh: 'heart', relief: 'heart', shy: 'heart', wink: 'heart', star: 'spark', smug: 'spark', mischief: 'spark', surprise: 'bang', shock: 'bang', confused: 'what', dizzy: 'what', angry: 'anger', rage: 'anger', huff: 'anger',
-  cry: 'drop', happycry: 'drop', worry: 'drop', guilty: 'drop', sleepy: 'zzz', flat: 'dots', blank: 'dots', wry: 'dots', sulk: 'dots' }, PIX_N = 28, PIX_S = 3.9;
+  cry: 'drop', happycry: 'drop', worry: 'drop', guilty: 'drop', sleepy: 'zzz', flat: 'dots', blank: 'dots', wry: 'dots', sulk: 'dots', sad: 'dots' }, PIX_N = 28, PIX_S = 3.9;
 for (const p of Object.values(PIX)) {
   if (p.big) p.pts = p.big.flatMap(([x, y]) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [845.276 + 0.35044 * (180 + x / 1.1765) + (a * 0.976 + b * 0.218) * PIX_S * 0.5, 251.267 + 0.35044 * (280 + y / 1.1765) + (b * 0.976 - a * 0.218) * PIX_S * 0.5]));
   else p.pts = p.rows.flatMap((r, j) => [...r].map((c, i) => [c, i, j]).filter((v) => v[0] === 'X').map(([, i, j]) => [991 + (i - (r.length - 1) / 2) * PIX_S, 466 + (j - (p.rows.length - 1) / 2) * PIX_S]));
@@ -2128,21 +2140,23 @@ function frame(dt) {
     if (AR && !suit) rigArms(AR, look); if (suit && SUT.nohead) { suitFront(look); return; }
     halos();
     const part = (name) => draw(TEX[name], A.at[name], { move: rig ? headFast : headMove, n: rig ? (/^(head|hair_(cap|rest))/.test(name) ? 32 : 14) : name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
-    const st = expr || (eyesOnly ?? eyes), rig = A.hair && worn('head') === 'head' && TEX['face_' + st] && TEX.head_bare;   // 有分好層的臉才用會擺動的頭髮
+    const st = artOf(expr) || (eyesOnly ?? eyes), rig = A.hair && worn('head') === 'head' && TEX['face_' + st] && TEX.head_bare;   // 有分好層的臉才用會擺動的頭髮
     if (rig) headTable(); part(rig ? 'head_bare' : worn('head')); if (!rig) drawLeds(worn('head'), headMove, look);
-    const own = OWN_MOUTH.has(expr) && (STRETCH_MOUTH.has(expr) ? speaking : S.mouth !== 'closed');
+    const own = !!REST_MOUTH[expr] || OWN_MOUTH.has(expr) && (STRETCH_MOUTH.has(expr) ? speaking : S.mouth !== 'closed');
     if (rig) {
       hairStep(); locksStep(); const lock = (names, up = '') => { for (const h of LOCKS.list) if (names.includes(h.n)) draw(TEX['hair_' + h.n + up], A.at['hair_' + h.n + up], { move: lockMove(h), n: 14, ...look }); };
-      part('hair_rest'); lock(['BL', 'BR']); part('face_' + st); if (own && expr && TEX['face_' + expr + '_nm']) part('face_' + expr + '_nm'); cheekDraw(st, look); draw(TEX.hair_shade, A.at.hair_shade, { move: hairMove, n: 24, ...look });
+      part('hair_rest'); lock(['BL', 'BR']); part('face_' + st); if (own && expr && TEX['face_' + artOf(expr) + '_nm']) part('face_' + artOf(expr) + '_nm'); cheekDraw(ART_OF[expr] ? expr : st, look); draw(TEX.hair_shade, A.at.hair_shade, { move: hairMove, n: 24, ...look });
       lock(['L4', 'R4', 'L5', 'R5', 'L6', 'R6', 'L2', 'R2', 'L3', 'R3']); part('hair_capb'); part('hair_antsh'); part('head_ant'); drawLeds('head', headMove, look);
       lock(['L1', 'R1']); part('lash_' + st); lock(['B1', 'B4']); lock(['L1', 'R1'], 'u'); lock(['B2', 'B3']); part('hair_cap'); part('head_ahoge');
     }
     if (!rig && TEX.nobrow) part('nobrow');                                 // 乾淨的頭髮與額頭墊在下面；之後每張臉在頭髮的位置都是透明的，眨眼、換表情動不到頭髮（12-28）
-    if (expr && !rig) part('expr_' + expr + (own ? '_nm' : ''));
+    if (expr && !rig) part('expr_' + artOf(expr) + (own ? '_nm' : ''));
     const look0 = eyesOnly ?? eyes;
     if (!expr && !rig) part('eyes_' + look0);
-    brows(look0, look, face0, !expr && !rig);
-    if (own && STRETCH_MOUTH.has(expr)) {
+    brows(look0, look, artOf(face0), !expr && !rig);
+    if (own && DOWN_TALK.has(expr) && S.mouth !== 'closed' && 'aei'.includes(S.mouth)) stretch('worry', headMove);
+    else if (own && REST_MOUTH[expr] && S.mouth === 'closed') { const [k, x, y, w, h] = REST_MOUTH[expr]; draw(TEX[k], [x, y + h, w, -h], { move: headMove, n: 16, ...look }); }
+    else if (own && STRETCH_MOUTH.has(expr)) {
       stretch(expr, headMove);
     } else if (own) part('mouth_cut_' + ((expr === 'cry' || expr === 'happycry') && S.mouth === 'a' ? 'e' : SMALL_MOUTH.has(expr) ? { a: 'o', e: 'o', i: 'u' }[S.mouth] || S.mouth : S.mouth));   // 快哭時不張大嘴笑
     else if (S.mouth !== 'closed') part('mouth_' + S.mouth);
@@ -2621,7 +2635,7 @@ const BUTTONS = {
   聖誕: [...XMAS_ALL.concat(XMAS_SMALL).map((k) => [k, () => { reset(); S.outfit = 'xmas'; MOVES[k](); }]), ['穿聖誕裝', () => { reset(); S.outfit = 'xmas'; }], ['聖誕房間', () => { S.xmasRoom = !S.xmasRoom; }, () => S.xmasRoom], ['換回平常', () => { reset(); S.outfit = ''; }]],
   招式: Object.keys(MOVES).filter((k) => !NEW_SMALL.includes(k) && !NEW_BIG.includes(k) && !XMAS_ALL.includes(k) && !XMAS_SMALL.includes(k)).map((k) => [k, () => { reset(); MOVES[k](); }]),
   表情: Object.entries({ shy: '臉紅', surprise: '驚訝', dizzy: '眼睛轉圈', pout: '鼓臉', cry: '快哭', angry: '小生氣', huff: '氣鼓鼓', sulk: '委屈生氣', rage: '氣炸', smug: '得意', star: '星星眼', flat: '無言', wink: '眨單眼', sleepy: '愛睏', shock: '被電',
-    laugh: '大笑', happycry: '含淚微笑', holdlaugh: '忍笑', wry: '苦笑', mischief: '壞笑', worry: '擔心', confused: '困惑', focus: '專注', guilty: '心虛', grudge: '不甘心', relief: '鬆一口氣', blank: '放空' }).map(([k, n]) => [n, () => { reset(); face(k, 4); }]),
+    laugh: '大笑', happycry: '含淚微笑', holdlaugh: '忍笑', wry: '苦笑', mischief: '壞笑', worry: '擔心', confused: '困惑', focus: '專注', guilty: '心虛', grudge: '不甘心', relief: '鬆一口氣', blank: '放空', sad: '難過' }).map(([k, n]) => [n, () => { reset(); face(k, 4); }]),
   姿勢: Object.entries({ think: '想事情', point: '指鏡頭', cheeks: '捧臉', peace: '比 V', head: '抱頭', detective: '偵探', arms: '抱胸', cheer: '歡呼', cool: '指自己', panic: '硬撐', wait: '伸手擋', hold: '捧著光', pray: '雙手合十', wave: '揮手', clap: '拍手', tehe: '摀嘴偷笑', wipe: '擦眼淚', ganba: '握拳加油' }).map(([k, n]) => [n, () => { reset(); pose(k, 4); }]),
   天線燈: Object.entries(LED_MODES).map(([k, m]) => [m.name, () => led(k, 8)]),
   小動作: Object.entries(GESTURES).map(([k, m]) => [m.name, () => gesture(k)]),
