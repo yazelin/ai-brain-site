@@ -327,10 +327,11 @@
      #pet 的寬度也固定成舊圖的寬度，命中區與泡泡那些百分比才不會跟著跑。
      要改大小就改 --pet-figure（她的身高），不要改容器。 */
   #pet.rigged{width:598px;--pet-figure:1536px}
-  /* 直播用的新角色（live/lab-pet.js 只畫她、背景透明）：1280×720 的畫布裡她在 x700–1280、y150–720，容器就裁成這塊 */
+  /* 直播用的新角色（live/lab-pet.js 只畫她、背景透明）：1280×720 的畫布裡她在 x700–1280、y150–720，容器就裁成這塊。
+     揮手時手會伸到 x640，所以左邊多露 100；她貼著右緣，右手張開會出畫面，lab-pet.js 讓她只用左手 */
   #pet.labpet{aspect-ratio:580/570;bottom:0;right:0;filter:drop-shadow(0 -4px 18px rgba(0,0,0,.35))}   /* 畫布下緣就是她被切掉的地方，貼齊畫面底邊 */
   #pet.labpet>img{display:none}
-  #pet.labpet>canvas{position:absolute;display:block;width:220.7%;height:auto;left:-120.7%;top:-26.3%;clip-path:inset(20.8% 0 0 54.7%)}   /* 用 clip-path 裁，不用 overflow:hidden，不然對話氣泡（在她左上方）會被切掉 */
+  #pet.labpet>canvas{position:absolute;display:block;width:220.7%;height:auto;left:-120.7%;top:-26.3%;clip-path:inset(20.8% 0 0 46.9%)}   /* 用 clip-path 裁，不用 overflow:hidden，不然對話氣泡（在她左上方）會被切掉 */
   #pet.labpet .bubble{left:-6%}
   #pet.rigged>canvas{position:absolute;display:block;
     --pet-canvas-h:calc(var(--pet-figure) / 0.9595);   /* 她佔 canvas 高度的 95.95% */

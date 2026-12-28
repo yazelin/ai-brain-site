@@ -40,13 +40,14 @@ async function loadLab(petCanvas) {
   return window.LAB;
 }
 
-export async function mountLabPet(canvas, { doc = document, pet = false, byDate = false } = {}) {
+export async function mountLabPet(canvas, { doc = document, pet = false, byDate = false, width = 1280, height = 720 } = {}) {   // width：她兩手張開要 1450 以上才放得下；height：要拍到包包、下襬就加高（1180 到底）
   if (byDate) { window.LAB_LEAN = true; window.LAB_OUTFIT = petOutfit(); }   // 首頁用：照日期穿、只載那一套
   if (pet) {
-    canvas.width = 1280; canvas.height = 720;      // lab.js 照 1280×720 畫
+    canvas.width = width; canvas.height = height;     // lab.js 照 1280×720 畫，她在 x 1031；加寬的部分都在右邊、加高的都在下面
     if (!doc.getElementById('bubble')) { const b = doc.createElement('div'); b.id = 'bubble'; b.hidden = true; b.style.display = 'none'; doc.body.append(b); }
   }
   const LAB = await loadLab(pet ? canvas : null);
+  if (byDate) LAB.S.edge = true;     // 首頁她貼著右緣，往左移會蓋到工具列：兩手的動作只舉左手
   const L = LAB.live;
   const root = doc.documentElement;
   const $ = (id) => doc.getElementById(id);

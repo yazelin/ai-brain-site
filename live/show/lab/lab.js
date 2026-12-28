@@ -3,7 +3,8 @@ const W = 1280, H = 720, $ = (id) => document.getElementById(id);
 /* 直播模式（live/lab.html 設 window.LAB_LIVE）：不建操控面板、不讀瀏覽器存的螢幕位置，由 lab-pet.js 接大腦的事件。 */
 const LIVE_MODE = !!window.LAB_LIVE || !!window.LAB_PET;
 const LIVE = { screen: null, tex: null, idle: null, level: 0, upAt: 0, lastMove: -99, cueAt: -99 };
-const PET_ONLY = !!window.LAB_PET;   // 首頁桌寵：只畫角色、背景透明（live/lab-pet.js 設定 window.LAB_PET）
+const CW = window.LAB_PET ? Math.max(W, $(window.LAB_CANVAS || 'c').width) : W;   // 只畫角色時畫布可以比 1280 寬（1450＝她在正中間、兩手伸開都放得下，右手的袖子才不會被切掉）
+const CHT = window.LAB_PET ? Math.max(H, $(window.LAB_CANVAS || 'c').height) : H; const PET_ONLY = !!window.LAB_PET;   // 首頁桌寵：只畫角色、背景透明（live/lab-pet.js 設定 window.LAB_PET）
 const gl = $(window.LAB_CANVAS || 'c').getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true });
 const A = ASSETS, IMG = {}, TEX = {};
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -14,10 +15,11 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 /* ---------- WebGL ---------- */
 function shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
 const prog = gl.createProgram();
-gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p,uv;varying vec2 v;void main(){v=uv;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}'));
-gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 v;uniform sampler2D t;uniform vec4 tint;uniform vec3 add;void main(){vec4 c=texture2D(t,v);gl_FragColor=vec4(c.rgb*tint.rgb+add*c.a,c.a)*tint.a;}'));
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p,uv;varying vec2 v;void main(){v=uv;gl_Position=vec4(p.x/' + (CW / 2).toFixed(1) + '-1.,1.-p.y/' + (CHT / 2).toFixed(1) + ',0,1);}'));
+const SS4 = gl.getExtension('OES_standard_derivatives');
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, (SS4 ? '#extension GL_OES_standard_derivatives : enable\n' : '') + '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;uniform sampler2D t;uniform vec4 tint;uniform vec3 add;uniform float ss;void main(){vec4 c;' + (SS4 ? 'if(ss>0.){vec2 a=dFdx(v)*ss,b=dFdy(v)*ss;c=(texture2D(t,v+.125*a+.375*b)+texture2D(t,v-.125*a-.375*b)+texture2D(t,v+.375*a-.125*b)+texture2D(t,v-.375*a+.125*b))*.25;}else ' : '') + 'c=texture2D(t,v);gl_FragColor=vec4(c.rgb*tint.rgb+add*c.a,c.a)*tint.a;}'));
 gl.linkProgram(prog); gl.useProgram(prog);
-const aP = gl.getAttribLocation(prog, 'p'), aU = gl.getAttribLocation(prog, 'uv'), uT = gl.getUniformLocation(prog, 'tint'), uA = gl.getUniformLocation(prog, 'add');
+const aP = gl.getAttribLocation(prog, 'p'), aU = gl.getAttribLocation(prog, 'uv'), uT = gl.getUniformLocation(prog, 'tint'), uA = gl.getUniformLocation(prog, 'add'), uS = gl.getUniformLocation(prog, 'ss');
 gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aU);
 const buf = gl.createBuffer(), ibuf = gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf);
@@ -36,18 +38,18 @@ function grid(nx, ny) {
   return (GRIDS[key] = new Uint16Array(idx));
 }
 // rect：圖在畫面上的原始位置；move(x,y) 回傳變形後的位置
-function draw(tex, rect, { move, n = 1, m = n, tint = [1, 1, 1], alpha = 1, add = [0, 0, 0], additive = false } = {}) {
+function draw(tex, rect, { move, n = 1, m = n, tint = [1, 1, 1], alpha = 1, add = [0, 0, 0], additive = false, fine = false, uv = null } = {}) {
   const [x, y, w, h] = rect, data = new Float32Array((n + 1) * (m + 1) * 4); let k = 0;
   for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
     const px = x + (w * i) / n, py = y + (h * j) / m, q0 = move ? move(px, py) : [px, py], q = camWorld ? camMap(q0[0], q0[1]) : q0;
-    data[k++] = q[0]; data[k++] = q[1]; data[k++] = i / n; data[k++] = j / m;
+    data[k++] = q[0]; data[k++] = q[1]; data[k++] = uv ? uv[0] + ((uv[2] - uv[0]) * i) / n : i / n; data[k++] = uv ? uv[1] + ((uv[3] - uv[1]) * j) / m : j / m;
   }
   gl.blendFunc(gl.ONE, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
   gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 16, 0); gl.vertexAttribPointer(aU, 2, gl.FLOAT, false, 16, 8);
   const ix = grid(n, m); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STREAM_DRAW);
-  gl.uniform4f(uT, tint[0], tint[1], tint[2], alpha); gl.uniform3f(uA, add[0], add[1], add[2]);
+  gl.uniform4f(uT, tint[0], tint[1], tint[2], alpha); gl.uniform3f(uA, add[0], add[1], add[2]); gl.uniform1f(uS, fine ? 1 : 0);
   gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0);
 }
 const layer = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return { c, g: c.getContext('2d'), t: gl.createTexture() }; };
@@ -113,7 +115,7 @@ function face(e, dur) {
   if (dur) at(dur, clear);
 }
 function brow(name, dur) { S.brow = name || null; if (dur) at(dur, () => { if (S.brow === name) S.brow = null; }); }   // 換眉毛：brow('worry')、brow('angry|worry', 2)；換表情會自動還原
-function pose(p, dur) { S.pose = p; S.expr = null; S.glitch = 0.18; if (dur) at(dur, () => { if (S.pose === p) { S.pose = null; S.glitch = 0.18; } }); }
+function pose(p, dur) { const g = ARMS[p] && suitRig() ? 0 : 0.18; S.pose = p; S.expr = null; S.glitch = g; if (dur) at(dur, () => { if (S.pose === p) { S.pose = null; S.glitch = g; } }); }   // 會動的手自己舉起來，不用雜訊遮換圖
 function say(text, sec) {
   if (LIVE_MODE && !say.real) return;             // 直播時字幕與聲音由大腦的 say 事件負責，招式裡的台詞不另外出聲
   const dur = sec || clamp(text.length * 0.17, 1.2, 5);
@@ -410,12 +412,19 @@ const camCanvas = (g) => { g.translate(CAM.tx, CAM.ty); g.scale(CAM.z, CAM.z); g
 const punch = (z = 1.3, dur = 0.9) => { camPunch = { z, until: S.t + dur }; };
 const BIG_LAYOUTS = new Set(['story', 'game', 'web', 'ghost', 'news']);   // 螢幕放大、她縮到右下角的版面
 const NO_SCREEN = new Set(['closeup', 'duo']);                  // 不畫投影螢幕的版面
+const SEAT = { k: 0, up: 0, until: 0, next: 0, x: 1025, y: 722, z: 1 };
+function seatStep(dt) {
+  const on = !PET_ONLY && SUIT() ? 1 : 0, chat = S.layout === 'chat' && !closeOn() && !S.hat;
+  if (on && chat && LIVE_MODE) { if (!SEAT.next) SEAT.next = S.t + 60; else if (S.t > SEAT.next && !S.pose && !S.talk) { SEAT.until = S.t + 10; SEAT.next = S.t + rnd(180, 260); } }   // 直播聊天時，隔幾分鐘坐高一下，讓大家看到包包
+  SEAT.k = S.t < 0.5 ? on : SEAT.k + (on - SEAT.k) * Math.min(1, dt * 5); SEAT.up = clamp(SEAT.up + (on && chat && S.t < SEAT.until ? 1 : -1) * dt * 1.3);
+  const w = SEAT.k, q = w * smooth(SEAT.up), k = smooth(S.lk), x = 1025 - 70 * w + 49 * q, y = 722 - 151 * q, z = 1 - 0.08 * w - 0.14 * q, ax = 1272 - 215 * big.her;
+  SEAT.x = x + (ax - x) * k; SEAT.y = y + (724 - y) * k; SEAT.z = z + (big.her - z) * k;   // 大螢幕版面：靠右下角
+}
 function herRaw(x, y) {                                          // 她身上一點在畫面上的位置（不含呼吸、鏡頭）
-  const k = smooth(S.lk), z = 1 + (big.her - 1) * k, ax = 1272 - 215 * big.her;
-  return [1025 + (ax - 1025) * k + (x - 1025) * z, 722 + 2 * k + (y - 722) * z];
+  return [SEAT.x + (x - 1025) * SEAT.z, SEAT.y + (y - 722) * SEAT.z];
 }
 const HP = (x, y) => headMove(x, y);                             // 頭上一點現在在畫面哪裡（含晃動與鏡頭）
-const HZ = () => (1 + (big.her - 1) * smooth(S.lk)) * CAM.z;      // 她現在的縮放倍率
+const HZ = () => SEAT.z * CAM.z;      // 她現在的縮放倍率
 const closeOn = () => S.layout === 'closeup' || S.t < (S.closeUntil || 0);   // 大頭特寫：整個版面，或橋段裡推近幾秒
 function updateCam(dt) {
   let z = 1, fx = 640, fy = 360, tx = 640, ty = 360;
@@ -1350,11 +1359,10 @@ const PIV_HEAD = [1026, 515];
 function body(x, y) {                                           // 呼吸、左右晃、彈跳
   const hu = S.t - (S.hop ?? -9);
   if (hu < 1) { const k = hu < 0.14 ? -(hu / 0.14) : -Math.cos((hu - 0.14) * 17) * Math.exp(-(hu - 0.14) * 6); x = 1025 + (x - 1025) * (1 - 0.09 * k); y = 722 + (y - 722) * (1 + 0.13 * k) - Math.max(0, k) * 26; }
-  const G = GEST.now, le = 1 + G.lean; x = 1025 + (x - 1025) * le + G.x * smooth((722 - y) / 200); y = 722 + (y - 722) * le + G.y * smooth((722 - y) / 120);   // 小動作：靠近、移動（腰部以下不動）
+  const G = GEST.now, le = 1 + G.lean; x = 1025 + (x - 1025) * le + G.x * smooth((722 - y) / 200); y = 722 + (y - 722) * le + (G.y + (suitRig() ? RB.dip || 0 : 0)) * smooth((722 - y) / 120);   // 小動作：靠近、移動（腰部以下不動）
   const s = 1 + 0.004 * Math.sin(S.t * 2.1), a = (0.6 * Math.sin(S.t * 1.1) * Math.PI) / 180, dx = x - 1025, dy = y - 722;
   const X = 1025 + (dx * Math.cos(a) + dy * Math.sin(a)) * s + S.sx, Y = 722 + (-dx * Math.sin(a) + dy * Math.cos(a)) * s + 1.5 * Math.sin(S.t * 2.1) + S.sy;
-  const k = smooth(S.lk), z = 1 + (big.her - 1) * k, ax = 1272 - 215 * big.her;   // 大螢幕版面：靠右下角
-  return camMap(1025 + (ax - 1025) * k + (X - 1025) * z, 722 + 2 * k + (Y - 722) * z);   // 最後套鏡頭（特寫、推近）
+  return camMap(SEAT.x + (X - 1025) * SEAT.z, SEAT.y + (Y - 722) * SEAT.z);   // 最後套鏡頭（特寫、推近）
 }
 // 換裝：assets 有「名字_造型」的圖就換，沒有就用平常的。姿勢圖連頭帶衣服畫死，沒有該造型的姿勢就改用表情代替，免得演到一半變裝
 const POSE_FACE = { think: 'flat', point: 'smug', cheeks: 'shy', peace: 'wink', head: 'shock', detective: 'smug', arms: 'pout', cheer: 'star', pray: 'shy', cool: 'smug', panic: 'shock', wait: 'surprise', hold: 'star', wave: 'smile', clap: 'laugh', tehe: 'holdlaugh', wipe: 'happycry', ganba: 'focus' };
@@ -1365,6 +1373,411 @@ if (window.LAB_LIVE) S.newsOwn = true;
 const reporting = () => S.layout === 'news' && S.wear === 'reporter';   // 連線現場（不管穿哪套）
 const WEAR_SHIFT = () => (!newsWear() && WEAR[S.outfit]?.shiftX) || 0;   // 白色長毛的圖只畫到右緣，連線時人往右移，切口才不會露出來
 const newsWear = () => (S.layout === 'news' && !S.newsOwn && TEX.body_anchor && TEX.body_reporter ? S.wear || 'anchor' : '');
+/* ---------- 身體（12-28 第三版）：整張身體 ---------- */
+// 平常站著：整張 body 用網格讓肩膀、帽子、袖子各自晃，帽子壓在衣服上的陰影照原畫。
+// 舉手：換成整張 wh_<動作>，帽T、肩膀、手臂、胸口一起畫好，手臂動的時候附近的布跟著走；af<L|R>_<動作> 是同一張裡的手與前臂，畫在頭髮前面。
+// 每一隻手都是照姿勢原圖或照她自己那隻手重生的，左右手不互相鏡射。沒有這些圖的衣服（A.rig 沒有）照舊用整張姿勢圖。
+const suitRig = () => (SUIT() ? { s: S.outfit ? '_' + S.outfit : '' } : null);   // 有做新身體的衣服才會動手；其他衣服照舊用整張姿勢圖
+const SP = {};                                                    // 彈簧：[位置, 速度]，f 越大跟得越緊，z 越小越會晃過頭
+function spring(name, to, f, z, dt) { const p = SP[name] || (SP[name] = [to, 0]); if (!dt) return p[0]; for (let n = Math.ceil(dt / 0.012), h = dt / n; n > 0; n--) { p[1] += ((to - p[0]) * f * f - 2 * z * f * p[1]) * h; p[0] += p[1] * h; } return p[0]; }
+const RB = { t: 0, tw: 0, sh: [0, 0], br: 0, hx: 0, hy: 0, slv: [0, 0], strap: 0, bag: 0, arm: [null, null], talk: 0, beat: 0, side: 1, on: false };
+// 聳肩、沉肩：[畫面左肩, 畫面右肩]，正數往上
+const SHRUG = { surprise: [7, 7], shock: [10, 10], confused: [9, 3], wry: [6, 6], shy: [7, 7], worry: [4, 4], cry: [5, 5], guilty: [5, 5], sulk: [4, 4], angry: [3, 3], rage: [6, 6], star: [4, 4], relief: [-4, -4], sleepy: [-5, -5], blank: [-3, -3], smug: [-2, 3], flat: [-3, -3] };
+// 手勢：L、R＝畫面左、右的手；use 用哪一張手臂圖；at 整隻平移、th 前臂多轉幾度；f(時間) 回傳要加上去的變化：x、y 手腕移動（手肘跟一半）、th 前臂、hr 手腕。R 的左右方向自動相反
+const both = (o) => ({ L: o, R: { ...o } });
+const ARMS = {
+  wave: { L: { use: 'wave', f: (t) => ({ th: 5 * Math.sin(t * 8.5), hr: 13 * Math.sin(t * 8.5 - 0.7) }) } },
+  peace: { R: { use: 'peace', f: (t) => ({ th: 1.6 * Math.sin(t * 3.2), hr: 4 * Math.sin(t * 3.2 - 0.6) }) } },
+  point: { R: { use: 'point', f: (t) => ({ y: -5 * Math.abs(Math.sin(t * 5)) }) } },
+  idea: { L: { use: 'one', f: (t) => ({ th: 3 * Math.sin(t * 5.2), hr: 4 * Math.sin(t * 5.2 - 0.6) }) } },
+  present: { L: { use: 'present', th: 9, f: (t) => ({ th: 2 * Math.sin(t * 2.6), hr: 5 * Math.sin(t * 2.6 - 0.5) }) } },
+  thumb: { L: { use: 'thumb', f: (t) => ({ y: -7 * Math.abs(Math.sin(t * 4)) }) } },
+  ok: { L: { use: 'okside', f: (t) => ({ th: 2 * Math.sin(t * 3), hr: 3 * Math.sin(t * 3 - 0.5) }) } },
+  whisper: { R: { use: 'whisper', f: (t) => ({ hr: 3 * Math.sin(t * 6) }) } },
+  think: { R: { use: 'think', f: (t) => ({ hr: 3 * Math.sin(t * 2.4) }) } },
+  ganba: { R: { use: 'ganba', f: (t) => ({ y: -9 * Math.max(0, Math.sin(t * 6)), th: 2 * Math.sin(t * 6) }) } },
+  cheer: both({ use: 'cheer', f: (t) => ({ y: -11 * Math.abs(Math.sin(t * 6)), th: 2 * Math.sin(t * 6) }) }),
+  fluster: both({ use: 'palms', f: (t) => ({ th: 3.5 * Math.sin(t * 19), hr: 8 * Math.sin(t * 19 - 0.8) }) }),
+  wait: { L: { use: 'wait', f: (t) => ({ y: -5 * Math.abs(Math.sin(t * 5)), hr: 2 * Math.sin(t * 5) }) } },
+  pray: both({ use: 'pray', f: (t) => ({ y: -5 * Math.abs(Math.sin(t * 4)) }) }),
+  clap: { L: { use: 'clap', f: (t) => ({ th: -3 + 3 * Math.sin(t * 15), hr: -3 + 3 * Math.sin(t * 15) }) }, R: { use: 'clap', f: (t) => ({ th: -2 + 2 * Math.sin(t * 15), hr: -2 + 2 * Math.sin(t * 15) }) } },
+  wipe: { R: { use: 'wipe', f: (t) => ({ th: 1.5 * Math.sin(t * 5), hr: 5 * Math.sin(t * 5) }) } },
+};
+const ARM_FACE = { fluster: 'shock', idea: 'smug', present: 'smile', pray: 'worry', wait: 'wry', think: 'focus', ganba: 'focus', thumb: 'smile', ok: 'smile', whisper: 'mischief' };   // 沒有另外指定表情時配的臉；其他照 POSE_FACE
+// 說話時自己帶手勢：手抬到胸口高度，跟著語氣點；左右輪流，一句最多比一段
+const TALK_HAND = { smug: 'one', focus: 'one', angry: 'one', mischief: 'one', star: 'one', rage: 'one' }, TALK_ARM = {};   // 沒列的用放鬆攤開的手
+const talkArm = (k, ex, alt) => { const h = TALK_HAND[ex] || (alt ? 'one' : 'talk'); return TALK_ARM[k + h] || (TALK_ARM[k + h] = { use: h, at: [-4, 12], th: -3, talk: true }); };
+const MIC_ARM = { cheer: 'ganba', palms: 'talk', pray: null, clap: null }, MIC_DO = {};   // 拿麥克風時，兩手的動作改用另一隻手做；做不到的就不做
+const micUp = () => reporting() || S.mic;         // 畫面左邊那隻手已經拿著麥克風（直播連線、GNN 直式片）：只動另一隻，才不會多出一隻手
+const armPose = () => (S.pose && ARMS[S.pose] && suitRig() ? ARMS[S.pose] : null);
+function rigStep() {
+  const gap = S.t - RB.t, dt = gap > 0 && gap < 0.5 ? gap : 0, G = GEST.now; RB.t = S.t; if (gap < 0 || gap > 0.5) { for (const k in SP) delete SP[k]; RB.arm = [null, null]; }
+  const a = S.head.a + G.a, talking = S.talk && S.mouth !== 'closed' ? 1 : 0, P = edgePose(armPose()) || {}, ex = S.expr || POSE_FACE[S.pose];
+  RB.br = Math.sin(S.t * 2.1); RB.dip = Math.max(0, ...RB.arm.map((m) => { const u = (S.t - (m?.d0 ?? -9)) / 0.12; return u > 0 && u < 9 ? 9 * u * u * Math.exp(2 - 2 * u) : 0; })) - ((b) => (b && RB.arm.some((m) => m?.want) ? b[0] * Math.abs(Math.sin((S.t - Math.max(...RB.arm.map((m) => m?.t0 || 0))) * b[1])) * Math.max(...RB.arm.map((m) => m?.up || 0)) : 0))(BOUNCE[S.pose]);   // 抬手、換手、收手：身體先微微下沉，最低的時候換圖，再彈回來
+  RB.tw = spring('tw', -a * 0.5 + G.yaw * 0.32 + 1.6 * Math.sin(S.t * 0.8 + 0.6), 6, 0.75, dt);            // 頭往一邊歪，肩膀往另一邊帶
+  const quake = S.expr === 'laugh' || S.expr === 'holdlaugh' ? 3 * Math.sin(S.t * 22) : 0, sh = SHRUG[ex] || [0, 0];
+  RB.beat = spring('beat', talking * Math.min(1, S.open || 0.5), 9, 0.7, dt);
+  RB.sh = [0, 1].map((i) => spring('sh' + i, sh[i] + (P[i ? 'R' : 'L'] ? 6 : 0) + (i ? 1 : -1) * a * 0.22 + RB.beat * 2.4, 11, 0.5, dt) + quake);
+  const lift = (RB.sh[0] + RB.sh[1]) / 2;
+  RB.hx = spring('hx', RB.tw + G.x * 0.6, 9, 0.22, dt) - (RB.tw + G.x * 0.6); RB.hy = spring('hy', lift + G.y * -0.6 + RB.br * 1.2, 10, 0.2, dt) - (lift + G.y * -0.6);
+  RB.slv = [0, 1].map((i) => spring('slv' + i, (P[i ? 'R' : 'L'] ? (i ? 9 : -9) : 0) + RB.tw * 0.5 + RB.sh[i] * (i ? 0.25 : -0.25), 7, 0.28, dt));
+  RB.strap = spring('strap', RB.tw * 0.8 + G.x * 0.5, 11, 0.12, dt) - (RB.tw * 0.8 + G.x * 0.5) + 0.5 * Math.sin(S.t * 1.7);
+  RB.bag = spring('bag', RB.tw * 0.8 + G.x * 0.5, 7, 0.14, dt) - (RB.tw * 0.8 + G.x * 0.5);
+  { const by = lift * -0.9 + RB.dip * 0.5 + G.y * 0.5; RB.bagy = spring('bagy', by, 9, 0.16, dt) - by; RB.hem = spring('hem', RB.tw, 6, 0.2, dt) - RB.tw; }
+  // 說話手勢：開口 0.5 秒後才抬手，不搶指定的姿勢；拿著麥克風時只用另一隻手
+  if (S.talk && !RB.wasTalk) { RB.saidAt = S.t; RB.side = 1 - RB.side; RB.kind = (RB.n = (RB.n || 0) + 1) % 3 === 0 ? 'up' : ''; } RB.wasTalk = !!S.talk;
+  const edge = atEdge();   // 直播時她貼著畫面右緣的版面：右手會被切掉，只用左手；左手拿麥克風就不比
+  const said = S.t - (RB.saidAt ?? -9), auto = S.talk && !(edge && micUp()) && !S.pose && said > 0.5 && (said - 0.5) % 5.2 < 3.2 && !S.noHands ? (micUp() ? 1 : edge ? 0 : (RB.side + Math.floor((said - 0.5) / 5.2)) % 2) : -1;
+  for (const i of [0, 1]) {
+    const k = i ? 'R' : 'L', free = !(micUp() && !i), g = i ? -1 : 1, want = (free && (micUp() && MIC_ARM[P[k]?.use] !== undefined ? MIC_ARM[P[k].use] && (MIC_DO[P[k].use] ||= { ...P[k], use: MIC_ARM[P[k].use] }) : P[k])) || (auto === i ? talkArm(k, ex, RB.kind) : null), T = want && armTex(k, want.use) ? want : null, m = RB.arm[i] || (RB.arm[i] = { up: 0, t0: 0, T: null, old: null, k: 1 });
+    if (T && m.T !== T) { if (!m.T || m.up < 0.05) { for (const q of ['ex', 'ey', 'wx', 'wy', 'hr']) delete SP[q + i]; m.old = null; m.k = 1; } else if (m.T.use !== T.use) { m.old = m.T; m.k = 0; } if (!m.T || m.up < 0.05 || !m.want || !JOINT[i].has(m.T.use)) m.r0 = S.t; m.t0 = m.d0 = S.t; m.T = T; m.on = false; }
+    if (m.want && !T) m.d0 = S.t; m.want = !!T; m.up = clamp(spring('up' + i, T ? 1 : 0, T ? 11 : 10, 1, dt)); if (!T && m.up < 0.03) { if (m.T) m.lt = m.T; m.T = m.old = null; continue; }
+    if (!m.T) continue; m.k = Math.min(1, m.k + dt / 0.2); if (m.k >= 1) m.old = null;
+    const Q = m.T, J = A.arm[wholeOf(k, Q.use) || Q.use]?.[k] || A.arm.wave.L, D = Q.f ? Q.f(S.t - m.t0) : {}, talk = Q.talk ? RB.beat : 0, ax = g * ((Q.at?.[0] || 0) + (D.x || 0)), ay = (Q.at?.[1] || 0) + (D.y || 0) - talk * 16;
+    const a = g * ((Q.th || 0) + (D.th || 0) + talk * 5) * Math.PI / 180, vx = J.W[0] - J.E[0], vy = J.W[1] - J.E[1], up = !!T;
+    const E = up ? [J.E[0] + ax * 0.6, J.E[1] + ay * 0.5] : REST[k].E, Wr = up ? [J.E[0] + ax + vx * Math.cos(a) - vy * Math.sin(a), J.E[1] + ay + vx * Math.sin(a) + vy * Math.cos(a)] : REST[k].W;
+    if (!m.on) { m.on = true; if (!SP['ex' + i]) for (const [q, v] of [['ex', REST[k].E[0]], ['ey', REST[k].E[1]], ['wx', REST[k].W[0]], ['wy', REST[k].W[1]], ['hr', -g * 16]]) SP[q + i] = [v, 0]; }   // 從垂著的位置開始抬
+    if (m.old && m.k < 0.42) { E[0] += (REST[k].E[0] - E[0]) * 0.2; E[1] += (REST[k].E[1] - E[1]) * 0.2; Wr[0] += (REST[k].W[0] - Wr[0]) * 0.3; Wr[1] += (REST[k].W[1] - Wr[1]) * 0.3; }   // 同一隻手換動作：先收一點，走到一半直接換圖，不疊影
+    const f = up ? 15 : 12, z = up ? 0.72 : 0.95;
+    m.E = [spring('ex' + i, E[0], f, z, dt), spring('ey' + i, E[1], f, z, dt)]; m.W = [spring('wx' + i, Wr[0], f - 1, z, dt), spring('wy' + i, Wr[1], f - 1, z, dt)]; m.hr = spring('hr' + i, up ? (D.hr || 0) * g + (D.th || 0) * 0.5 * g + (Q.talk ? g * 3 * Math.sin((S.t - m.t0) * 5) * (0.4 + 0.6 * talk) : 0) : -g * 14, 13, 0.55, dt);
+  }
+}
+const REST = { L: { E: [796, 806], W: [812, 812] }, R: { E: [1255, 806], W: [1239, 812] } };   // 手放下時：手肘在畫面底下，前臂朝著觀眾縮短，整隻藏在畫面外
+const suit_ = () => (S.outfit ? '_' + S.outfit : '');
+const wholeOf = (k, use) => (k === 'R' && A.arm?.[use + 'R'] ? use + 'R' : A.arm?.[use]?.[k] ? use : null);   // 舊姿勢圖的手肘、手腕位置
+const armTex = (k, use) => SUIT() && JOINT[k === 'R' ? 1 : 0].has(use);
+const sway = () => 0;                                              // 背帶跟身體同一張圖
+const cap6 = (v, m) => m * Math.tanh(v / m);
+function torso(x, y) {                                            // 整個上半身共用：脖子不動，越往肩膀、胸口扭得越多
+  const low = smooth((y - 528) / 90), k = (x - 1025) / 190, side = clamp((k + 0.35) / 0.7), up = RB.sh[0] * (1 - side) + RB.sh[1] * side, sho = smooth((Math.abs(x - 1025) - 40) / 110) * smooth((740 - y) / 150);
+  const X = x + RB.tw * low * (1.15 - 0.35 * k * k) + (x - 1025) * 0.006 * RB.br * smooth((y - 520) / 60), Y = y - up * sho - RB.br * 1.3 * smooth((730 - y) / 90) * low + k * RB.tw * 0.35 * low * smooth((735 - y) / 60);
+  return [X, Y + 6 * smooth((y - CHT + 18) / 18)];                      // 最底邊往下拉一點，身體傾斜時才不會露出切口
+}
+const chestMove = (x, y) => body(...torso(x, y));
+const bodyMove = (x, y) => {                                      // 整張身體一張網格：帽子外圍、兩隻袖子慢半拍，靠近胸口的地方跟著身體
+  const p = torso(x, y), i = x > 1025 ? 1 : 0, out = Math.abs(x - 1025), hood = (1 - smooth((y - 548) / 46)) * smooth((Math.hypot((x - 1026) / 1.5, y - 520) - 28) / 70), sl = smooth((out - 125) / 70) * smooth((y - 575) / 130), fl = 0.8 * Math.sin(S.t * 1.9 + x * 0.018) * hood;
+  return body(p[0] + cap6(RB.hx, 5) * hood + fl * 0.6 + (cap6(RB.slv[i], 10) + 0.8 * Math.sin(S.t * 1.6 + y * 0.03 + i)) * sl, p[1] - cap6(RB.hy, 5) * hood + cap6(RB.hx, 5) * hood * ((x - 1026) / 260) + fl * 0.7);
+};
+const segDist = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)); return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); };
+const SKIN = {};                                                  // 每張手臂的網格權重只算一次
+function armSkin(name, J, n, mm, at = A.at[name]) {
+  if (SKIN[name]) return SKIN[name]; const [x0, y0, w, h] = at, fx = J.W[0] - J.E[0], fy = J.W[1] - J.E[1], L = Math.hypot(fx, fy), ux = J.E[0] - J.S[0], uy = J.E[1] - J.S[1], out = [];
+  for (let j = 0; j <= mm; j++) for (let i = 0; i <= n; i++) {
+    const x = x0 + (w * i) / n, y = y0 + (h * j) / mm, px = x - J.E[0], py = y - J.E[1], df = Math.min(segDist(x, y, J.E, J.W), segDist(x, y, J.W, J.T)), du = segDist(x, y, J.S, J.E);
+    const u = (px * fx + py * fy) / L, v = (-px * fy + py * fx) / L;
+    out.push([x, y, Math.max(smooth(0.5 + (du - df) / 60), smooth((u / L - 0.55) / 0.25) * smooth((64 - Math.abs(v)) / 16)), u / L, v, smooth((u - L + 10) / 26), x - J.W[0], y - J.W[1], clamp(((x - J.S[0]) * ux + (y - J.S[1]) * uy) / (ux * ux + uy * uy)), 18 * smooth((y - 655) / 62)]);
+  }
+  return (SKIN[name] = out);
+}
+function drawArm(name, J, m, look, alpha, d, stiff) {   // stiff：手還在低處，前臂跟手當一整塊移動，不彎折
+  const n = 22, mm = 28, K = armSkin(name, J, n, mm); let q = 0;
+  const fx = m.W[0] - m.E[0], fy = m.W[1] - m.E[1], L1 = Math.hypot(fx, fy) || 1, c = fx / L1, s = fy / L1, a0 = Math.atan2(J.W[1] - J.E[1], J.W[0] - J.E[0]), L0 = Math.hypot(J.W[0] - J.E[0], J.W[1] - J.E[1]), r = L1 / L0;
+  const hs = 0.62 + 0.38 * smooth(r * 1.15), hr = Math.atan2(fy, fx) - a0 + (m.hr * Math.PI) / 180, hc = Math.cos(hr) * hs, hn = Math.sin(hr) * hs, dx = m.E[0] - J.E[0], dy = m.E[1] - J.E[1];
+  draw(TEX[name], A.at[name], { n, m: mm, alpha, ...look, move: () => {
+    const [x, y, wf, u, v, wh, hx, hy, t, sink] = K[q++], ax = m.E[0] + c * u * L1 - s * v, ay = m.E[1] + s * u * L1 + c * v, bx = m.W[0] + hx * hc - hy * hn, by = m.W[1] + hx * hn + hy * hc;
+    if (stiff) return body(bx + d[0], by + d[1] + sink);
+    const gx = ax + (bx - ax) * wh, gy = ay + (by - ay) * wh, px = x + dx * t, py = y + dy * t; const P = body(px + (gx - px) * wf + d[0], py + (gy - py) * wf + d[1] + sink); return P[0] > EDGE ? [EDGE + 82 * Math.tanh((P[0] - EDGE) / 82), P[1]] : P;
+  } });
+}
+const EDGE = CW - 90;   // 畫布沒加寬的地方，袖子過了這條線就收住，不會被切成直邊
+// 沒有「手浮在垂著的袖子前面」這種過場：起手第二格就換成整張舉手的身體，手臂從低一點、彎一點的位置彈上來；收手先往下帶，再換回垂手。每一格都只有兩隻手、袖子都連著肩膀（12-28 亞澤：連接有問題）
+const raised = (i) => { const m = RB.arm[i]; return m?.T && m.up > (JOINT[i].has(m.T.use) && SUIT() ? 0 : m.want ? 0.28 : 0.62) ? 1 : 0; };
+// 舉手時的身體：帽T、肩膀、手臂、胸口是同一張畫、同一張網格，手臂帶動附近的布，沒有第二張圖可以錯開（12-28 亞澤：連接處有斷層）
+const armNow = (i) => { const m = RB.arm[i]; if (!m?.T || !m.E) return null; const Q = m.old && m.k < 0.42 ? m.old : m.T, k = i ? 'R' : 'L', w = wholeOf(k, Q.use) || (SUIT() ? 'wave' : null); return w ? { i, k, w, J: A.arm[w][k] || A.arm.wave.L, m } : null; };
+const armsUp = () => {
+  if (SUIT()) { const v = [0, 1].map((i) => (raised(i) ? armNow(i) : null)).filter(Boolean); if (v.every(jointWave)) return v; }
+  let a = [0, 1].map((i) => (raised(i) ? armNow(i) : null)); const n = [0, 1].map(armNow), two = (q) => q && A.arm[q.w].L && A.arm[q.w].R;
+  a = a.map((q, i) => (two(q) && n[1 - i]?.w !== q.w ? null : q)); const [l, r] = a;      // 兩手的圖要兩隻手都在做同一個動作
+  if (two(l) || two(r)) { if (!l || !r || l.w === r.w) return n; return two(l) ? [r] : [l]; }
+  return l && r ? [l.m.t0 > r.m.t0 ? l : r] : a.filter(Boolean);                       // 左右手接著換：只畫後來的那一隻，不會多出一隻手
+};
+// 手的動作只動手掌：繞著手腕轉。帽子、背帶、胸口、身體側邊、袖子只跟 bodyMove 走，手的位移對它們是 0（12-28 亞澤：手的動作把身體拉扭曲了）
+const HAND_STILL = new Set(['wait', 'point', 'think', 'whisper', 'pray', 'clap']);   // 跟 body_rig.py 的 STILL 一樣
+function handMove(q) {
+  const { J, m, w } = q; if (HAND_STILL.has(w) || S.handOff) return bodyMove;
+  const a = 0.3 * Math.tanh((m.hr * Math.PI) / 180 / 0.3), c = Math.cos(a), s = Math.sin(a), vx = J.T[0] - J.W[0], vy = J.T[1] - J.W[1], L = Math.hypot(vx, vy);
+  return (x, y) => { const dx = x - J.W[0], dy = y - J.W[1], k = smooth((dx * vx + dy * vy) / L / 50); return bodyMove(x + (dx * c - dy * s - dx) * k, y + (dx * s + dy * c - dy) * k); };
+}
+const WAVE = { 
+  u: [[0, 0], [4, 4], [7, 9], [9, 14], [11, 20], [13, 25], [15, 28], [18, 26], [22, 24]],
+  f: [[0, -167], [2, -139], [3, -114], [4, -97], [5, -80], [6, -61], [7, -42], [8, -26], [9, -14], [10, -4], [11, 4], [12, 11], [13, 17], [14, 21], [15, 22], [16, 21], [18, 15], [20, 7], [22, 1]],
+  du: [[0, 24], [3, 21], [6, 14], [8, 9], [11, 4], [13, 0]], df: [[0, 8], [2, 3], [4, -6], [6, -18], [8, -31], [10, -50], [11, -65], [12, -80], [13, -97], [15, -126], [18, -167]], tu: [[0,0],[0.05,0.41],[0.1,0.93],[0.15,1.56],[0.2,2.33],[0.25,3.1],[0.3,4.53],[0.35,5.98],[0.4,7.35],[0.45,8.94],[0.5,10.86],[0.55,12.68],[0.6,13.82],[0.65,15.2],[0.7,16.4],[0.75,17.6]], td: [[0,0],[0.053,1.0],[0.106,2.5],[0.159,4.6],[0.211,7.3],[0.264,9.75],[0.317,11.65],[0.37,13.2],[0.423,14.6],[0.476,15.65],[0.529,16.3],[0.581,16.83],[0.634,17.3],[0.687,17.7],[0.74,18]] };
+const track = (K, x) => { let i = 0; while (i < K.length - 2 && x > K[i + 1][0]) i++; const v = (j) => K[Math.max(0, Math.min(K.length - 1, j))], a = v(i), b = v(i + 1), k = clamp((x - a[0]) / (b[0] - a[0])), s = (p, q) => (q[1] - p[1]) / Math.max(1e-6, q[0] - p[0]), h = b[0] - a[0], m0 = i ? s(v(i - 1), b) * h : 0, m1 = i < K.length - 2 ? s(a, v(i + 2)) * h : 0, k2 = k * k, k3 = k2 * k; return a[1] * (2 * k3 - 3 * k2 + 1) + m0 * (k3 - 2 * k2 + k) + b[1] * (3 * k2 - 2 * k3) + m1 * (k3 - k2); };
+const JOINT = [new Set(['wave', 'one', 'thumb', 'okside', 'talk', 'cheer', 'palms', 'present', 'wait', 'pray', 'clap', 'peace', 'ganba']), new Set(['one', 'talk', 'ganba', 'peace', 'cheer', 'palms', 'point', 'think', 'whisper', 'wipe', 'pray', 'clap'])];    // 冬黑左右手：上臂、袖子共用，只換手形
+const HOLD = {                                                     // 舉好以後的動作：f 小手臂角度、u 上臂多抬一點、h 手腕
+  wave: (t) => ({ f: 10 + 8 * Math.sin((t - 0.86) * -7.2) }),
+  one: (t) => ({ f: 8 + 3 * Math.sin(t * 4.4), u: 1.5 * Math.max(0, Math.sin(t * 4.4)), h: 3 * Math.sin(t * 4.4 - 0.8) }),
+  thumb: (t) => { const p = Math.abs(Math.sin(t * 3.6)); return { f: 8 - 3 * p, u: 3 * p, h: 5 * p }; },
+  okside: (t) => ({ f: 8 + 3 * Math.sin(t * 3), h: 4 * Math.sin(t * 3 - 0.8) }),
+  ganba: (t) => { const p = Math.max(0, Math.sin(t * 6)); return { f: 10 - 6 * p, u: 4 * p, h: -4 * p }; },
+  cheer: (t) => { const p = Math.abs(Math.sin(t * 6)); return { f: 8 - 4 * p, u: 4 * p, h: -4 * p }; },
+  palms: (t) => ({ f: 9 + 5 * Math.sin(t * 17), h: 7 * Math.sin(t * 17 - 0.9) }),
+  peace: (t) => ({ f: 8 + 3 * Math.sin(t * 3.2), h: 5 * Math.sin(t * 3.2 - 0.7) }),
+  talk: (t) => ({ f: 8 + 2.5 * Math.sin(t * 2.3) - 4 * RB.beat, u: 3 * RB.beat, h: 5 * RB.beat + 3 * Math.sin(t * 2.3 - 0.8) }),
+  point: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 30 + 3 * p, u: 2, l: -0.18 - 0.1 * p, z: 1.04 + 0.05 * p, h: -4 }; },
+  think: (t) => ({ f: 44, u: 2, l: 0.12, h: 3 * Math.sin(t * 2.4) }),
+  whisper: (t) => ({ f: 40, u: 2, l: 0.2, h: -6 + 2 * Math.sin(t * 6) }),
+  wipe: (t) => ({ f: 36, u: 16, l: 0.3, h: 5 * Math.sin(t * 5) }),
+  present: (t) => ({ f: -30 + 2 * Math.sin(t * 2.6), u: 24, l: 0.15, h: 5 * Math.sin(t * 2.6 - 0.5) }),
+  wait: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 12, u: 18, l: -0.16 - 0.08 * p, z: 1.14 + 0.07 * p, h: 2 * Math.sin(t * 5) }; },
+  pray: (t) => ({ f: 80, u: 4, l: 0.2, o: 10 }),
+  clap: (t) => ({ f: 80, u: 6, l: 0.2, o: 10 }) };
+const MV = { point: { a: 0.4, b: 0.34, x: 0.08 }, think: { a: 0.36, b: 0.4, x: 0.14 }, whisper: { a: 0.36, b: 0.4, x: 0.14 }, wipe: { a: 0.36, b: 0.4, x: 0.12 }, present: { a: 0.2, b: 0.3, x: 0, s: 0.5 }, wait: { a: 0.5, b: 0.3, x: 0 }, pray: { a: 0.34, b: 0.42, x: 0.18 }, clap: { a: 0.34, b: 0.42, x: 0.18 } }, MV0 = { a: 0.66, b: 0.24, x: 0 }, mvOf = (m) => MV[(m?.T || m?.lt)?.use] || MV0;
+const WORD = { wave: '^_^', one: '!!', okside: 'OK', thumb: 'GG', talk: 'bars', ganba: 'GO', cheer: 'YAY', palms: '?!', peace: '♥♥', point: 'AHA', think: '...', whisper: 'SHH', wipe: 'T_T', present: '<<<', wait: 'STOP', pray: 'PLZ', clap: '♪♪' };   // 袖口像素排什麼；S.cuff 可以蓋過
+function waveNow(m) {                                              // 每格算一次；換手勢、放下途中又抬起時，從現在的角度接過去
+  if (m.w && m.wt === S.t) return m.w; const n = wavePure(m), key = (m.r0 || 0) + '|' + m.want + '|' + (m.T || m.lt)?.use;
+  if (m.w && S.t - m.wt > 0 && S.t - m.wt < 0.3 && m.key !== key) m.off = { t: S.t, u: m.w.u - n.u, f: m.w.f - n.f, h: m.w.h - n.h, l: m.w.l - n.l, o: m.w.o - n.o, z: m.w.z - n.z }; else if (!(S.t - m.wt < 0.3)) m.off = null;
+  if (m.off) { const c = 1 - smooth((S.t - m.off.t) / 0.3); n.u += m.off.u * c; n.f += m.off.f * c; n.h += m.off.h * c; n.l += m.off.l * c; n.o += m.off.o * c; n.z += m.off.z * c; }
+  m.key = key; m.wt = S.t; return (m.w = n);
+}
+const upT = (t) => (t < 0.75 ? track(WAVE.tu, t) / 24 : t - 0.0167), dnT = (d) => (d < 0 ? -1 : d < 0.74 ? track(WAVE.td, d) / 28 : 1), DN = 0.76;   // 實際秒數 → 動作進度
+function wavePure(m) {
+  const G = WAVE, at = (t, d) => {
+    const V = mvOf(m), nw = V !== MV0, x = t * 24, H = (HOLD[(m.T || m.lt)?.use] || HOLD.wave)(t), on = smooth((t - V.a) / V.b); let u = nw ? track(G.u, x) * (1 - on) + H.u * on : track(G.u, x) + on * (H.u || 0), f = track(G.f, x) * (1 - on) + H.f * on, k = on;
+    if (d >= 0) { const y = dnT(Math.max(0, d - V.x)) * 28, w = smooth(y / 5); u = u * (1 - w) + (nw ? Math.min(Math.max(10, H.u), track(G.du, y)) : track(G.du, y)) * w; f = nw ? track(G.df, y) + (f - 8) * (1 - smooth(d / (V.s || V.x + 0.2))) : f * (1 - w) + track(G.df, y) * w; k *= 1 - smooth(d / (V.x + 0.12)); }
+    return [u, f, k, H]; };
+  const use = (m.T || m.lt)?.use || 'wave', t0 = Math.max(0, S.t - (m.r0 ?? m.t0)), t = upT(t0), d = m.want ? -1 : Math.max(0, S.t - m.d0), dd = d < 0 ? -1 : Math.max(0, d - mvOf(m).x), [u, f, on, H] = at(t, d), g = at(upT(Math.max(0, t0 - 0.06)), d < 0 ? -1 : Math.max(0, d - 0.06))[1];
+  const soft = S.armDeg != null || use !== 'wave' ? 0 : smooth((t - 0.6) / 0.3) * (d < 0 ? 1 : 1 - smooth(d / 0.2)), ph = (t - 0.86) * -7.2; return { u, on, l: (H.l || 0) * on, o: (H.o || 0) * on, z: 1 + ((H.z || 1) - 1) * on, tip: soft * 6 * Math.sin(ph + 1.7), f: S.armDeg ?? f, h: S.armDeg != null ? 0 : Math.max(-20, Math.min(18, (g - f) * 0.55)) + soft * 8 * Math.sin(ph + 0.9) + (use === 'wave' ? 0 : (HOLD[use](t).h || 0) * smooth((t - 0.6) / 0.3) * (d < 0 ? 1 : 1 - smooth(d / 0.2))), hand: m.old && m.k > 0.2 && m.k < 0.7 ? 'E' : d < 0 ? (t < 0.31 ? 'B' : t < 0.39 ? 'D' : t < 0.49 ? 'E' : '') : dd < 0.08 ? '' : dd < 0.15 ? 'E' : dd < 0.22 ? 'F' : 'G' };
+}
+const armTurn = (x, y, c, a) => { const s = Math.sin(a), k = Math.cos(a), dx = x - c[0], dy = y - c[1]; return [c[0] + dx * k - dy * s, c[1] + dx * s + dy * k]; };
+const GLYPH = { '.': ['.', '.', '.', '.', 'X'], S: ['XXX', 'X..', 'XXX', '..X', 'XXX'], T: ['XXX', '.X.', '.X.', '.X.', '.X.'], P: ['XXX', 'X.X', 'XXX', 'X..', 'X..'], L: ['X..', 'X..', 'X..', 'X..', 'XXX'], Z: ['XXX', '..X', '.X.', 'X..', 'XXX'], '<': ['..XX', '.XX.', 'XX..', '.XX.', '..XX'], '♪': ['..XX', '..X.', '..X.', 'XXX.', 'XX..'], '^': ['..X..', '.XXX.', 'XX.XX', 'X...X', '.....'], _: ['...', '...', '...', '...', 'XXX'], H: ['X.X', 'X.X', 'XXX', 'X.X', 'X.X'], I: ['XXX', '.X.', '.X.', '.X.', 'XXX'], B: ['XX.', 'X.X', 'XX.', 'X.X', 'XX.'], Y: ['X.X', 'X.X', '.X.', '.X.', '.X.'], E: ['XXX', 'X..', 'XX.', 'X..', 'XXX'], G: ['XXX', 'X..', 'X.X', 'X.X', 'XXX'], K: ['X.X', 'X.X', 'XX.', 'X.X', 'X.X'], 4: ['X.X', 'X.X', 'XXX', '..X', '..X'], O: ['.XX.', 'X..X', 'X..X', 'X..X', '.XX.'], '?': ['XXX', '..X', '.XX', '...', '.X.'], A: ['.X.', 'X.X', 'XXX', 'X.X', 'X.X'], '♥': ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'], '!': ['XX.', 'XX.', 'XX.', '...', 'XX.'] };
+// ===== 冬黑第二十版（12-28）：照設定圖拆層。沒舉手＝設定圖沒舉手的樣子，舉手＝設定圖舉手的樣子 =====
+// 一隻手臂是一張網格：19 條橫線從肩膀排到袖口，兩端的形狀直接取自設定圖，中間每一段各自轉過去。右手＝左手鏡射，左右一定對稱
+const SUT = window.LAB_TEST || {};                                  // 量測用：still 停掉搖晃、nohead 不畫頭
+const sx = (n) => 'suit_' + n + '_' + (S.outfit || 'plain');            // 素材名：suit_部件_衣服，每套衣服同一套程式
+const SUIT = () => (A.suit?.[S.outfit || 'plain'] && TEX[sx('body')] && !newsWear() ? A.suit[S.outfit || 'plain'] : null);
+const SU = { t: -9, side: [0, 0], arm: [0, 1].map((i) => ({ i, u: 0, f: -167, h: 0, tip: 0, len: 0, out: 0, big: 1, on: 0, up: 0, w: 0, hand: 'rest', q: null })) };
+const TB = {};
+function tubeInit(Q) {                                             // 兩種姿勢換成「中心線角度＋每條橫線的方向＋橫線上的位置」，才能轉而不是平移
+  if (TB.Q === Q) return TB; const { R, C } = Q, near = (a, b) => a + Math.round((b - a) / 6.283185) * 6.283185; TB.Q = Q;
+  const frame = (P) => {
+    const F = { S: [], psi: [], phi: [], L: [], o: new Float32Array(R * C * 2) }, at = (r, c) => [P[(r * C + c) * 2], P[(r * C + c) * 2 + 1]];
+    for (let r = 0; r < R; r++) { const a = at(r, 1), b = at(r, C - 2), q = Math.atan2(b[1] - a[1], b[0] - a[0]); F.S.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); F.psi.push(r ? near(q, F.psi[r - 1]) : q); }
+    for (let r = 0; r < R - 1; r++) { const dx = F.S[r + 1][0] - F.S[r][0], dy = F.S[r + 1][1] - F.S[r][1], q = Math.atan2(dy, dx); F.phi.push(r ? near(q, F.phi[r - 1]) : q); F.L.push(Math.hypot(dx, dy)); }
+    for (let r = 0; r < R; r++) { const c = Math.cos(F.psi[r]), s = Math.sin(F.psi[r]); for (let k = 0; k < C; k++) { const p = at(r, k), x = p[0] - F.S[r][0], y = p[1] - F.S[r][1]; F.o[(r * C + k) * 2] = x * c + y * s; F.o[(r * C + k) * 2 + 1] = -x * s + y * c; } }
+    return F; };
+  TB.A = frame(Q.PA); TB.B = frame(Q.PB); TB.row = Object.fromEntries(Q.keys.map((k, i) => [k, i])); TB.nr = (R - 1) * 4 + 1; TB.nc = (C - 1) * 2 + 1;
+  const cr = (t) => [(-t + 2 * t * t - t * t * t) / 2, (2 - 5 * t * t + 3 * t * t * t) / 2, (t + 4 * t * t - 3 * t * t * t) / 2, (-t * t + t * t * t) / 2];
+  const ws = (n, s) => Array.from({ length: (n - 1) * s + 1 }, (_, i) => { const q = Math.min(n - 2, Math.floor(i / s)); return [q, cr(i / s - q)]; }); TB.wr = ws(R, 4); TB.wc = ws(C, 2); TB.tmp = new Float32Array(TB.nr * C * 2);
+  const ix = []; for (let j = 0; j < TB.nr - 1; j++) for (let i = 0; i < TB.nc - 1; i++) { const a = j * TB.nc + i, b = a + TB.nc; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+  TB.idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, TB.idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf); TB.pos = gl.createBuffer();
+  for (const k of ['uvA', 'uvU', 'uvF']) { TB[k] = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, TB[k]); gl.bufferData(gl.ARRAY_BUFFER, tubeSub(Float32Array.from(Q[k])), gl.STATIC_DRAW); } gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  const m = Q.hand.MA, d = m[0][0] * m[1][1] - m[0][1] * m[1][0], o = TB.A.S[TB.row.rim], x = o[0] - m[0][2], y = o[1] - m[1][2]; TB.restW = [(x * m[1][1] - y * m[0][1]) / d, (y * m[0][0] - x * m[1][0]) / d]; return TB;
+}
+function tubeSub(P, out = new Float32Array(TB.nr * TB.nc * 2)) {   // 格點細分成平滑的曲面
+  const { R, C } = TB.Q, T = TB.tmp, w2 = C * 2, n2 = TB.nc * 2;
+  TB.wr.forEach(([q, w], i) => { for (let c = 0; c < w2; c++) { const p1 = P[q * w2 + c], p2 = P[(q + 1) * w2 + c], p0 = q > 0 ? P[(q - 1) * w2 + c] : 2 * p1 - p2, p3 = q < R - 2 ? P[(q + 2) * w2 + c] : 2 * p2 - p1; T[i * w2 + c] = w[0] * p0 + w[1] * p1 + w[2] * p2 + w[3] * p3; } });
+  for (let i = 0; i < TB.nr; i++) TB.wc.forEach(([q, w], j) => { for (let k = 0; k < 2; k++) { const b = i * w2 + k, p1 = T[b + q * 2], p2 = T[b + q * 2 + 2], p0 = q > 0 ? T[b + q * 2 - 2] : 2 * p1 - p2, p3 = q < C - 2 ? T[b + q * 2 + 4] : 2 * p2 - p1; out[i * n2 + j * 2 + k] = w[0] * p0 + w[1] * p1 + w[2] * p2 + w[3] * p3; } });
+  return out;
+}
+function tubeDraw(name, s, uv, r0, r1, look, alpha = 1) {          // 畫第 r0～r1 條橫線之間
+  if (alpha < 0.004 || !TEX[name] || SUT.skip?.includes(name.split('_')[1])) return; const q = (TB.nc - 1) * 6, t = look.tint || [1, 1, 1], a = look.add || [0, 0, 0];
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindTexture(gl.TEXTURE_2D, TEX[name]);
+  gl.bindBuffer(gl.ARRAY_BUFFER, TB.pos); gl.bufferData(gl.ARRAY_BUFFER, s.V, gl.STREAM_DRAW); gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, TB[uv]); gl.vertexAttribPointer(aU, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, TB.idx);
+  gl.uniform4f(uT, t[0], t[1], t[2], alpha * (look.alpha ?? 1)); gl.uniform3f(uA, a[0], a[1], a[2]); gl.uniform1f(uS, SUT.rough ? 0 : 1); gl.drawElements(gl.TRIANGLES, Math.round((r1 - r0) * 4) * q, gl.UNSIGNED_SHORT, Math.round(r0 * 4) * q * 2);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf);
+}
+function tubeAt(s, r, c) {                                         // 袖子上某一點現在在畫面哪裡
+  const y = clamp(r * 4, 0, TB.nr - 1.001), x = clamp(c * 2, 0, TB.nc - 1.001), j = Math.floor(y), i = Math.floor(x), a = y - j, b = x - i, V = s.V, g = (k) => { const o = (j * TB.nc + i) * 2 + k, d = TB.nc * 2; return (1 - a) * ((1 - b) * V[o] + b * V[o + 2]) + a * ((1 - b) * V[o + d] + b * V[o + d + 2]); }; return [g(0), g(1)];
+}
+const tubeAx = (s, r, c) => { const p = tubeAt(s, r, c - 0.6), q = tubeAt(s, r, c + 0.6); return Math.atan2(q[1] - p[1], q[0] - p[0]); };
+// 整件衣服（帽子、身體、口袋、下襬）一張網格：帽子慢半拍、下襬慢半拍；舉手那一側的腰身照設定圖再出去一點
+function suitMove(x, y) {
+  const D = SUIT().side, i = x > D.cx ? 1 : 0, r = Math.abs(x - D.cx), g = SU.side[i];
+  if (g > 0.002 && r > 136 && y > D.y[0]) { let k = 0; while (k < D.y.length - 2 && y > D.y[k + 1]) k++; const d = D.d[k] + (D.d[k + 1] - D.d[k]) * clamp((y - D.y[k]) / (D.y[k + 1] - D.y[k])); x += (i ? 1 : -1) * d * g * smooth((r - 136) / 40); }
+  if (SUT.still) return [x, y];
+  const p = torso(x, y), dx = Math.abs(x - 1031), edge = 597 - 0.0017 * Math.min(dx, 140) ** 2 + 50 * smooth((dx - 138) / 16), hood = smooth((edge + 2 - y) / 40) * smooth((Math.hypot((x - 1026) / 1.5, y - 520) - 28) / 70), fl = 0.8 * Math.sin(S.t * 1.9 + x * 0.018) * hood, hx = cap6(RB.hx, 5), low = smooth((y - 740) / 370);
+  return body(p[0] + hx * hood + fl * 0.6 + low * (cap6(RB.hem || 0, 7) - RB.tw * 0.45 + 0.9 * Math.sin(S.t * 1.5 + x * 0.012)), p[1] - cap6(RB.hy, 5) * hood + hx * hood * ((x - 1026) / 260) + fl * 0.7 + low * 0.7 * Math.sin(S.t * 1.5 + 0.8 + x * 0.02));
+}
+function armRows(s, T, Q) {                                       // 照上臂角度 u、小手臂角度 f 排出 19 條橫線
+  const { R, C } = Q, i1 = T.row.b1d, i2 = T.row.b2p, mix = (x, y, w) => x + (y - x) * w, A_ = T.A, B_ = T.B, P = s.P || (s.P = new Float32Array(R * C * 2)), slv = SUT.still ? 0 : cap6(RB.slv[s.i], 8) + 1.2 * Math.sin(S.t * 1.6 + s.i * 1.3); s.w = clamp((s.f + 167) / 175);
+  const over = Math.max(0, s.f - 8) * 0.0159, lift = (Math.max(0, s.u / 24 - 1) + Math.min(0, s.u / 24)) * 0.42, sw = (s.i ? 1 : -1) * slv * 0.0021 * (1 - 0.7 * s.up), th = (r, g) => (lift + sw) * smooth(r / 4) + over * g; let x = mix(A_.S[0][0], B_.S[0][0], s.up), y = mix(A_.S[0][1], B_.S[0][1], s.up); s.fr = [];
+  for (let r = 0; r < R; r++) {
+    const g = clamp((r - i1) / (i2 - i1)), w = mix(s.up, s.w, g), psi = mix(A_.psi[r], B_.psi[r], w) + th(r, g), c = Math.cos(psi), n = Math.sin(psi); s.fr.push([x, y, psi]);
+    for (let k = r * C * 2; k < (r + 1) * C * 2; k += 2) { const ox = mix(A_.o[k], B_.o[k], w), oy = mix(A_.o[k + 1], B_.o[k + 1], w); P[k] = x + ox * c - oy * n; P[k + 1] = y + ox * n + oy * c; }
+    if (r < R - 1) { const g2 = clamp((r + 0.5 - i1) / (i2 - i1)), v = mix(s.up, s.w, g2), phi = mix(A_.phi[r], B_.phi[r], v) + th(r + 0.5, g2), L = mix(A_.L[r], B_.L[r], v * (1 - s.len * g2)) * (1 - 0.24 * g2 * Math.sin(Math.PI * s.w) ** 1.5); x += L * Math.cos(phi); y += L * Math.sin(phi); }
+  }
+  const G = smooth((s.w - 0.9) / 0.05) * smooth((s.up - 0.9) / 0.08), B_P = Q.PB;   // 小手臂往外開幾度時，上臂的布貼著它過去，手肘內側不裂縫
+  if (G > 0 && s.w < 1) for (const [r, q] of [['b1p', 'b3d'], ['b1d', 'b3p'], ['e1', 'b2m'], ['e2', 'b2d'], ['e3', 'b2p']]) { const o = (T.row[r] * C + 1) * 2, m = (T.row[q] * C + 1) * 2, dx = P[m] - P[o] - B_P[m] + B_P[o], dy = P[m + 1] - P[o + 1] - B_P[m + 1] + B_P[o + 1]; if (dx < 0) [1, 1, 0.72, 0.42, 0.16].forEach((k, c) => { P[o - 2 + c * 2] += dx * k * G; P[o - 1 + c * 2] += dy * k * G; }); }
+}
+// 指尖要碰到的地方：at 手圖上的點、to 臉上的點（跟著頭走）；mid＝兩手的手掌在正中間相碰
+const TOUCH = { think: { at: [536, -2], to: [1074, 480] }, whisper: { at: [536, 4], to: [1062, 448] }, wipe: { at: [450, 136], to: [1106, 404] }, pray: { at: [470, 389], mid: 618 }, clap: { at: [470, 389], mid: 612, gap: 1 } };
+const clapGap = (s) => (s.q ? 24 * Math.abs(Math.sin((S.t - s.q.m.t0) * 9)) ** 0.8 : 0);
+function armReach(s, T, Q, t, k) {                                 // 量差多少：轉小手臂補一部分、伸長補一部分
+  const q0 = handAt(s)(...t.at), c = t.to ? headMove(...t.to) : ((m) => [m[0] + (s.i ? 1 : -1) * (t.gap ? clapGap(s) : 0), m[1]])(suitMove(Q.mx, t.mid)), goal = [q0[0] + (c[0] - q0[0]) * k, q0[1] + (c[1] - q0[1]) * k];
+  for (let n = 0; n < 4; n++) {
+    const p = n ? handAt(s)(...t.at) : q0, e0 = s.out(s.fr[T.row.e2][0], s.fr[T.row.e2][1]), dx = goal[0] - p[0], dy = goal[1] - p[1], rx = p[0] - e0[0], ry = p[1] - e0[1], r2 = rx * rx + ry * ry; if (dx * dx + dy * dy < 0.04) break;
+    s.f += clamp((((rx * dy - ry * dx) / r2) * (s.i ? -1 : 1)) / 0.0159, -12, 12); s.len = clamp(s.len + (rx * dx + ry * dy) / Math.sqrt(r2) / 100, -0.3, 1); armRows(s, T, Q);
+  }
+}
+function suitState() {                                             // 每格算一次：兩隻手臂的姿勢與格點
+  const Q = SUIT(); if (SU.t === S.t && SU.Q === Q) return SU; const dt = clamp(S.t - SU.t, 0, 0.1), T = tubeInit(Q), { R, C } = Q, a = armsUp(); SU.t = S.t; SU.Q = Q;
+  for (const s of SU.arm) {
+    const q = a.find((v) => v.i === s.i);
+    if (q && jointWave(q)) { const w = waveNow(q.m); s.u = w.u; s.f = w.f; s.h = w.h; s.tip = w.tip; s.len = w.l; s.slide = w.o; s.big = w.z; s.on = w.on; s.q = q; s.m = q.m; } else if (s.m && !s.m.want && S.t - s.m.d0 < DN + mvOf(s.m).x) { const w = wavePure(s.m); s.m.w = w; s.m.wt = S.t; s.u = w.u; s.f = w.f; s.h = w.h; s.tip = w.tip; s.len = w.l; s.slide = w.o; s.big = w.z; s.on = w.on; s.q = null; s.end = w.hand || '*'; } else { s.end = ''; const k = 1 - Math.exp(-dt * 10), g = (v, to) => v + (to - v) * k; s.u = g(s.u, 0); s.f = g(s.f, -167); s.h = g(s.h, 0); s.tip = g(s.tip, 0); s.len = g(s.len, 0); s.slide = g(s.slide || 0, 0); s.big = g(s.big, 1); s.on = g(s.on, 0); s.q = null; }
+    if (SUT.uf) { s.u = SUT.uf[0]; s.f = SUT.uf[1]; s.h = s.tip = 0; s.len = SUT.uf[2] || 0; s.slide = SUT.uf[3] || 0; s.big = 1; s.on = SUT.uf[4] || 0; }
+    if (SUT.pose) { const p = SUT.pose[s.i]; s.u = 24 * clamp(p); s.f = -167 + 175 * p; s.h = s.tip = s.len = s.slide = s.on = 0; s.big = 1; }
+    s.up = clamp(s.u / 24); s.w = clamp((s.f + 167) / 175); SU.side[s.i] = smooth(s.up);
+  }
+  for (const s of SU.arm) {
+    // 跟著身體走：平移取肩膀的，角度和大小取整個身體的，整隻手臂不會被身體的扭動拉歪；最上面幾條貼住帽子下緣
+    const mx = (v) => (s.i ? 2 * Q.mx - v : v), X0 = mx(884), Y0 = 640, p0 = suitMove(X0, Y0), b0 = SUT.still ? [X0, Y0] : body(X0, Y0), bx = SUT.still ? [X0 + 100, Y0] : body(X0 + 100, Y0), by = SUT.still ? [X0, Y0 + 100] : body(X0, Y0 + 100), ex = [(bx[0] - b0[0]) / 100, (bx[1] - b0[1]) / 100], ey = [(by[0] - b0[0]) / 100, (by[1] - b0[1]) / 100];
+    s.z = Math.hypot(ex[0], ex[1]); s.out = (x, y) => { const dx = mx(x) - X0, dy = y - Y0; return [p0[0] + dx * ex[0] + dy * ey[0], p0[1] + dx * ex[1] + dy * ey[1]]; };
+    const code = s.q ? waveNow(s.q.m).hand : s.end === '*' ? '' : s.end || '', use = s.q ? (s.q.m.old && s.q.m.k < 0.42 ? s.q.m.old : s.q.m.T).use : SUT.use || (s.end ? s.use : 'wave'); s.use = use; s.hand = s.w < 0.24 ? 'rest' : code ? HCODE[code] : HSHAPE[use] || use;
+    const t = TOUCH[use], hot = t && s.q?.m.want && s.hand === use, f0 = s.f, l0 = s.len; s.rk = hot ? Math.min(1, (s.rk || 0) + dt * 5) : 0;
+    if (hot) { armRows(s, T, Q); armReach(s, T, Q, t, smooth(s.on) * smooth(s.rk)); s.cf = s.f - f0; s.cl = s.len - l0; } else { const k = Math.exp(-dt * 12); s.cf = (s.cf || 0) * k; s.cl = (s.cl || 0) * k; s.f += s.cf; s.len += s.cl; armRows(s, T, Q); }   // 離開臉的時候，補的角度慢慢退掉
+    const P = s.P, F = s.F || (s.F = new Float32Array(R * C * 2)); for (let r = 0; r < R; r++) { const k = [0, 0.25, 0.6, 0.88][r] ?? 1; for (let o = r * C * 2; o < (r + 1) * C * 2; o += 2) { const q = s.out(P[o], P[o + 1]); if (k < 1) { const v = suitMove(mx(P[o]), P[o + 1]); q[0] = v[0] + (q[0] - v[0]) * k; q[1] = v[1] + (q[1] - v[1]) * k; } F[o] = q[0]; F[o + 1] = q[1]; } }
+    s.V = tubeSub(F, s.V);
+  }
+  return SU;
+}
+const HCODE = { B: 'rise0', D: 'rise1b', E: 'rise1a', F: 'ease', G: 'down1' }, HSHAPE = { wave: 'wave', palms: 'wave', cheer: 'fist', ganba: 'fist' }, HPIC = { clap: 'pray' };
+const fadeA = (w) => 1 - smooth((w - 0.55) / 0.11), fadeB = (w) => smooth((w - 0.35) / 0.3), inFront = (s) => s.w > 0.5;
+const settle = (w) => smooth((w - 0.9) / 0.05);                  // 折到定位：換成跟設定圖一樣的硬邊
+function tubeDown(s, r0, r1, look, al) {                           // 垂手圖。毛衣服有第二張：手離開身體以後，內側換成毛尖
+  const f = TEX[sx('at')] ? 1 - smooth((s.w - 0.012) / 0.05) : 1; if (f < 1) tubeDraw(sx('at'), s, 'uvA', r0, r1, look, al); if (f > 0) tubeDraw(sx('a'), s, 'uvA', r0, r1, look, al * f);
+}
+function armUpper(s, look) {                                       // 垂手圖墊底 → 舉手圖漸入。舉起來以後底層只留被小手臂遮住的外側那一條
+  const T = TB.row, b = fadeB(s.w), k = settle(s.w), u = smooth((s.w - 0.62) / 0.12); if (u < 1) tubeDown(s, 0, T.b1d, look, 1 - u); if (b <= 0) return tubeDown(s, T.b1d, T.b2d, look, 1);
+  tubeDown(s, T.b1d, T.b2d, look, 1 - u); tubeDraw(sx('au'), s, 'uvA', 0, T.b2p, look, smooth((s.w - 0.5) / 0.15)); tubeDraw(sx('bs'), s, 'uvU', 0, T.b2p, look, b); tubeDraw(sx('bu'), s, 'uvU', 0, T.b2d, look, k);
+}
+function armFore(s, look) {
+  const Q = SUIT(), T = TB.row, a = fadeA(s.w), b = fadeB(s.w); tubeDown(s, T.e3, T.lin, look, a); if (s.w < 0.66) tubeDraw(sx('bq'), s, 'uvF', T.e3, T.lin, look, b); tubeDraw(sx('bt'), s, 'uvF', T.e3, T.lin, look, 1 - a); tubeDraw(sx('bf'), s, 'uvF', T.e3, T.lin, look, settle(s.w)); armPix(s, look);
+  suitHand(s, look); tubeDraw(sx('ra'), s, 'uvA', T.w2, T.lin, look, a); tubeDraw(sx('rb'), s, 'uvF', T.w2, T.lin, look, b);
+}
+function handAt(s) {                                               // 手圖上的點 → 畫面。手跟著袖口：手腕藏在袖口裡，擺動時手指慢半拍
+  const Q = SUIT(), H = Q.hand, rest = s.hand === 'rest', M = rest ? H.MA : H.MB, F0 = rest ? TB.A : TB.B, rr = TB.row.rim, rc = TB.row.cp, O0 = F0.S[rr], a0 = F0.psi[rc], O = s.fr[rr], a = s.fr[rc][2], W0 = rest ? TB.restW : H.W, bx = rest ? 0 : H.T[0] - W0[0], by = rest ? 1 : H.T[1] - W0[1], B = Math.hypot(bx, by), sc = (rest ? 1 : 0.86 + 0.14 * smooth((s.w - 0.2) / 0.5)) * s.big, up = rest ? 0 : s.slide || 0;
+  const flat = s.hand === 'pray' || s.hand === 'clap' ? 46 - ((a - a0) * 180) / Math.PI + (s.hand === 'clap' ? -clapGap(s) * 0.25 : 0) : 0;   // 合掌：不管小手臂幾度，手掌都立直
+  const turn = 1 - 0.5 * Math.exp(-(((s.w - 0.24) / 0.09) ** 2)), un = rest ? 1.7 : 1, h = ((rest ? s.h + (SUT.still ? 0 : 2 * Math.sin(S.t * 1.6 + 1 + s.i)) : s.h + flat * smooth(s.on)) * Math.PI) / 180, tip = (s.tip * Math.PI) / 180, c0 = Math.cos(a0), n0 = Math.sin(a0), c = Math.cos(a), n = Math.sin(a);
+  return (x, y) => {
+    const far = ((x - W0[0]) * bx + (y - W0[1]) * by) / B; let q = tip ? armTurn(x, y, [W0[0] + (bx / B) * 186, W0[1] + (by / B) * 186], tip * smooth((far - 124) / 330)) : [x, y]; if (h) q = armTurn(q[0], q[1], W0, h * smooth((far + 10) / (110 * un)));
+    const ex = M[0][0] * q[0] + M[0][1] * q[1] + M[0][2] - O0[0], ey = M[1][0] * q[0] + M[1][1] * q[1] + M[1][2] - O0[1], u = (ex * c0 + ey * n0) * turn * sc, v = (-ex * n0 + ey * c0) * sc * (1 - 0.16 * Math.sin(Math.PI * clamp(s.w)) ** 1.5) - up; return s.out(O[0] + u * c - v * n, O[1] + u * n + v * c); };
+}
+function suitHand(s, look) { const nm = 'suit_h_' + (HPIC[s.hand] || s.hand); if (TEX[nm]) draw(TEX[nm], A.at[nm], { move: handAt(s), n: 14, m: 20, fine: !SUT.rough, ...look }); }
+// 像素塊：都由程式畫，永遠是正方形。[x, y, 角度, 邊長, 顏色, 亮不亮, 編號]
+let SOFTSQ; const softSq = () => { if (!SOFTSQ) { const c = document.createElement('canvas'); c.width = c.height = 20; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(1, 1, 18, 18); SOFTSQ = texture(c); } return SOFTSQ; };   // 邊緣留一格透明，轉斜了也不會有鋸齒
+let GLOWSQ; const glowTex = () => { if (!GLOWSQ) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.shadowColor = '#fff'; g.shadowOffsetX = 200; g.fillStyle = '#fff'; for (const [b, k] of [[9, 1], [12, 1], [26, 0.75]]) { g.shadowBlur = b; g.globalAlpha = k; g.globalCompositeOperation = 'lighter'; g.fillRect(28 - 200, 28, 40, 40); } GLOWSQ = texture(c); } return GLOWSQ; };   // 方形的光：貼著方塊邊緣亮一圈
+function pixDraw(cells, look, hot = 0, halo = 0.85, ink = null) {   // ink：白毛上的字，光改成同色的暈（疊亮在白色上看不見）
+  const T = look.tint || [1, 1, 1], z = SUT.still ? 1 : S.lk > 0 ? 1 + (big.her - 1) * smooth(S.lk) : 1;
+  for (const lit of [1, 0]) for (const [x, y, a, s0, col, on, id] of cells) {
+    if (!on) continue; const s = s0 * z, c = Math.cos(a), n = Math.sin(a), tw = (SUT.still ? 1 : 0.985 + 0.02 * Math.sin(S.t * 2.6 + id * 1.9)) + hot * 0.1, e = s / 2, turn = (px, py) => { const dx = px - x, dy = py - y; return [x + dx * c - dy * n, y + dx * n + dy * c]; };
+    if (lit && ink) draw(glowTex(), [x - s * 1.1, y - s * 1.1, s * 2.2, s * 2.2], { move: turn, n: 1, alpha: (0.3 + hot * 0.2) * (look.alpha ?? 1), tint: ink.map((v, j) => v * T[j]) });
+    else if (lit) { const m = 0.9 + 0.1 * Math.sin(S.t * 2.6 + id * 1.9) + hot * 0.25, c2 = col[0] > 0.7 ? [0.86, 0.03, 0.72] : [0, 0.52, 0.6]; draw(glowTex(), [x - s * 1.2, y - s * 1.2, s * 2.4, s * 2.4], { move: turn, n: 1, additive: true, alpha: halo * m, tint: c2.map((v, j) => v * T[j]) }); }
+    else draw(softSq(), [x - e * 1.111, y - e * 1.111, s * 1.111, s * 1.111], { move: turn, n: 1, ...look, tint: col.map((v, j) => Math.min(1, v * tw) * T[j]) });
+  }
+}
+let HALOSQ; const haloSq = () => { if (!HALOSQ) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), I = g.createImageData(128, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const dx = Math.max(0, Math.abs(x - 63.5) - 19), dy = Math.max(0, Math.abs(y - 63.5) - 19), d = Math.hypot(dx, dy) / 2.9, o = (y * 128 + x) * 4; I.data[o] = I.data[o + 1] = I.data[o + 2] = 255; I.data[o + 3] = 250 * Math.exp(-((d / 3.3) ** 1.25)) * clamp((14.5 - d) / 4); } g.putImageData(I, 0, 0); HALOSQ = texture(c); } return HALOSQ; };   // 光暈：照設定圖量到的衰減，貼邊最濃、八個像素外淡掉
+const quadMap = (p, k) => { const cx = (p[0][0] + p[1][0] + p[2][0] + p[3][0]) / 4, cy = (p[0][1] + p[1][1] + p[2][1] + p[3][1]) / 4; return (u, v) => { const a = (1 - u) * (1 - v), b = u * (1 - v), c = u * v, d = (1 - u) * v; return [cx + (a * p[0][0] + b * p[1][0] + c * p[2][0] + d * p[3][0] - cx) * k, cy + (a * p[0][1] + b * p[1][1] + c * p[2][1] + d * p[3][1] - cy) * k]; }; };
+function pixQuad(cells, look, halo = 0.96) {                       // 設定圖原本的像素塊：每格一張小圖，四個角各自貼在布上，跟著布歪、跟著布轉
+  const T = look.tint || [1, 1, 1], N = SUIT().px;
+  for (const lit of [1, 0]) for (const { p, t, c, on, id, h = 1 } of cells) {
+    if (!on) continue; const w = SUT.still ? 0 : Math.sin(S.t * 2.6 + id * 1.9);
+    if (lit) { const g = c[0] > 0.7 ? [0.7, 0.045, 0.56] : [0.05, 0.45, 0.62]; draw(haloSq(), [0, 0, 1, 1], { move: quadMap(p, 3.2), n: 1, alpha: halo * h * (0.97 + 0.03 * w) * (look.alpha ?? 1), tint: g.map((v, j) => v * T[j]) }); }
+    else draw(TEX[sx('px')], [0, 0, 1, 1], { move: quadMap(p, 1.19), n: 1, uv: [t / N, 0, (t + 1) / N, 1], fine: !SUT.rough, ...look, tint: T.map((v) => v * (1 + 0.025 * w)) });
+  }
+}
+const zigGo = (s) => clamp((s.w - 0.4) / 0.42);
+const quadAt = (s, v, dx = 0) => { const p = tubeAt(s, v.r, v.k), a = tubeAx(s, v.r, v.k), d = a - v.a, c = Math.cos(d) * s.z, n = Math.sin(d) * s.z, x = p[0] + Math.cos(a) * dx, y = p[1] + Math.sin(a) * dx; return v.q.map(([u, w]) => [x + u * c - w * n, y + u * n + w * c]); };   // 整格跟著布轉、移，不跟著布擠
+const hopOf = (id, n) => { const b = (S.t + 1.7) / 3.4, k = (b % 1) * 3.4; return !SUT.still && Math.floor(b) % n === id && k < 0.5 ? (Math.round(Math.sin((k / 0.5) * Math.PI) * 2) / 2) * 0.6 : 0; };   // 偶爾有一格跳開再歸位
+function armPix(s, look) {                                         // 袖子上的方框、像素、舉手後的字
+  const Q = SUIT(), go = Math.max(clamp((s.w - 0.56) / 0.36), s.on), cells = [], n = Q.trio[0].length, m = Q.zig.length;
+  if (!s.i && TEX[sx('box')]) { const b = Q.box, r = b.A[0] + (b.B[0] - b.A[0]) * s.w, c = b.A[1] + (b.B[1] - b.A[1]) * s.w, p = tubeAt(s, r, c), a = tubeAx(s, r, c) - 0.208 - 0.092 * s.w, k = Math.cos(a), t = Math.sin(a), gx = 1.01 - 0.07 * s.w, gy = 1.01 - 0.13 * s.w; draw(TEX[sx('box')], [-b.w / 2, -b.h / 2, b.w, b.h], { move: (x, y) => [p[0] + x * gx * k - y * gy * t, p[1] + x * gx * t + y * gy * k], n: 1, fine: true, ...look }); }
+  Q.trio[s.i].forEach((v, k) => cells.push({ ...v, p: quadAt(s, v, hopOf(k, 7) * 13), on: go < (k + 0.6) / (n + 0.4), id: k }));
+  if (s.i) Q.zig.forEach((v, k) => { if (v.low || !inFront(s)) cells.push({ ...v, p: quadAt(s, v), on: zigGo(s) < (v.o + 0.6) / (m + 0.4), id: k + 3 }); });
+  pixQuad(cells, look); if (go <= 0.02 || !(s.q || SUT.word)) return;
+  const word = SUT.word || S.cuff || WORD_OF[S.pose] || WORD[s.use], r = 14.35, p = tubeAt(s, r, 5); let a = tubeAx(s, r, 5); if (Math.cos(a) < 0) a += Math.PI; const k = Math.cos(a), t = Math.sin(a), W = [];
+  const put = (dx, dy, z, g) => W.push([p[0] + dx * k - dy * t, p[1] + dx * t + dy * k, a, z, Q.ink || [1, 0.56, 0.99], go > (g + 0.5) / 3, W.length + 5]);
+  if (word === 'bars') for (let i = 0; i < 5; i++) { const z = 5.2, h = 1 + Math.round(clamp(RB.beat * 1.7 * (0.75 + 0.35 * Math.sin(S.t * (9 + i * 2.3) + i * 2.1))) * 3.4); for (let y = 0; y < h; y++) put((i - 2) * z * 1.55, (2 - y) * z, z * 0.92, Math.min(2, Math.floor(i * 0.6))); }
+  else if (word) { const wid = [...word].map((ch) => (GLYPH[ch] || ['...'])[0].length), cols = wid.reduce((q, v) => q + v + 1, -1), z = Math.min(4.7, 66 / cols); [...word].forEach((ch, i) => (GLYPH[ch] || []).forEach((row, y) => [...row].forEach((v, x) => { if (v !== 'X') return; const q = wid.slice(0, i).reduce((u, v) => u + v + 1, 0) + x; put((q - (cols - 1) / 2) * z, (y - 2) * z, z * 0.94, Math.min(2, Math.floor((q / cols) * 3))); }))); }
+  pixDraw(W, look, s.q ? Math.max(0, Math.sin((S.t - s.q.m.t0) * 7.2)) * 0.8 : 0, 0.55, Q.ink);
+}
+function zigUpper(s, look) { const Q = SUIT(), m = Q.zig.length; if (s.i && inFront(s)) pixQuad(Q.zig.map((v, k) => ({ ...v, p: quadAt(s, v), on: !v.low && zigGo(s) < (v.o + 0.6) / (m + 0.4), id: k + 3 })), look); }
+// ----- 背帶、包包：一張圖。扣環、三顆方塊、包包都是硬的，只會平移和轉；會彎的只有中間的布和右邊繞到背後那段帶子
+const SDIR = [0.358, 0.934], SSPAN = [[36, 75], [99, 133], [138, 168.5], [173, 206]], SBAG = 224;
+const turnAt = (q, x, y) => { const dx = x - q.c[0], dy = y - q.c[1]; return [q.p[0] + dx * q.k - dy * q.s, q.p[1] + dx * q.s + dy * q.k]; };
+function strapNow() {
+  const Q = SUIT().strap; if (SU.st === S.t && SU.sb) return SU.sb; SU.st = S.t; const [cx, cy] = Q.ring, T = Q.top, q0 = suitMove(cx, cy), u = suitMove(cx - 60, cy), v = suitMove(cx + 60, cy), z = Math.hypot(v[0] - u[0], v[1] - u[1]) / 120, still = SUT.still;
+  const a = Math.atan2(v[1] - u[1], v[0] - u[0]) + (still ? 0 : cap6(RB.bag, 7) * 0.0085 + 0.007 * Math.sin(S.t * 1.3)), sw = still ? [0, 0] : [cap6(RB.strap * 1.5, 7) + cap6(RB.bag * 0.6, 4), cap6(RB.bagy || 0, 6)], bag = { c: Q.ring, p: [q0[0] + sw[0], q0[1] + sw[1]], k: Math.cos(a) * z, s: Math.sin(a) * z };
+  const C = [T, ...Q.seg, Q.ring], M = [suitMove(...T), ...Q.seg.map(([x, y, w]) => { const p = suitMove(x, y); return [p[0] + sw[0] * w, p[1] + sw[1] * w]; }), bag.p];
+  const seg = Q.seg.map((g, i) => { const b = Math.atan2(M[i + 2][1] - M[i][1], M[i + 2][0] - M[i][0]) - Math.atan2(C[i + 2][1] - C[i][1], C[i + 2][0] - C[i][0]); return { a: SSPAN[i][0], b: SSPAN[i][1], c: [g[0], g[1]], p: M[i + 1], k: Math.cos(b) * z, s: Math.sin(b) * z }; }); seg.push({ ...bag, a: SBAG, b: 9999 });
+  return (SU.sb = { seg, bag });
+}
+function strapMove(x, y) {
+  const Q = SUIT().strap, { seg, bag } = strapNow(), v = (x - Q.top[0]) * SDIR[0] + (y - Q.top[1]) * SDIR[1], mix = (a, b, w) => [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w];
+  if (x > 1022 || v >= SBAG) { const w = smooth((x - 1169) / 24), R = turnAt(bag, x, y); return w > 0 ? mix(R, suitMove(x, y), w) : R; }
+  let lo = null, a0 = 8; for (const q of seg) { if (v < q.a) { const w = clamp((v - a0) / (q.a - a0)); return mix(lo ? turnAt(lo, x, y) : suitMove(x, y), turnAt(q, x, y), w); } if (v <= q.b) return turnAt(q, x, y); lo = q; a0 = q.b; }
+  return turnAt(bag, x, y);
+}
+// ----- 包包上的貓：細亮線。眼睛、嘴巴照她的狀態換，自己會眨眼、左右看。畫在小畫布上，整張跟著包包硬轉
+const CATL = [[1159, 570], [1166.6, 567.2], [1169, 571.8], [1175.4, 571.2], [1177, 575.4], [1212.2, 562.7], [1211.4, 558.1], [1216.4, 555.6], [1215.9, 551], [1223, 549], [1235.6, 582.6], [1231.2, 584.8], [1232, 586.9], [1227.8, 586.6], [1229.8, 592.4], [1182, 608.4], [1180.3, 603], [1171.9, 605.1]];
+const BCAT_FACE = { smile: ['happy', 'w'], laugh: ['happy', 'open'], happy: ['happy', 'w'], star: ['star', 'open'], love: ['love', 'w'], surprise: ['wide', 'open'], shock: ['wide', 'open'], angry: ['angry', 'frown'], rage: ['angry', 'open'], sad: ['cry', 'frown'], cry: ['cry', 'frown'], worry: ['cry', 'flat'], sleepy: ['shut', 'flat'], smug: ['open', 'w'], focus: ['angry', 'flat'], wry: ['shut', 'w'], holdlaugh: ['happy', 'w'], mischief: ['open', 'w'] };
+const CATB = { x: 1140, y: 530, w: 112, h: 96, z: 1.3 };
+function suitCat(look) {
+  const Q = SUIT().cat, B = CATB, want = BCAT_FACE[S.cat] || BCAT_FACE[S.expr || POSE_FACE[S.pose] || ARM_FACE[S.pose]] || (S.gaze === 'happy' ? BCAT_FACE.happy : null) || ['open', 'flat'], t = S.t + 0.35, bl = !SUT.still && ((t % 4.3 < 0.13) || (t % 4.3 > 0.26 && t % 13 < 0.4 && t % 4.3 < 0.38)), gz = SUT.still ? 0 : Math.sin(S.t * 0.7) > 0.75 ? 1 : Math.sin(S.t * 0.7) < -0.8 ? -1 : 0;
+  let [e, mo] = want, lv = 0; if (e === 'open' && bl) e = 'shut'; if (S.talk && RB.beat > 0.16 && mo !== 'frown') { mo = 'talk'; lv = 1 + Math.round(clamp(RB.beat * 1.5) * 2); } const eg = e === 'open' ? gz : 0, key = [e, mo, eg, lv].join();
+  if (!SU.cc) { SU.cc = document.createElement('canvas'); SU.cc.width = B.w * B.z; SU.cc.height = B.h * B.z; }
+  if (SU.ck !== key) {
+    SU.ck = key; const g = SU.cc.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, SU.cc.width, SU.cc.height); g.setTransform(B.z, 0, 0, B.z, -B.x * B.z, -B.y * B.z); g.lineJoin = 'miter'; g.lineCap = 'butt';
+    const line = (p, w = 2.7, close) => { g.lineWidth = w; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); g.stroke(); }, rect = (x, y, w, h) => g.fillRect(x - w / 2, y - h / 2, w, h);
+    const ink = () => {
+      line(CATL, 2.5, true);
+      const at = (x, y, f) => { g.save(); g.translate(x, y); g.rotate(Q.a); g.translate(eg * 3, 0); f(); g.restore(); }, eye = (x, y, r) => at(x, y, () => {
+        if (e === 'open') { g.globalAlpha = 0.8; rect(0, 0, 10, 6.9); } else if (e === 'shut') rect(0, 1.5, 11, 2.6); else if (e === 'happy') line([[-6, 3], [0, -3], [6, 3]], 2.8); else if (e === 'wide') { rect(0, 0, 10, 10); g.clearRect(-2.4, -2.4, 4.8, 4.8); }
+        else if (e === 'cry') { rect(0, -2.6, 11, 2.6); rect(0, 3, 3.2, 8.4); } else if (e === 'angry') { g.beginPath(); g.moveTo(r ? 6 : -6, -4.5); g.lineTo(r ? 6 : -6, 4); g.lineTo(r ? -6 : 6, 4); g.lineTo(r ? -6 : 6, 1.2); g.closePath(); g.fill(); }
+        else if (e === 'love') { g.beginPath(); g.moveTo(0, 5.5); g.lineTo(-6, -0.5); g.lineTo(-6, -3); g.lineTo(-3.4, -4.6); g.lineTo(0, -2); g.lineTo(3.4, -4.6); g.lineTo(6, -3); g.lineTo(6, -0.5); g.closePath(); g.fill(); }
+        else if (e === 'star') { g.beginPath(); for (let i = 0; i < 8; i++) { const q = (i * Math.PI) / 4, m = i % 2 ? 2.2 : 6.4; g[i ? 'lineTo' : 'moveTo'](Math.sin(q) * m, -Math.cos(q) * m); } g.closePath(); g.fill(); } });
+      eye(1182.7, 588.7, 0); eye(1216.8, 577.4, 1);
+      at(1202.5, 590.8, () => { if (mo === 'flat') { g.save(); g.shadowBlur = 0; g.fillStyle = 'rgba(224,212,255,.4)'; rect(0, 0, 20.4, 6.6); g.restore(); } else if (mo === 'w') line([[-8, -2], [-4, 2.4], [0, -2], [4, 2.4], [8, -2]], 2.5); else if (mo === 'open') rect(0, 1, 11, 8); else if (mo === 'talk') rect(0, 0.6, 11, 2.2 + lv * 2.2); else line([[-7, 3], [0, -2.4], [7, 3]], 2.5); });
+    };
+    g.strokeStyle = g.fillStyle = 'rgba(190,220,255,.75)'; g.shadowColor = 'rgba(150,200,255,1)'; for (const b of [10, 5, 5, 5]) { g.shadowBlur = b * B.z; ink(); } g.shadowBlur = 0; g.strokeStyle = g.fillStyle = 'rgba(250,253,255,.95)'; ink(); SU.ct = texture(SU.cc, SU.ct);
+  }
+  const k = Q.k; draw(SU.ct, [Q.at[0] + (B.x - 1197.9) * k, Q.at[1] + (B.y - 580.1) * k, B.w * k, B.h * k], { move: (x, y) => turnAt(strapNow().bag, x, y), n: 2, tint: look.tint, alpha: look.alpha });
+}
+// ----- 胸前螢幕：一顆一顆的燈。ERROR 照設定圖的點，其他字用細一點的燈排出來，太長就跑馬燈
+const LEDF = { E: ['XXXX', 'X...', 'X...', 'XXXX', 'X...', 'X...', 'XXXX'], R: ['XXX.', 'X..X', 'X..X', 'XXX.', 'X..X', 'X..X', 'X..X'], O: ['.XXX.', 'X...X', 'X...X', 'X...X', 'X...X', 'X...X', '.XXX.'] }, LEDX = [8.9, 29.5, 51.8, 73.8, 96.4], LEDY = [6.9, 11.4, 15.6, 19.6, 23.8, 27.9, 32.1];
+function suitLed() {
+  const Q = SUIT().led, [text, color] = S.badge, since = S.t - S.badgeAt, z = 2.4, err = text === 'ERROR', jit = SUT.still ? 0 : err ? (S.t % 1.7 < 0.1 ? (Math.floor(S.t / 1.7) % 2 ? 1 : -1) : 0) : 0, p = 2.12, cols = Math.floor((118.5 - 5) / p), rows = 16;
+  if (!SU.lc) { SU.lc = document.createElement('canvas'); SU.lc.width = 118.5 * z; SU.lc.height = 39 * z; SU.lw = document.createElement('canvas'); }
+  if (!err && SU.lt !== text) { SU.lt = text; const c = SU.lw, g = c.getContext('2d', { willReadFrequently: true }), f = '900 15px "Noto Sans TC",sans-serif'; g.font = f; c.width = Math.max(1, Math.ceil(g.measureText(text).width)); c.height = rows; g.font = f; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(text, 0, rows / 2 + 0.5); SU.ld = g.getImageData(0, 0, c.width, rows); }
+  const wd = err ? 0 : SU.ld.width, off = wd <= cols ? -Math.floor((cols - wd) / 2) : Math.floor(since * 24) % (wd + cols) - cols, key = [text, color, jit, off].join('|');
+  if (SU.lk !== key) {
+    SU.lk = key; const g = SU.lc.getContext('2d'); g.setTransform(z, 0, 0, z, 0, 0); g.clearRect(0, 0, 118.5, 39); const dot = [], add = (x, y, r) => dot.push([x, y, r]);
+    if (err) [...text].forEach((ch, i) => LEDF[ch].forEach((row, y) => [...row].forEach((v, x) => { if (v === 'X') add(LEDX[i] + x * (ch === 'O' ? 3.75 : 4.4) + jit * 4.4, LEDY[y], 2.15); })));
+    else for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const q = x + off; if (q >= 0 && q < wd && SU.ld.data[(y * wd + q) * 4 + 3] > 110) add(3.6 + x * p, 3.6 + y * p, 1.02); }
+    const hex = (c, q, w) => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return `rgb(${v.map((n) => Math.round(n * q + (255 - n * q) * w)).join()})`; }, ring = color === '#ff4a4a' ? '#ff2630' : color, all = (k) => { g.beginPath(); for (const [x, y, r] of dot) { g.moveTo(x + r * k, y); g.arc(x, y, r * k, 0, 7); } g.fill(); };
+    g.globalAlpha = 1; const pg = g.createLinearGradient(0, 0, 0, 39); pg.addColorStop(0, 'rgba(8,2,5,.72)'); pg.addColorStop(0.5, 'rgba(14,3,7,.5)'); pg.addColorStop(1, 'rgba(6,1,3,.72)'); g.fillStyle = pg; g.fillRect(0, 0, 118.5, 39); g.fillStyle = g.shadowColor = hex(ring, 0.6, 0); g.globalAlpha = 0.6; for (const b of [14, 7, 3.5]) { g.shadowBlur = b * z; all(0.95); } g.globalAlpha = 1; g.fillStyle = g.shadowColor = ring; g.shadowBlur = 0.9 * z; all(1); g.fillStyle = g.shadowColor = hex(ring, 1, err ? 0.3 : 0.45); g.shadowBlur = 0.9 * z; all(0.5); g.shadowBlur = 0; SU.lx = texture(SU.lc, SU.lx);
+  }
+  draw(SU.lx, [Q.x, Q.y, Q.w, Q.h], { move: suitMove, n: 6, m: 3 });
+}
+// ----- 照順序畫：身體 → 螢幕、胸口三格 → 左手 → 背帶包包 → 右手；抬起來的小手臂等頭髮畫完再畫（suitFront）
+function suitBody(look) {
+  const Q = SUIT(), [L, R] = suitState().arm; draw(TEX[sx('body')], A.at[sx('body')], { move: suitMove, n: 48, m: 84, fine: !SUT.rough, ...look }); suitLed();
+  pixQuad(Q.chest.map((v, k) => { const p = v.q.map(([x, y]) => suitMove(x, y)), h = hopOf(k, 5) * 12; if (h) for (const c of p) c[0] += h; return { ...v, p, on: 1, id: k + 11 }; }), look);
+  for (const s of [L, R]) { const k = s.i ? 'R' : 'L', dn = 1 - smooth(s.w / 0.5), up = smooth((s.up - 0.1) / 0.75); for (const [n, a] of [['sd' + k, dn], ['su' + k, up]]) if (a > 0.004 && TEX[sx(n)] && !SUT.skip?.includes(n)) draw(TEX[sx(n)], A.at[sx(n)], { move: suitMove, n: 14, m: 30, fine: !SUT.rough, ...look, alpha: a * (look.alpha ?? 1) }); }   // 袖子壓在身體旁的影子、舉手時腋下的折痕
+  if (!SUT.still) draw(haloTex(), [1015, 510, 36, 23], { move: suitMove, n: 2, additive: true, alpha: 0.35 + 0.3 * Math.sin(S.t * 2.4), tint: [0.4, 0.95, 1] });
+  armUpper(L, look); if (!inFront(L)) armFore(L, look);
+  if (!SUT.skip?.includes('bagsh')) for (const q of [0.45, 0.75, 1.05]) draw(TEX[sx('bag')], A.at[sx('bag')], { move: (x, y) => { const p = strapMove(x, y), k = smooth((x - 975) / 40) * smooth((y - 745) / 40); return [p[0] - (3 - 1.5 * k) * q, p[1] + (3 + 7 * k) * q]; }, n: 60, m: 64, tint: [0, 0, 0], add: (Q.cast || [0, 0, 0]).slice(0, 3), alpha: (Q.cast?.[3] ?? 0.17) * (look.alpha ?? 1) });   // 背帶、包包落在衣服上的影子
+  draw(TEX[sx('bag')], A.at[sx('bag')], { move: strapMove, fine: !SUT.rough, ...look, n: 90, m: 96 }); suitCat(look);
+  if (!SUT.still) Q.strap.seg.slice(1).forEach(([x, y], i) => { const v = Math.max(0, Math.cos((S.t * 1.6 - (2 - i) / 3) * 6.283)) ** 3 * 0.42 + (S.talk ? 0.14 : 0), p = turnAt(strapNow().seg[i + 1], x, y); if (v > 0.02) draw(haloTex(), [p[0] - 30, p[1] - 30, 60, 60], { n: 1, additive: true, alpha: v, tint: [[1, 0.42, 0.85], [0.5, 0.72, 1], [0.35, 0.9, 1]][i] }); });
+  armUpper(R, look); zigUpper(R, look); if (!inFront(R)) armFore(R, look);
+}
+function suitFront(look) { for (const s of suitState().arm) if (inFront(s)) armFore(s, look); }
+const suitOn = () => SUIT() && armsUp().every(jointWave);
+const jointWave = (q) => q && JOINT[q.i].has(q.m.T?.use) && SUIT();
+// 還沒有專屬手勢的 8 種整張姿勢：新身體用最接近的手勢演，才不會一瞬間跳回舊衣服（12-28）
+Object.assign(ARMS, { arms: {}, hold: ARMS.pray, detective: ARMS.think, cool: ARMS.thumb, head: ARMS.fluster, cheeks: ARMS.pray, tehe: ARMS.peace, panic: ARMS.fluster });
+const WORD_OF = { hold: '♥♥', cheeks: '♥♥', tehe: '^_^' }, EDGE_DO = {};
+const atEdge = () => S.edge ?? (!PET_ONLY && (S.lk > 0.5 || S.layout === 'news'));   // 她貼著畫面右緣：直播的大螢幕版面自動算，節目自己排版的用 LAB.S.edge 指定
+const edgePose = (P) => (!P || !atEdge() || micUp() || !SUIT() ? P
+  : (EDGE_DO[S.pose] ||= P.L && P.R && !TOUCH[P.L.use] ? { L: P.L } : P.R && !P.L && ['peace', 'ganba'].includes(P.R.use) ? { L: P.R } : P));
+const BOUNCE = { cheer: [8, 6], ganba: [6, 6], thumb: [4, 4], wait: [4, 5], point: [4, 5], pray: [3, 4], clap: [4, 7.5] };   // 用力的動作：整個身體一起往上彈 [幾點, 多快]
+const wholeNow = () => (suitRig() ? armsUp()[0]?.w : null);
+function rigBody(R, look) {
+  const a = armsUp(); if (!a.length) draw(TEX['body' + R.s], A.at['body' + R.s], { move: bodyMove, n: 28, m: 18, ...look }); else draw(TEX['wh_' + a[0].w + R.s], A.at['wh_' + a[0].w + R.s], { move: bodyMove, n: 44, m: 36, ...look });
+}
+function rigArms(R, look) {                                        // 手與前臂的前層：跟整張身體同一張圖、同一張網格，只是畫在帽繩、頭髮前面
+  const a = armsUp(); for (const q of a) { const nm = 'af' + q.k + '_' + q.w + R.s; const hn = 'ah' + q.k + '_' + q.w + R.s, o = { n: 44, m: 36, ...look }; if (TEX[nm]) draw(TEX[nm], A.at[nm], { move: bodyMove, ...o }); if (TEX[hn]) draw(TEX[hn], A.at[hn], { move: handMove(q), ...o }); }
+}
 // 眉毛自己一層（12-28）：所有表情圖都沒有眉毛，由這裡照 A.brows 的形狀畫，任何表情都能配任何眉毛，換表情時眉形滑過去。
 // S.brow＝指定眉毛（表情名稱，或 '左|右' 兩邊不同，例如 'angry|worry'）；沒指定就用那張表情自己的眉毛。
 // 說話有力就抬、眨眼和笑會跟著動，歪頭時一高一低。平常的臉另外要 brow_hair（瀏海髮線蓋在眉毛上，只跟著頭動）
@@ -1545,14 +1958,16 @@ function drawBodyFx(g) {                                        // 胸牌字、�
   g.clearRect(0, 0, W, H);
   LURE.on = false;
   if (newsWear()) { lamp(g, 1046, 527, 16, 10, 0, '#7ff6ff', 0.5 + 0.5 * Math.sin(S.t * 2.4)); return; }   // 西裝和背心沒有胸牌、帽繩、背帶
+  const now = wholeNow(), plain_ = now === 'pray' || now === 'clap';   // 合掌、拍手：名牌、背帶照原圖，手才會在它們前面
   const [text, color] = S.badge, bx = 999, by = 601, bw = 93, bh = 30, since = S.t - S.badgeAt;
-  g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip(); g.font = '900 20px "Noto Sans TC",sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  if (!plain_) { g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip(); g.font = '900 20px "Noto Sans TC",sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
   const w = g.measureText(text).width, x = w <= bw - 6 ? bx + (bw - w) / 2 : bx + bw - ((since * 62) % (w + bw));
-  g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 9; const jit = since < 0.25 || (text === 'ERROR' && S.t % 1.7 < 0.12) ? rnd(-6, 6) : 0; g.fillText(text, x + jit, by + bh / 2 + 1); g.restore();
+  g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 9; const jit = since < 0.25 || (text === 'ERROR' && S.t % 1.7 < 0.12) ? rnd(-6, 6) : 0; g.fillText(text, x + jit, by + bh / 2 + 1); g.restore(); }
   const lamps = [[964, 644, '#ff7ae8'], [978, 670, '#8cd8ff'], [993, 697, '#66f0ff']];
-  lamps.forEach(([x, y, c], i) => lamp(g, x, y, 30, 23, -0.46, c, Math.max(0, Math.cos((S.t * 1.6 - (2 - i) / 3) * 6.283)) ** 3 + (S.talk ? 0.35 : 0)));
+  if (!plain_) lamps.forEach(([x, y, c], i) => lamp(g, x + (suitRig() ? sway(x, y) : 0), y, 30, 23, -0.46, c, Math.max(0, Math.cos((S.t * 1.6 - (2 - i) / 3) * 6.283)) ** 3 + (S.talk ? 0.35 : 0)));
   lamp(g, 1046, 527, 16, 10, 0, '#7ff6ff', 0.5 + 0.5 * Math.sin(S.t * 2.4));
-  drawCords(g, CORDS.map((c, i) => [i, ...c]));
+  const show_ = { pray: [1, 1], clap: [0, 1], think: [1, 0], whisper: [1, 0], point: [1, 0] }[now];   // 被手臂擋住的帽繩不畫
+  drawCords(g, CORDS.map(([x, y, len, ...c], i) => [i, x, y, plain_ ? len - 64 : len, ...c]).filter(([i]) => !show_ || show_[i]));
 }
 // 姿勢圖上都沒有畫帽繩（12-27 四套補齊）：看得到繩孔的那幾條才畫 [左, 右]，被手臂擋住的不畫
 const POSE_CORDS = { cheer: [1, 1], head: [1, 1], peace: [1, 1], arms: [1, 1], panic: [1, 1], cool: [1, 1], wait: [1, 1], detective: [1, 0], point: [1, 0], think: [1, 0], cheeks: [0, 0], hold: [0, 0], pray: [1, 1], wave: [1, 1], clap: [0, 0], tehe: [1, 0], wipe: [1, 0], ganba: [1, 1] };
@@ -1595,7 +2010,7 @@ function bars(g, front) {
 }
 function frame(dt) {
   S.t += dt;
-  if (S.layout !== 'news') S.wear = '';
+  if (S.layout !== 'news') { if (PET_ONLY && S.wear) S.mic = S.wear === 'reporter'; S.wear = ''; }   // 直式片（film.cjs）用 S.wear 標示連線鏡頭，麥克風是片子自己畫的
   for (let i = timeline.length - 1; i >= 0; i--) if (timeline[i].t <= S.t) { const [e] = timeline.splice(i, 1); e.fn(); }
   // 彈簧、眨眼、眼神、嘴型
   S.ant.v += (-60 * S.ant.k - 4 * S.ant.v) * dt; S.ant.k += S.ant.v * dt; S.head.v += (-30 * S.head.a - 6 * S.head.v) * dt; S.head.a += S.head.v * dt;
@@ -1624,11 +2039,11 @@ function frame(dt) {
 
   // 招式原地演；只有偵探模式回到大版面，演完再切回來
   if (BIG_LAYOUTS.has(S.layout)) { shown = S.layout; big = SETS[shown]; }
-  const want = BIG_LAYOUTS.has(S.layout) && !(S.t < S.solo) ? 1 : 0; S.lk = clamp(S.lk + (want - S.lk) * Math.min(1, dt * 9));
+  const want = BIG_LAYOUTS.has(S.layout) && !(S.t < S.solo) ? 1 : 0; S.lk = clamp(S.lk + (want - S.lk) * Math.min(1, dt * 9)); seatStep(dt);
   $('bubble').classList.toggle('story', want === 1); $('bubble').classList.toggle('chat', want !== 1); $('bubble').dataset.lay = S.layout;
   const sh = Math.min(S.shake, 1) * 14; S.sx = sh ? rnd(-sh, sh) : 0; S.sy = sh ? rnd(-sh, sh) * 0.6 : 0;
   updateLight(dt); updateCam(dt); vpStep(dt);
-  gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, PET_ONLY ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.viewport(0, 0, CW, CHT); gl.clearColor(0, 0, 0, PET_ONLY ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
   // 房間
   const voice = S.talk && S.mouth !== 'closed' ? 0.25 : 0;
   const closeA = closeOn() ? clamp((CAM.z - 1) / 0.15) : 0;    // 特寫背景蓋上來的程度
@@ -1651,8 +2066,8 @@ function frame(dt) {
   camWorld = false;
   // 她
   const look = { add: S.add, tint: S.room === 'new' ? S.tint.map((v, i) => v * LIGHT.her[i]) : S.tint };
-  const poseImg = S.pose && worn('pose_' + S.pose), noPose = S.hat || newsWear() || reporting() || (S.outfit && poseImg === 'pose_' + S.pose);
-  const face0 = noPose ? S.expr || POSE_FACE[S.pose] : S.expr, eyesOnly = face0 === 'smile' ? 'happy' : justSpoke(0.3) ? SPEAK_EYES[face0] : null;   // smile＝笑眼配一般嘴，看劇情開心時用，不吐舌
+  const poseImg = S.pose && worn('pose_' + S.pose), AR = suitRig(), noPose = S.hat || newsWear() || reporting() || (AR && ARMS[S.pose]) || (S.outfit && poseImg === 'pose_' + S.pose) || (S.pose && !A.at[poseImg]);   // 這套衣服沒有這張姿勢圖：身體照舊，只換臉
+  const face0 = noPose ? S.expr || (AR && ARM_FACE[S.pose]) || POSE_FACE[S.pose] : S.expr, eyesOnly = face0 === 'smile' ? 'happy' : justSpoke(0.3) ? SPEAK_EYES[face0] : null;   // smile＝笑眼配一般嘴，看劇情開心時用，不吐舌
   const expr = eyesOnly ? null : face0;
   const speaking = S.t - S.talkedAt < 2.5;   // 講完先合著嘴，過一下才回到原本的表情
   const stretch = (key, move) => {
@@ -1681,9 +2096,10 @@ function frame(dt) {
     }
   }
   else {
-    draw(TEX[worn('body')], A.at[worn('body')], { move: body, n: 8, ...look });
+    if (AR) { rigStep(); if (suitOn()) suitBody(look); else rigBody(AR, look); } else draw(TEX[worn('body')], A.at[worn('body')], { move: body, n: 8, ...look });
     if (newsWear() === 'reporter') { const [ox, oy] = A.at.body_reporter; for (const [x, y, w] of [[196.5, 83.5, 52], [268, 209.5, 47]]) draw(gnnTex(), [ox + x - w / 2, oy + y - w * 0.465, w, w * 0.93], { move: body, n: 4, ...look }); }   // 麥克風牌、記者證
-    drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: body, n: 8 });
+    const suit = AR && suitOn(); if (suit) LURE.on = false; else { drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: AR ? chestMove : body, n: AR ? 24 : 8 }); }
+    if (AR && !suit) rigArms(AR, look); if (suit && SUT.nohead) { suitFront(look); return; }
     halos();
     const part = (name) => draw(TEX[name], A.at[name], { move: rig ? headFast : headMove, n: rig ? (/^(head|hair_(cap|rest))/.test(name) ? 32 : 14) : name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
     const st = expr || (eyesOnly ?? eyes), rig = A.hair && worn('head') === 'head' && TEX['face_' + st] && TEX.head_bare;   // 有分好層的臉才用會擺動的頭髮
@@ -1704,6 +2120,7 @@ function frame(dt) {
       stretch(expr, headMove);
     } else if (own) part('mouth_cut_' + ((expr === 'cry' || expr === 'happycry') && S.mouth === 'a' ? 'e' : SMALL_MOUTH.has(expr) ? { a: 'o', e: 'o', i: 'u' }[S.mouth] || S.mouth : S.mouth));   // 快哭時不張大嘴笑
     else if (S.mouth !== 'closed') part('mouth_' + S.mouth);
+    if (suit) suitFront(look); else if (AR) rigArms(AR, look);
   }
   if (PET_ONLY) return;
   // 前景
@@ -1714,9 +2131,8 @@ function frame(dt) {
   if (S.layout === 'news') { if (!(closeA > 0)) newsDesk(g); if (reporting() && !newsWear()) micHand(g); if (!(closeA > 0) || reporting()) newsHud(g); }
   if (closeA > 0 && !reporting()) closeupHud(g, closeA);
   FX = FX.filter((e) => S.t < e.start + e.dur);
-  const lk = smooth(S.lk), hz = 1 + (big.her - 1) * lk, hx = 1025 + (1272 - 215 * big.her - 1025) * lk;   // 跟 body() 同一組縮放
   for (const e of FX) if (S.t >= e.start) {
-    g.save(); if (e.where === 'her') { camCanvas(g); if (lk > 0) { g.translate(hx, 722 + 2 * lk); g.scale(hz, hz); g.translate(-1025, -722); } }
+    g.save(); if (e.where === 'her') { camCanvas(g); g.translate(SEAT.x, SEAT.y); g.scale(SEAT.z, SEAT.z); g.translate(-1025, -722); }
     e.draw(g, S.t - e.start, e.start + e.dur - S.t); g.restore();
   }
   vpDraw(g);                                                     // 觀眾特效在最上層
@@ -2225,21 +2641,23 @@ const suitOf = (n) => Object.keys(WEAR).find((o) => o && new RegExp(`_${o}(_nm)?
 const needed = (n) => {
   if (n === 'mouth_hold_xmas') return true;                      // 每套衣服閉嘴微笑都用這張
   const suit = suitOf(n);
-  if (PET_ONLY && !/^(body|head|hair_|face_|lash_|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n)) return false;   // 桌寵只要角色的圖
+  if (PET_ONLY && !/^(suit_|body|head|hair_|face_|lash_|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n)) return false;   // 桌寵只要角色的圖
   if (!window.LAB_LEAN) return true;
   if (suit && suit !== S.outfit) return false;
+  if (/^suit_h_/.test(n) && !A.suit?.[S.outfit || 'plain']) return false;   // 手：有做新身體的衣服共用
   if (!PET_ONLY) return true;
   if (/^body_(anchor|reporter)/.test(n) || (/^head_(?!bare$|ant$|ahoge$)/.test(n) && !suit)) return false;
   if (A.hair && !A.img['head_' + S.outfit] && /^(expr|eyes)_/.test(n) && A.img[n.replace(/^(expr|eyes)_/, 'face_')]) return false;   // 有分層的臉就不載舊的整張表情；帽子連著頭的衣服（聖誕裝）還要用
+  if (A.suit?.[S.outfit || 'plain'] && ARMS[(n.match(/^pose_([a-z]+)/) || [])[1]]) return false;   // 手會動的衣服，這些姿勢不用整張圖
   const nm = n.endsWith('_nm') ? '_nm' : '', worn = `${n.slice(0, n.length - nm.length)}_${S.outfit}${nm}`;
-  return !(S.outfit && !suit && /^(body$|head$|pose_|mouth_)/.test(n) && A.img[worn]);   // 有這套衣服的版本，就不載平常的
+  return !(S.outfit && !suit && /^((body|head)$|pose_|mouth_)/.test(n) && A.img[worn]);   // 有這套衣服的版本，就不載平常的
 };
 const names = Object.keys(A.img).filter(needed);
 let pending = names.length;
 function start() {
   dotTex = texture(DOT);
   let last = performance.now();
-  window.LAB = { live: liveApi, brow, hair: HAIR, locks: LOCKS, cheek: (n, sec = 3) => { CHEEK.want = PIX[n] ? n : null; CHEEK.until = S.t + sec; }, outfit: (name = '', inNews = !!S.newsOwn) => { S.outfit = name; S.newsOwn = inNews; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+  window.LAB = { sit: (sec = 10) => { SEAT.until = S.t + sec; }, seat: SEAT, suit: { state: suitState, at: tubeAt, on: suitOn }, live: liveApi, brow, pose, arms: Object.keys(ARMS), rb: RB, hair: HAIR, locks: LOCKS, cheek: (n, sec = 3) => { CHEEK.want = PIX[n] ? n : null; CHEEK.until = S.t + sec; }, outfit: (name = '', inNews = !!S.newsOwn) => { S.outfit = name; S.newsOwn = inNews; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
   const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   window.dispatchEvent(new Event('lab-ready'));
