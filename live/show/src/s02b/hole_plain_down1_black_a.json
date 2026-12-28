@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_555d4e95f5444295c763e0be",
+ "prompt": "Edit reference image 1, one layer of a 2D puppet: a raised arm in a loose black hoodie sleeve. The sleeve, from the fleece cuff down to the elbow, becomes exactly the sleeve of reference image 2, in the same place, size and drawing: the cuff, the first white fleece band, the small white fleece square outline, the second white fleece band and the rounded black elbow. The hand, its pose, its fingers, its size and its position stay exactly the same as in image 1. There are no pink pixels. The black cloth is soft matte cotton fleece, nearly even charcoal black, the same darkness as the sleeve in reference image 1, with only two or three faint, blurred, slightly darker folds. The background is one flat solid pure blue #0000FF, with no blue on the clothes, no glow and no shadow on the background, no text. ",
+ "refs": [
+  "hole_fore_down1_black_c.png",
+  "hole_fore_plain_black_a.png"
+ ]
+}

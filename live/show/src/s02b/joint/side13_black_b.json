@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_7dc1a0a4d42f2ee8cd1bcc5c",
+ "prompt": "Edit reference image 1, a headless clothing layer for a 2D puppet. Reference image 2 is the approved design sheet of the same hoodie. The whole upper arm at the left side of image 1, with its white fluffy band, is on another layer and is gone. What it had covered is painted as in the design sheet: the side of the loose hoodie body under the raised arm, from the crossbody strap outward to the left, ending in one smooth outline that goes down from under the hood to the bottom edge. The cloth is soft matte charcoal black fleece hanging smoothly from the shoulder, with quiet painted shading: a darker soft shadow just under the armpit, a slightly lighter violet-grey tone further down, and one or two long, gentle, blurred drag folds that hang down from the armpit. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "open_black_b.png",
+  "sheet_black_a.png"
+ ]
+}

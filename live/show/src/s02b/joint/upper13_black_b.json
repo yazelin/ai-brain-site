@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_2d252f05309b29a06e0a8c57",
+ "prompt": "Reference image 2 is the approved design sheet of a black winter hoodie: at the left the sleeve hangs down, at the right the same sleeve is bent for a wave. Reference image 1 shows where the upper arm of the waving pose sits. Draw one single layer for a 2D puppet: only the upper arm piece of that sleeve in the waving pose, from the shoulder to the rounded elbow, in the same place, size and angle as the upper arm in image 1. The forearm, hand, hood, strap, body and everything else are on other layers and are gone; only flat blue background is there. It is a wide, soft, roomy cloth tube, tailored like the sleeve in image 2: smooth, evenly rounded cloth from the shoulder over the white fluffy band to the elbow. The one white fluffy band runs around the arm like a ring, as in image 1. The only folds are two short, soft, curved folds that follow the round elbow at its inner lower side, as at the inside of the bent elbow in image 2. The shoulder end is a plain smooth rounded cap reaching a little further up under the hood. No pink pixels and no square on this piece. Soft matte charcoal black fleece with a slightly lighter violet-grey tone along the outer edge, thin continuous dark outline all around, the same drawing style as the reference images. The background is one flat solid pure blue #0000FF, with no blue on the clothes, no glow and no shadow on the background, no text. ",
+ "refs": [
+  "open_black_b.png",
+  "sheet_black_a.png"
+ ]
+}

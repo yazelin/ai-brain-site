@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_fd7f86cf771f0d860bf32b16",
+ "prompt": "Edit reference image 1, a headless clothing layer for a 2D puppet. Every small glowing square pixel, pink or cyan, on the chest and on the sleeves is gone, together with its glow; there is only the plain black cloth. The red sign on the chest keeps its metal frame, and its screen is switched off: an empty, flat, very dark screen with no letters and no red light. The pixel cat print, the strap, the buckle, the three glass cubes and the bag stay. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "side13_black_b.png"
+ ]
+}

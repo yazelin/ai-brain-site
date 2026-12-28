@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_96b9544191c39c9dd22b29f1",
+ "prompt": "Edit reference image 1, one layer of a 2D puppet: a raised arm in a loose black hoodie sleeve. Reference image 2 is the approved design sheet of this hoodie. The sleeve gets the decoration of the raised forearm in the right drawing of image 2, in the same order from the cuff down to the elbow: the white fluffy cuff, plain black cloth, a white fluffy band, black cloth with one small white fluffy square outline toward the left side, a second white fluffy band, and the rounded black elbow. There are no pink pixels. The hand, its fingers, the cuff, the outline of the sleeve, the angle, size and position stay exactly the same as in image 1. The black cloth is soft matte cotton fleece, nearly even charcoal black, the same darkness as the sleeve in image 1, with only two or three faint, blurred, slightly darker folds. The background is one flat solid pure blue #0000FF, with no blue on the clothes, no glow and no shadow on the background, no text. ",
+ "refs": [
+  "hole_fore_soft_black_c.png",
+  "sheet_black_a.png"
+ ]
+}
