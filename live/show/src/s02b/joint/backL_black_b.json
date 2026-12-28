@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_f65f129e61c5f960cd7f5021",
+ "prompt": "Edit reference image 1, a headless clothing layer for a 2D puppet. Take away only the front part of the raised arm at the left side of the picture: the forearm sleeve that stands upright in front, its cuff and its hand. They are on another layer. Paint what is behind them, as a seamless continuation of what is visible right beside them: the upper arm behind the forearm keeps exactly the visible part, curve, fluffy band and folds of image 1, and that same band and the same black fabric simply run on a little further outward behind the place of the forearm, ending in a soft rounded outline. The hood edge and the shoulder run on in the same line and stay complete. No vertical edge or seam where the forearm was. Further out there is only green background. Everything that is visible in image 1 beside the forearm stays exactly in the same place, size and drawing: upper arm, neck, choker, hood, shoulders, chest, badge, cat print, strap, bag and the other sleeve that hangs down. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "wave_black.png"
+ ]
+}
