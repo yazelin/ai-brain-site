@@ -6,7 +6,7 @@
 
 ```bash
 cd live/show/src/s02b/suit
-SUITN=black python3 suit20.py     # 冬黑素材（手形也在這一份）→ work/lab/assets/suit_*，約 10 秒
+SUITN=black python3 suit20.py     # 冬黑素材（手形也在這一份）→ work/lab/assets/suit_*，約 40 秒
 SUITN=fox python3 suit20.py       # 冬白素材
 SUITN=plain python3 suit20.py     # 平常帽T素材（三套要一個一個跑，同時跑會搶寫同一份 assets.json）
 python3 patch20.py                # 把 suit20.js 接進 work/base/lab.js → work/lab/lab.js
@@ -31,6 +31,8 @@ python3 install20.py ../../../lab # 裝進正式版（本機直播馬上會用�
 | `bag20.py` | 背帶、方塊、扣環、包包 |
 | `shade20.py` | 袖子影子、腋下折痕 |
 | `pix20.py` | 像素塊的四個角與貼圖 |
+| `hands21.json` | 每個手勢採用哪一張手圖、手腕畫低了多少 |
+| `skin20.py` | 把手、脖子、胸口的膚色對到臉；直接執行會重做標準手 `joint/ref20m_hand.webp` |
 | `handfit20.py`、`hand20.json` | 手形對到袖口的位置和大小 |
 | `stdmap.py` | 設定圖 → 畫布座標，去掉灰底 |
 | `suit20.js` | 動作程式 |
@@ -41,13 +43,16 @@ python3 install20.py ../../../lab # 裝進正式版（本機直播馬上會用�
 
 ## 檢查
 
-都在 `check/`，輸出到 `work/look/`；直播、首頁、GNN 三支可用 `LABD=<lab 資料夾>` 指定要測哪一份，預設 `work/rel`。
+都在 `check/`，輸出到 `work/look/`。用 `LABD=<lab 資料夾>` 指定要測哪一份；直播、首頁預設 `work/rel`，其他預設 `work/lab`。
 
 | 看什麼 | 工具 |
 |---|---|
 | 四個標準姿勢跟設定圖疊圖，印輪廓重合與色差 | `SUITN=fox bash check/std20.sh` |
 | 每個手勢從抬到放的接觸表 | `rows.sh 輸出名 "wave cheer …"` |
 | 停住那一格放大 | `hold.sh 輸出名 "wave …"` |
+| 16 個手勢停格，手和臉同框 | `bash check/all16.sh plain` |
+| 每隻手的手腕、手指粗細，膚色跟臉差多少 | `python3 check/handsize.py` |
+| 小手臂有沒有被拉長、合掌有沒有碰到 | `SUITN=black node check/len20.cjs` |
 | 任何一段動作，可指定範圍、倍率、底色、提亮 | `sh20.cjs` |
 | 身體裡透出背景的小洞 | `hole20.cjs` |
 | 手腕每格移動多少，抓突跳 | `spd8.cjs`；說話時用 `talk20.cjs` |
@@ -61,6 +66,14 @@ python3 install20.py ../../../lab # 裝進正式版（本機直播馬上會用�
 | 袖子格線、切線疊在補圖上，量 `kit.py` 的數字用 | `SUITN=plain python3 check/grid20.py` → `work/look/grid.png` |
 
 給亞澤看之前：每個手勢逐格看過、深色提亮過、四個標準姿勢的數字沒有變差、直播與 GNN 版面實拍過。
+
+## 新增或重畫一隻手
+
+1. `gen_joint.py` 的 `HAND21` 加一句手勢說明。底稿固定是標準手 `joint/ref20m_hand.webp`，只畫她的右手（畫面左邊），左手由程式鏡射。
+2. 走 .11 產，先看手指數量和左右手。掌心朝觀眾時拇指在畫面右邊，手背朝觀眾時在左邊。
+3. 選定的寫進 `hands21.json`，跑 `SUITN=black python3 suit20.py`，三套衣服共用。
+4. `check/handsize.py` 不能有「跟揮手差太多」，`check/all16.sh` 三套都看過，`check/len20.cjs` 沒有標記。
+5. 指尖要碰到臉的，在 `suit20.js` 的 `TOUCH` 寫手圖上的點和臉上的點。太高碰不到就加 `lean` 讓頭靠過去，不拉長手臂。
 
 ## 還沒做
 

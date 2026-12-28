@@ -25,14 +25,14 @@ HO2=[("function wavePure(m) {","const upT = (t) => (t < 0.75 ? track(WAVE.tu, t)
 ("n.h += m.off.h * c; }","n.h += m.off.h * c; n.l += m.off.l * c; n.o += m.off.o * c; n.z += m.off.z * c; }")]
 for x,y in HO2: assert W.count(x)==1,x;W=W.replace(x,y)
 # ---- 後補的 8 個動作（12-28）：角度、伸長 l、手往外滑 o、放大 z；MV：a/b 什麼時候轉過去、x 放下前先轉回來的時間
-NEWH='''  point: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 30 + 3 * p, u: 2, l: -0.18 - 0.1 * p, z: 1.04 + 0.05 * p, h: -4 }; },
+NEWH='''  point: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 30 + 3 * p, u: 2, l: -0.18 - 0.1 * p, z: 1 + 0.06 * p, h: -4 }; },
   think: (t) => ({ f: 44, u: 2, l: 0.12, h: 3 * Math.sin(t * 2.4) }),
   whisper: (t) => ({ f: 40, u: 2, l: 0.2, h: -6 + 2 * Math.sin(t * 6) }),
-  wipe: (t) => ({ f: 36, u: 16, l: 0.3, h: 5 * Math.sin(t * 5) }),
+  wipe: (t) => ({ f: 30, u: 14, l: 0.1, h: 5 * Math.sin(t * 5) }),
   present: (t) => ({ f: -30 + 2 * Math.sin(t * 2.6), u: 24, l: 0.15, h: 5 * Math.sin(t * 2.6 - 0.5) }),
-  wait: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 12, u: 18, l: -0.16 - 0.08 * p, z: 1.14 + 0.07 * p, h: 2 * Math.sin(t * 5) }; },
-  pray: (t) => ({ f: 80, u: 4, l: 0.2, o: 10 }),
-  clap: (t) => ({ f: 80, u: 6, l: 0.2, o: 10 }) };
+  wait: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 12, u: 18, l: -0.16 - 0.08 * p, z: 1 + 0.07 * p, h: 2 * Math.sin(t * 5) }; },
+  pray: (t) => ({ f: 92, u: -3, l: 0 }),
+  clap: (t) => ({ f: 92, u: -3, l: 0 }) };
 const MV = { point: { a: 0.4, b: 0.34, x: 0.08 }, think: { a: 0.36, b: 0.4, x: 0.14 }, whisper: { a: 0.36, b: 0.4, x: 0.14 }, wipe: { a: 0.36, b: 0.4, x: 0.12 }, present: { a: 0.2, b: 0.3, x: 0, s: 0.5 }, wait: { a: 0.5, b: 0.3, x: 0 }, pray: { a: 0.34, b: 0.42, x: 0.18 }, clap: { a: 0.34, b: 0.42, x: 0.18 } }, MV0 = { a: 0.66, b: 0.24, x: 0 }, mvOf = (m) => MV[m?.T?.use] || MV0;
 '''
 k=W.index("  talk: (t) =>");e=W.index("}) };",k)+5;W=W[:e-3]+",\n"+NEWH+W[e:].lstrip('\n')
@@ -55,7 +55,7 @@ rep("const PET_ONLY = !!window.LAB_PET;","const CHT = window.LAB_PET ? Math.max(
 rep("1.-p.y/360.,0,1);}'","1.-p.y/' + (CHT / 2).toFixed(1) + ',0,1);}'")
 rep("gl.viewport(0, 0, CW, H); gl.clearColor(0, 0, 0, PET_ONLY","gl.viewport(0, 0, CW, CHT); gl.clearColor(0, 0, 0, PET_ONLY")
 rep("|| (S.outfit && poseImg === 'pose_' + S.pose);","|| (S.outfit && poseImg === 'pose_' + S.pose) || (S.pose && !A.at[poseImg]);   // 這套衣服沒有這張姿勢圖：身體照舊，只換臉")
-rep("window.LAB = { live: liveApi,","window.LAB = { suit: { state: suitState, at: tubeAt, on: suitOn }, live: liveApi,")
+rep("window.LAB = { live: liveApi,","window.LAB = { suit: { state: suitState, at: tubeAt, on: suitOn, hand: handAt }, live: liveApi,")
 rep("!/^(wh_|a[fh][LR]_|body|head|","!/^(suit_|wh_|a[fh][LR]_|body|head|")
 rep("  if (!PET_ONLY) return true;\n","  if (/^suit_h_/.test(n) && !A.suit?.[S.outfit || 'plain']) return false;   // 手：有做新身體的衣服共用\n  if (!PET_ONLY) return true;\n")
 # ---- 直播的坐位：新身體的手張開比舊圖寬，她往左坐、縮一點，兩隻手才放得進 1280 寬的畫面；坐高（SEAT.up）時露出包包。GNN、桌寵不走這裡，用 mountLabPet 的 width、height
@@ -93,4 +93,5 @@ L,n_=re.subn(r"(?<![\w.])m\.T\?\.use","(m.T || m.lt)?.use",L);assert n_==3,n_
 assert L.count("MV[m?.T?.use]")==1;L=L.replace("MV[m?.T?.use]","MV[(m?.T || m?.lt)?.use]")
 # 首頁只載身上那一套：平常那套的素材後綴是 _plain，不在 WEAR 裡，要另外認；沒做新身體的衣服，手也不用載
 rep("  if (!window.LAB_LEAN) return true;\n","  if (!window.LAB_LEAN) return true;\n  if (/^suit_/.test(n) && (!A.suit?.[S.outfit || 'plain'] || !(/^suit_h_/.test(n) || n.endsWith('_' + (S.outfit || 'plain'))))) return false;\n")
+rep("a = ((S.head.a + G.a + 2.2 * Math.sin(S.t * 0.8)","a = ((S.head.a + G.a + (SU.lean || 0) + 2.2 * Math.sin(S.t * 0.8)")
 open('work/lab/lab.js','w').write(L);print('lab.js',len(L))

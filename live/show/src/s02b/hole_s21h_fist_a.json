@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_80f8755448791653b6d0e466",
+ "prompt": "Reference image 1 is the approved hand of an anime girl, one layer of a 2D puppet: a bare raised forearm with an open hand. Draw the same hand of the same girl in a new gesture: a loosely closed cheerful little fist. The folded fingers face the viewer, and the thumb lies across the index and middle finger from the right side of the picture. It is clearly the same slender hand. The wrist is at the same place and has the same width as in image 1, and the straight bare forearm below it stays exactly as in image 1, down to its straight cut. The palm has the same size as in image 1, and every finger has the same width, the same length and the same softly rounded tip as the fingers in image 1. The drawing style stays the same: smooth, very pale pink skin in exactly the colours of image 1, soft pink shading only in the folds and at the finger roots, and the same thin dark wine-red outline. There is exactly one hand with four fingers and one thumb. The background is one flat solid pure blue #0000FF, no blue on the skin, no shadow on the background, no text. ",
+ "refs": [
+  "ref20m_hand.webp"
+ ]
+}

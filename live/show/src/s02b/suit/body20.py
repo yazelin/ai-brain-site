@@ -1,4 +1,5 @@
 from suit20_art import *
+import skin20
 SH=(1536,1024);BLK=KIT.get('blk',KIT['pix']);CXR=-5.5          # 身體中心在 V 左邊 5.5（設定圖像素）
 YC,XC,YU,XU=[KIT[k] for k in('YC','XC','YU','XU')]     # 側邊離中心多遠：在 kit.py
 def body_layer():
@@ -23,6 +24,9 @@ def body_layer():
             cv_=np.array(arm20.A_OUT[2:]+[(196,346)],float);n=np.gradient(cv_,axis=0);n=np.stack([-n[:,1],n[:,0]],1);n/=np.hypot(*n.T)[:,None];f=lambda v:p([(x if s==0 else 806-x,y) for x,y in v]);lo=[(262,282.3),(246,280),(240,279.7)] if s==0 else [(262,285.4),(246,281.7),(240,280.6)]
             out=poly(SH,f([(262,262)]+lo+[tuple(v) for v in cv_+n*(1.6 if s==0 else .4)]+[(186,346),(186,262)]),0,.5);zone=poly(SH,f([(262,262)]+lo[:2]+[tuple(v) for v in cv_-n*7]+[(192,352),(192,262)]),0,1.4)*np.clip((d(1-(a1>.99).astype(np.float32))-1.8)/1.6,0,1)
             ok=(out>.98)&(cv2.dilate((D[...,1]<130).astype(np.uint8),np.ones((3,3),np.uint8))==0)&(zone>.02);fl=shade20.fill(D,ok.astype(np.float32));q2=q2*(1-zone[...,None])+(D*out[...,None]+fl*(1-out[...,None]))*zone[...,None]
+    # 脖子、胸口：膚色對到臉（12-28）。領口範圍裡偏紅的才是皮膚，白毛和布不動
+    nk=poly(SH,p([(330,196),(490,196),(512,262),(409,328),(306,262)]),0,3);b_,g_,r_=[cv2.GaussianBlur(q2[...,i].astype(np.float32),(0,0),1.2) for i in range(3)];w_=nk*np.clip((r_-b_-3)/9,0,1)*np.clip((r_-g_-5)/8,0,1)*np.clip((r_-120)/50,0,1);w_=cv2.GaussianBlur(w_,(0,0),1.)
+    q2=skin20.skin(q2,a1,w=w_).astype(np.float32)
     # 側邊輪廓
     h,w=SH;ys=(np.arange(h)-85)/Z;c=(VD-OD+CXR)*Z;X=np.arange(w,dtype=np.float32)[None].repeat(h,0);out=[]
     e=np.zeros((2,h))

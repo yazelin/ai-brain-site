@@ -1514,14 +1514,14 @@ const HOLD = {                                                     // 舉好以�
   palms: (t) => ({ f: 9 + 5 * Math.sin(t * 17), h: 7 * Math.sin(t * 17 - 0.9) }),
   peace: (t) => ({ f: 8 + 3 * Math.sin(t * 3.2), h: 5 * Math.sin(t * 3.2 - 0.7) }),
   talk: (t) => ({ f: 8 + 2.5 * Math.sin(t * 2.3) - 4 * RB.beat, u: 3 * RB.beat, h: 5 * RB.beat + 3 * Math.sin(t * 2.3 - 0.8) }),
-  point: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 30 + 3 * p, u: 2, l: -0.18 - 0.1 * p, z: 1.04 + 0.05 * p, h: -4 }; },
+  point: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 30 + 3 * p, u: 2, l: -0.18 - 0.1 * p, z: 1 + 0.06 * p, h: -4 }; },
   think: (t) => ({ f: 44, u: 2, l: 0.12, h: 3 * Math.sin(t * 2.4) }),
   whisper: (t) => ({ f: 40, u: 2, l: 0.2, h: -6 + 2 * Math.sin(t * 6) }),
-  wipe: (t) => ({ f: 36, u: 16, l: 0.3, h: 5 * Math.sin(t * 5) }),
+  wipe: (t) => ({ f: 30, u: 14, l: 0.1, h: 5 * Math.sin(t * 5) }),
   present: (t) => ({ f: -30 + 2 * Math.sin(t * 2.6), u: 24, l: 0.15, h: 5 * Math.sin(t * 2.6 - 0.5) }),
-  wait: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 12, u: 18, l: -0.16 - 0.08 * p, z: 1.14 + 0.07 * p, h: 2 * Math.sin(t * 5) }; },
-  pray: (t) => ({ f: 80, u: 4, l: 0.2, o: 10 }),
-  clap: (t) => ({ f: 80, u: 6, l: 0.2, o: 10 }) };
+  wait: (t) => { const p = Math.abs(Math.sin(t * 5)); return { f: 12, u: 18, l: -0.16 - 0.08 * p, z: 1 + 0.07 * p, h: 2 * Math.sin(t * 5) }; },
+  pray: (t) => ({ f: 92, u: -3, l: 0 }),
+  clap: (t) => ({ f: 92, u: -3, l: 0 }) };
 const MV = { point: { a: 0.4, b: 0.34, x: 0.08 }, think: { a: 0.36, b: 0.4, x: 0.14 }, whisper: { a: 0.36, b: 0.4, x: 0.14 }, wipe: { a: 0.36, b: 0.4, x: 0.12 }, present: { a: 0.2, b: 0.3, x: 0, s: 0.5 }, wait: { a: 0.5, b: 0.3, x: 0 }, pray: { a: 0.34, b: 0.42, x: 0.18 }, clap: { a: 0.34, b: 0.42, x: 0.18 } }, MV0 = { a: 0.66, b: 0.24, x: 0 }, mvOf = (m) => MV[(m?.T || m?.lt)?.use] || MV0;
 const WORD = { wave: '^_^', one: '!!', okside: 'OK', thumb: 'GG', talk: 'bars', ganba: 'GO', cheer: 'YAY', palms: '?!', peace: '♥♥', point: 'AHA', think: '...', whisper: 'SHH', wipe: 'T_T', present: '<<<', wait: 'STOP', pray: 'PLZ', clap: '♪♪' };   // 袖口像素排什麼；S.cuff 可以蓋過
 function waveNow(m) {                                              // 每格算一次；換手勢、放下途中又抬起時，從現在的角度接過去
@@ -1592,21 +1592,23 @@ function suitMove(x, y) {
 function armRows(s, T, Q) {                                       // 照上臂角度 u、小手臂角度 f 排出 19 條橫線
   const { R, C } = Q, i1 = T.row.b1d, i2 = T.row.b2p, mix = (x, y, w) => x + (y - x) * w, A_ = T.A, B_ = T.B, P = s.P || (s.P = new Float32Array(R * C * 2)), slv = SUT.still ? 0 : cap6(RB.slv[s.i], 8) + 1.2 * Math.sin(S.t * 1.6 + s.i * 1.3); s.w = clamp((s.f + 167) / 175);
   const over = Math.max(0, s.f - 8) * 0.0159, lift = (Math.max(0, s.u / 24 - 1) + Math.min(0, s.u / 24)) * 0.42, sw = (s.i ? 1 : -1) * slv * 0.0021 * (1 - 0.7 * s.up), th = (r, g) => (lift + sw) * smooth(r / 4) + over * g; let x = mix(A_.S[0][0], B_.S[0][0], s.up), y = mix(A_.S[0][1], B_.S[0][1], s.up); s.fr = [];
+  const cb = s.cb || 0, i3 = T.row.b2m, i4 = T.row.cp, cw = (r) => cb * smooth((r - i3) / (i4 - i3));   // 袖口往回彎：合掌時小手臂橫著、手直立，布在手腕前彎過去
   for (let r = 0; r < R; r++) {
-    const g = clamp((r - i1) / (i2 - i1)), w = mix(s.up, s.w, g), psi = mix(A_.psi[r], B_.psi[r], w) + th(r, g), c = Math.cos(psi), n = Math.sin(psi); s.fr.push([x, y, psi]);
+    const g = clamp((r - i1) / (i2 - i1)), w = mix(s.up, s.w, g), psi = mix(A_.psi[r], B_.psi[r], w) + th(r, g) - cw(r), c = Math.cos(psi), n = Math.sin(psi); s.fr.push([x, y, psi]);
     for (let k = r * C * 2; k < (r + 1) * C * 2; k += 2) { const ox = mix(A_.o[k], B_.o[k], w), oy = mix(A_.o[k + 1], B_.o[k + 1], w); P[k] = x + ox * c - oy * n; P[k + 1] = y + ox * n + oy * c; }
-    if (r < R - 1) { const g2 = clamp((r + 0.5 - i1) / (i2 - i1)), v = mix(s.up, s.w, g2), phi = mix(A_.phi[r], B_.phi[r], v) + th(r + 0.5, g2), L = mix(A_.L[r], B_.L[r], v * (1 - s.len * g2)) * (1 - 0.24 * g2 * Math.sin(Math.PI * s.w) ** 1.5); x += L * Math.cos(phi); y += L * Math.sin(phi); }
+    if (r < R - 1) { const g2 = clamp((r + 0.5 - i1) / (i2 - i1)), v = mix(s.up, s.w, g2), phi = mix(A_.phi[r], B_.phi[r], v) + th(r + 0.5, g2) - cw(r + 0.5), L = mix(A_.L[r], B_.L[r], v * (1 - s.len * g2)) * (1 - 0.24 * g2 * Math.sin(Math.PI * s.w) ** 1.5); x += L * Math.cos(phi); y += L * Math.sin(phi); }
   }
   const G = smooth((s.w - 0.9) / 0.05) * smooth((s.up - 0.9) / 0.08), B_P = Q.PB;   // 小手臂往外開幾度時，上臂的布貼著它過去，手肘內側不裂縫
   if (G > 0 && s.w < 1) for (const [r, q] of [['b1p', 'b3d'], ['b1d', 'b3p'], ['e1', 'b2m'], ['e2', 'b2d'], ['e3', 'b2p']]) { const o = (T.row[r] * C + 1) * 2, m = (T.row[q] * C + 1) * 2, dx = P[m] - P[o] - B_P[m] + B_P[o], dy = P[m + 1] - P[o + 1] - B_P[m + 1] + B_P[o + 1]; if (dx < 0) [1, 1, 0.72, 0.42, 0.16].forEach((k, c) => { P[o - 2 + c * 2] += dx * k * G; P[o - 1 + c * 2] += dy * k * G; }); }
 }
-// 指尖要碰到的地方：at 手圖上的點、to 臉上的點（跟著頭走）；mid＝兩手的手掌在正中間相碰
-const TOUCH = { think: { at: [536, -2], to: [1074, 480] }, whisper: { at: [536, 4], to: [1062, 448] }, wipe: { at: [450, 136], to: [1106, 404] }, pray: { at: [470, 389], mid: 618 }, clap: { at: [470, 389], mid: 612, gap: 1 } };
+// 指尖要碰到的地方：at 手圖上的點、to 臉上的點（跟著頭走）；mid＝兩手的手掌在正中間相碰；lean＝頭往那隻手歪幾度（手伸不到的高處，用頭去靠，不拉長手臂）
+const TOUCH = { think: { at: [435, 90], to: [1074, 480] }, whisper: { at: [491, 92], to: [1062, 448] }, wipe: { at: [704, 156], to: [1108, 434], lean: 6 }, pray: { at: [245, 158], mid: 524 }, clap: { at: [252, 166], mid: 524, gap: 1 } };
+const CUFF = { pray: 30, clap: 30 }, PALM = { pray: 52, clap: 50 };   // 袖口往回彎幾度；袖口轉到幾度時兩掌剛好貼齊
 const clapGap = (s) => (s.q ? 24 * Math.abs(Math.sin((S.t - s.q.m.t0) * 9)) ** 0.8 : 0);
-function armReach(s, T, Q, t, k) {                                 // 量差多少：轉小手臂補一部分、伸長補一部分
+function armReach(s, T, Q, t, k) {                                 // 量差多少：轉小手臂補一部分、伸長補一部分。合掌的手掌角度固定，力臂只到手腕
   const q0 = handAt(s)(...t.at), c = t.to ? headMove(...t.to) : ((m) => [m[0] + (s.i ? 1 : -1) * (t.gap ? clapGap(s) : 0), m[1]])(suitMove(Q.mx, t.mid)), goal = [q0[0] + (c[0] - q0[0]) * k, q0[1] + (c[1] - q0[1]) * k];
   for (let n = 0; n < 4; n++) {
-    const p = n ? handAt(s)(...t.at) : q0, e0 = s.out(s.fr[T.row.e2][0], s.fr[T.row.e2][1]), dx = goal[0] - p[0], dy = goal[1] - p[1], rx = p[0] - e0[0], ry = p[1] - e0[1], r2 = rx * rx + ry * ry; if (dx * dx + dy * dy < 0.04) break;
+    const p = n ? handAt(s)(...t.at) : q0, e0 = s.out(s.fr[T.row.e2][0], s.fr[T.row.e2][1]), v = PALM[s.hand] ? s.out(s.fr[T.row.rim][0], s.fr[T.row.rim][1]) : p, dx = goal[0] - p[0], dy = goal[1] - p[1], rx = v[0] - e0[0], ry = v[1] - e0[1], r2 = rx * rx + ry * ry; if (dx * dx + dy * dy < 0.04) break;
     s.f += clamp((((rx * dy - ry * dx) / r2) * (s.i ? -1 : 1)) / 0.0159, -12, 12); s.len = clamp(s.len + (rx * dx + ry * dy) / Math.sqrt(r2) / 100, -0.3, 1); armRows(s, T, Q);
   }
 }
@@ -1619,11 +1621,13 @@ function suitState() {                                             // 每格算�
     if (SUT.pose) { const p = SUT.pose[s.i]; s.u = 24 * clamp(p); s.f = -167 + 175 * p; s.h = s.tip = s.len = s.slide = s.on = 0; s.big = 1; }
     s.up = clamp(s.u / 24); s.w = clamp((s.f + 167) / 175); SU.side[s.i] = smooth(s.up);
   }
+  SU.lean = SU.arm.reduce((v, s) => v + (TOUCH[(s.m?.T || s.m?.lt)?.use]?.lean || 0) * smooth(s.on) * (s.i ? 1 : -1), 0);
   for (const s of SU.arm) {
     // 跟著身體走：平移取肩膀的，角度和大小取整個身體的，整隻手臂不會被身體的扭動拉歪；最上面幾條貼住帽子下緣
     const mx = (v) => (s.i ? 2 * Q.mx - v : v), X0 = mx(884), Y0 = 640, p0 = suitMove(X0, Y0), b0 = SUT.still ? [X0, Y0] : body(X0, Y0), bx = SUT.still ? [X0 + 100, Y0] : body(X0 + 100, Y0), by = SUT.still ? [X0, Y0 + 100] : body(X0, Y0 + 100), ex = [(bx[0] - b0[0]) / 100, (bx[1] - b0[1]) / 100], ey = [(by[0] - b0[0]) / 100, (by[1] - b0[1]) / 100];
     s.z = Math.hypot(ex[0], ex[1]); s.out = (x, y) => { const dx = mx(x) - X0, dy = y - Y0; return [p0[0] + dx * ex[0] + dy * ey[0], p0[1] + dx * ex[1] + dy * ey[1]]; };
-    const code = s.q ? waveNow(s.q.m).hand : s.end === '*' ? '' : s.end || '', use = s.q ? (s.q.m.old && s.q.m.k < 0.42 ? s.q.m.old : s.q.m.T).use : SUT.use || (s.end ? s.use : 'wave'); s.use = use; s.hand = s.w < 0.24 ? 'rest' : code ? HCODE[code] : HSHAPE[use] || use;
+    const code = s.q ? waveNow(s.q.m).hand : s.end === '*' ? '' : s.end || '', use = s.q ? (s.q.m.old && s.q.m.k < 0.42 ? s.q.m.old : s.q.m.T).use : SUT.use || (s.end ? s.use : 'wave'); s.use = use; s.hand = s.w < 0.24 ? 'rest' : code ? HCODE[code] : PALM[use] && s.q?.m.want && s.on < 0.55 ? 'rise1a' : HSHAPE[use] || use;   // 合掌的手是側面，小手臂轉過一半才換
+    s.cb = ((CUFF[use] || 0) * smooth(s.on) * Math.PI) / 180;
     const t = TOUCH[use], hot = t && s.q?.m.want && s.hand === use, f0 = s.f, l0 = s.len; s.rk = hot ? Math.min(1, (s.rk || 0) + dt * 5) : 0;
     if (hot) { armRows(s, T, Q); armReach(s, T, Q, t, smooth(s.on) * smooth(s.rk)); s.cf = s.f - f0; s.cl = s.len - l0; } else { const k = Math.exp(-dt * 12); s.cf = (s.cf || 0) * k; s.cl = (s.cl || 0) * k; s.f += s.cf; s.len += s.cl; armRows(s, T, Q); }   // 離開臉的時候，補的角度慢慢退掉
     const P = s.P, F = s.F || (s.F = new Float32Array(R * C * 2)); for (let r = 0; r < R; r++) { const k = [0, 0.25, 0.6, 0.88][r] ?? 1; for (let o = r * C * 2; o < (r + 1) * C * 2; o += 2) { const q = s.out(P[o], P[o + 1]); if (k < 1) { const v = suitMove(mx(P[o]), P[o + 1]); q[0] = v[0] + (q[0] - v[0]) * k; q[1] = v[1] + (q[1] - v[1]) * k; } F[o] = q[0]; F[o + 1] = q[1]; } }
@@ -1648,7 +1652,7 @@ function armFore(s, look) {
 }
 function handAt(s) {                                               // 手圖上的點 → 畫面。手跟著袖口：手腕藏在袖口裡，擺動時手指慢半拍
   const Q = SUIT(), H = Q.hand, rest = s.hand === 'rest', M = rest ? H.MA : H.MB, F0 = rest ? TB.A : TB.B, rr = TB.row.rim, rc = TB.row.cp, O0 = F0.S[rr], a0 = F0.psi[rc], O = s.fr[rr], a = s.fr[rc][2], W0 = rest ? TB.restW : H.W, bx = rest ? 0 : H.T[0] - W0[0], by = rest ? 1 : H.T[1] - W0[1], B = Math.hypot(bx, by), sc = (rest ? 1 : 0.86 + 0.14 * smooth((s.w - 0.2) / 0.5)) * s.big, up = rest ? 0 : s.slide || 0;
-  const flat = s.hand === 'pray' || s.hand === 'clap' ? 46 - ((a - a0) * 180) / Math.PI + (s.hand === 'clap' ? -clapGap(s) * 0.25 : 0) : 0;   // 合掌：不管小手臂幾度，手掌都立直
+  const flat = PALM[s.hand] ? clamp(PALM[s.hand] - ((a - a0) * 180) / Math.PI, -14, 14) + (s.hand === 'clap' ? -clapGap(s) * 0.25 : 0) : 0;   // 合掌：手的彎度已經畫在圖裡，只補到兩掌貼齊；手腕最多再彎 14 度，不會穿出袖口
   const turn = 1 - 0.5 * Math.exp(-(((s.w - 0.24) / 0.09) ** 2)), un = rest ? 1.7 : 1, h = ((rest ? s.h + (SUT.still ? 0 : 2 * Math.sin(S.t * 1.6 + 1 + s.i)) : s.h + flat * smooth(s.on)) * Math.PI) / 180, tip = (s.tip * Math.PI) / 180, c0 = Math.cos(a0), n0 = Math.sin(a0), c = Math.cos(a), n = Math.sin(a);
   return (x, y) => {
     const far = ((x - W0[0]) * bx + (y - W0[1]) * by) / B; let q = tip ? armTurn(x, y, [W0[0] + (bx / B) * 186, W0[1] + (by / B) * 186], tip * smooth((far - 124) / 330)) : [x, y]; if (h) q = armTurn(q[0], q[1], W0, h * smooth((far + 10) / (110 * un)));
@@ -1908,7 +1912,7 @@ const lockMove = (h) => (x, y) => {
 };
 function headMove(x, y) {
   [x, y] = antMove(x, y);
-  const G = GEST.now, a = ((S.head.a + G.a + 2.2 * Math.sin(S.t * 0.8) + 1.2 * Math.sin(S.t * 1.7)) * Math.PI) / 180;
+  const G = GEST.now, a = ((S.head.a + G.a + (SU.lean || 0) + 2.2 * Math.sin(S.t * 0.8) + 1.2 * Math.sin(S.t * 1.7)) * Math.PI) / 180;
   let dx = 0, dy = 0;
   const sway = S.ant.k + 3 * Math.sin(S.t * 2.3);
   const al = near(x, y, 858, 220, 62), ar = near(x, y, 1166, 208, 62), ah = near(x, y, 1008, 178, 46);
@@ -2666,7 +2670,7 @@ let pending = names.length;
 function start() {
   dotTex = texture(DOT);
   let last = performance.now();
-  window.LAB = { sit: (sec = 10) => { SEAT.until = S.t + sec; }, seat: SEAT, suit: { state: suitState, at: tubeAt, on: suitOn }, live: liveApi, brow, pose, arms: Object.keys(ARMS), rb: RB, hair: HAIR, locks: LOCKS, cheek: (n, sec = 3) => { CHEEK.want = PIX[n] ? n : null; CHEEK.until = S.t + sec; }, outfit: (name = '', inNews = !!S.newsOwn) => { S.outfit = name; S.newsOwn = inNews; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
+  window.LAB = { sit: (sec = 10) => { SEAT.until = S.t + sec; }, seat: SEAT, suit: { state: suitState, at: tubeAt, on: suitOn, hand: handAt }, live: liveApi, brow, pose, arms: Object.keys(ARMS), rb: RB, hair: HAIR, locks: LOCKS, cheek: (n, sec = 3) => { CHEEK.want = PIX[n] ? n : null; CHEEK.until = S.t + sec; }, outfit: (name = '', inNews = !!S.newsOwn) => { S.outfit = name; S.newsOwn = inNews; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
   const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   window.dispatchEvent(new Event('lab-ready'));

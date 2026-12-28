@@ -1,0 +1,54 @@
+{
+ "pray": [
+  "hole_s21h_pray_b",
+  95
+ ],
+ "point": [
+  "hole_s21h_point_a",
+  0
+ ],
+ "wipe": [
+  "hole_s21h_wipe_a",
+  0
+ ],
+ "whisper": [
+  "hole_s21h_whisper_a",
+  0
+ ],
+ "one": [
+  "hole_s21h_one_a",
+  0
+ ],
+ "talk": [
+  "hole_s21h_talk_a",
+  0
+ ],
+ "fist": [
+  "hole_s21h_fist_a",
+  0
+ ],
+ "peace": [
+  "hole_s21h_peace_a",
+  0
+ ],
+ "present": [
+  "hole_s21h_present_a",
+  0
+ ],
+ "okside": [
+  "hole_s21h_okside_c",
+  0
+ ],
+ "thumb": [
+  "hole_s21h_thumb_c",
+  0
+ ],
+ "wait": [
+  "hole_s21h_wait_a",
+  0
+ ],
+ "think": [
+  "hole_s21h_think_a",
+  0
+ ]
+}
