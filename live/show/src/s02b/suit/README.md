@@ -13,6 +13,7 @@ python3 patch20.py                # 把 suit20.js 接進 work/base/lab.js → wo
 python3 install20.py              # 組一份可以實測的正式版 → work/rel
 python3 check/same.py black       # 跟亞澤看過的那版逐張比，必須「不同的圖 沒有」；fox、plain 也各跑一次
 python3 install20.py ../../../lab # 裝進正式版（本機直播馬上會用到，先看過直播版面）
+python3 mic20.py install          # 改過膚色或麥克風手才要跑
 ```
 
 - 只改動作（`suit20.js`、`patch20.py`）時不用跑 `suit20.py`。
@@ -33,6 +34,7 @@ python3 install20.py ../../../lab # 裝進正式版（本機直播馬上會用�
 | `pix20.py` | 像素塊的四個角與貼圖 |
 | `hands21.json` | 每個手勢採用哪一張手圖、手腕畫低了多少 |
 | `skin20.py` | 把手、脖子、胸口的膚色對到臉；直接執行會重做標準手 `joint/ref20m_hand.webp` |
+| `mic20.py`、`mic/` | 拿麥克風的手（直播新聞連線和 GNN 共用）：原圖在 `mic/`，對好膚色後裝到兩邊 |
 | `handfit20.py`、`hand20.json` | 手形對到袖口的位置和大小 |
 | `stdmap.py` | 設定圖 → 畫布座標，去掉灰底 |
 | `suit20.js` | 動作程式 |

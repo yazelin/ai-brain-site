@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_d94445c84605d5fb01c74e4c",
+ "prompt": "Edit reference image 1, one layer of a 2D puppet: the hand of an anime girl holds a black microphone with a red box, and below the hand is her sleeve. Change only the colours of the sleeve, so that it is the sleeve of the same hoodie as in reference image 2. The ribbed knit cuff becomes the muted dark slate violet of the cuff in image 2, with the same knit ribs and the same dark outline. The cloth of the sleeve becomes the same very light icy blue with soft pale lavender shading. The broad stripes around the sleeve become the same muted dark slate violet as the stripes in image 2. The small pink and turquoise squares and the square outline on the sleeve stay. Everything else stays exactly in the same place, size, angle, colour and drawing as in image 1: the hand with its fingers, the microphone, the red box, and the outline of the cuff and of the sleeve, which runs out of the picture at the lower left. There is exactly one hand. Flat solid pure green #00FF00 background, no green on the clothes, no shadow on the background, no text. ",
+ "refs": [
+  "ref21_mic_plain.webp",
+  "hole_s20_up_plain_b.webp"
+ ]
+}
