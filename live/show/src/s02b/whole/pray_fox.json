@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_4d22b6aeb2efbea4b6c256f0",
+ "prompt": "Edit reference image 1, a headless clothing layer of an anime girl who faces the viewer. Reference image 2 shows the same girl in the same clothes doing a gesture: both hands pressed flat together in prayer. Give the headless body of image 1 this gesture, with the same hands, fingers, thumbs, cuffs and bent sleeves as in image 2. The pressed hands stand upright exactly in the middle, close in front of the chest and of the black badge: hands and cuffs lie on top of the badge and hide its middle, and the parts of the badge that stay visible left and right of them are at exactly the same height as in image 1. The badge and the cat print are never moved down, shrunk or repeated. The fingertips end clearly below the choker. The cuffs are plain, without any gadget, watch or square on the wrists. Both elbows are low, at the lower left and lower right edge of the body near the bottom of the picture. The arms grow naturally out of the clothes as one continuous painting: each raised sleeve runs without a break from the shoulder seam under the hood down to the elbow and up to the cuff, with the same stripes and patches and folds at the armpit, and the hood lies on top of the shoulders with its soft shadow. A raised arm replaces the hanging sleeve on its side. Everything that the arms do not cover stays exactly in the same place, size and drawing as in image 1: neck, choker, hood, both shoulders, chest, the badge with its blank black plate, cat print, strap, bag. Above the neck there is only the green background. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "body_C.png",
+  "pray_fox.png"
+ ]
+}

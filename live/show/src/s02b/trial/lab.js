@@ -3,6 +3,7 @@ const W = 1280, H = 720, $ = (id) => document.getElementById(id);
 /* 直播模式（live/lab.html 設 window.LAB_LIVE）：不建操控面板、不讀瀏覽器存的螢幕位置，由 lab-pet.js 接大腦的事件。 */
 const LIVE_MODE = !!window.LAB_LIVE || !!window.LAB_PET;
 const LIVE = { screen: null, tex: null, idle: null, level: 0, upAt: 0, lastMove: -99, cueAt: -99 };
+const CW = window.LAB_PET ? Math.max(W, $(window.LAB_CANVAS || 'c').width) : W;   // 只畫角色時畫布可以比 1280 寬（1450＝她在正中間、兩手伸開都放得下，右手的袖子才不會被切掉）
 const PET_ONLY = !!window.LAB_PET;   // 首頁桌寵：只畫角色、背景透明（live/lab-pet.js 設定 window.LAB_PET）
 const gl = $(window.LAB_CANVAS || 'c').getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true });
 const A = ASSETS, IMG = {}, TEX = {};
@@ -14,7 +15,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 /* ---------- WebGL ---------- */
 function shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
 const prog = gl.createProgram();
-gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p,uv;varying vec2 v;void main(){v=uv;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}'));
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p,uv;varying vec2 v;void main(){v=uv;gl_Position=vec4(p.x/' + (CW / 2).toFixed(1) + '-1.,1.-p.y/360.,0,1);}'));
 gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 v;uniform sampler2D t;uniform vec4 tint;uniform vec3 add;void main(){vec4 c=texture2D(t,v);gl_FragColor=vec4(c.rgb*tint.rgb+add*c.a,c.a)*tint.a;}'));
 gl.linkProgram(prog); gl.useProgram(prog);
 const aP = gl.getAttribLocation(prog, 'p'), aU = gl.getAttribLocation(prog, 'uv'), uT = gl.getUniformLocation(prog, 'tint'), uA = gl.getUniformLocation(prog, 'add');
@@ -1365,11 +1366,11 @@ if (window.LAB_LIVE) S.newsOwn = true;
 const reporting = () => S.layout === 'news' && S.wear === 'reporter';   // 連線現場（不管穿哪套）
 const WEAR_SHIFT = () => (!newsWear() && WEAR[S.outfit]?.shiftX) || 0;   // 白色長毛的圖只畫到右緣，連線時人往右移，切口才不會露出來
 const newsWear = () => (S.layout === 'news' && !S.newsOwn && TEX.body_anchor && TEX.body_reporter ? S.wear || 'anchor' : '');
-/* ---------- 身體（12-28 第二版）：整張身體＋整隻手臂 ---------- */
+/* ---------- 身體（12-28 第三版）：整張身體 ---------- */
 // 平常站著：整張 body 用網格讓肩膀、帽子、袖子各自晃，帽子壓在衣服上的陰影照原畫。
-// 舉手：換成少了那隻袖子的 torsoL／torsoR／torso，再疊整隻手臂 arm<L|R>_<手勢>（肩、肘、腕三個關節，袖子連續彎）；af<L|R>_ 是同一張的前半截，畫在頭的前面。
-// 手勢圖每一隻都是照姿勢原圖或照她自己那隻手重生的，左右手不互相鏡射。沒有手臂圖的衣服（A.rig 沒有）照舊用整張姿勢圖。
-const suitRig = () => { const o = S.outfit || 'plain', s = S.outfit ? '_' + S.outfit : ''; return A.rig?.[o] && TEX['torso' + s] && !newsWear() ? { s } : null; };
+// 舉手：換成整張 wh_<動作>，帽T、肩膀、手臂、胸口一起畫好，手臂動的時候附近的布跟著走；af<L|R>_<動作> 是同一張裡的手與前臂，畫在頭髮前面。
+// 每一隻手都是照姿勢原圖或照她自己那隻手重生的，左右手不互相鏡射。沒有這些圖的衣服（A.rig 沒有）照舊用整張姿勢圖。
+const suitRig = () => { const o = S.outfit || 'plain', s = S.outfit ? '_' + S.outfit : ''; return A.rig?.[o] && TEX['wh_wave' + s] && !newsWear() ? { s } : null; };
 const SP = {};                                                    // 彈簧：[位置, 速度]，f 越大跟得越緊，z 越小越會晃過頭
 function spring(name, to, f, z, dt) { const p = SP[name] || (SP[name] = [to, 0]); if (!dt) return p[0]; for (let n = Math.ceil(dt / 0.012), h = dt / n; n > 0; n--) { p[1] += ((to - p[0]) * f * f - 2 * z * f * p[1]) * h; p[0] += p[1] * h; } return p[0]; }
 const RB = { t: 0, tw: 0, sh: [0, 0], br: 0, hx: 0, hy: 0, slv: [0, 0], strap: 0, bag: 0, arm: [null, null], talk: 0, beat: 0, side: 1, on: false };
@@ -1397,8 +1398,9 @@ const ARMS = {
 };
 const ARM_FACE = { fluster: 'shock', idea: 'smug', present: 'smile', pray: 'worry', wait: 'wry', think: 'focus', ganba: 'focus', thumb: 'smile', ok: 'smile', whisper: 'mischief' };   // 沒有另外指定表情時配的臉；其他照 POSE_FACE
 // 說話時自己帶手勢：手抬到胸口高度，跟著語氣點；左右輪流，一句最多比一段
-const TALK_HAND = { smug: 'one', focus: 'one', angry: 'one', mischief: 'one', star: 'cheer', rage: 'cheer', surprise: 'palms', shock: 'palms', confused: 'palms', worry: 'palms', wry: 'palms' }, TALK_ARM = {};   // 沒列的用放鬆攤開的手
-const talkArm = (k, ex, alt) => { const h = TALK_HAND[ex] || (alt ? 'one' : 'talk'); return TALK_ARM[k + h] || (TALK_ARM[k + h] = { use: h, at: [-6, 32], th: -4, talk: true }); };
+const TALK_HAND = { smug: 'one', focus: 'one', angry: 'one', mischief: 'one', star: 'one', rage: 'one' }, TALK_ARM = {};   // 沒列的用放鬆攤開的手
+const talkArm = (k, ex, alt) => { const h = TALK_HAND[ex] || (alt ? 'one' : 'talk'); return TALK_ARM[k + h] || (TALK_ARM[k + h] = { use: h, at: [-4, 12], th: -3, talk: true }); };
+const MIC_ARM = { cheer: 'ganba', palms: 'talk', pray: null, clap: null }, MIC_DO = {};   // 拿麥克風時，兩手的動作改用另一隻手做；做不到的就不做
 const micUp = () => reporting() || S.mic;         // 畫面左邊那隻手已經拿著麥克風（直播連線、GNN 直式片）：只動另一隻，才不會多出一隻手
 const armPose = () => (S.pose && ARMS[S.pose] && suitRig() ? ARMS[S.pose] : null);
 function rigStep() {
@@ -1419,11 +1421,11 @@ function rigStep() {
   const edge = !PET_ONLY && (S.lk > 0.5 || S.layout === 'news');   // 直播時她貼著畫面右緣的版面：右手會被切掉，只用左手；左手拿麥克風就不比
   const said = S.t - (RB.saidAt ?? -9), auto = S.talk && !(edge && micUp()) && !S.pose && said > 0.5 && (said - 0.5) % 5.2 < 3.2 && !S.noHands ? (micUp() ? 1 : edge ? 0 : (RB.side + Math.floor((said - 0.5) / 5.2)) % 2) : -1;
   for (const i of [0, 1]) {
-    const k = i ? 'R' : 'L', free = !(micUp() && !i), g = i ? -1 : 1, want = (free && P[k]) || (auto === i ? talkArm(k, ex, RB.kind) : null), T = want && armTex(k, want.use) ? want : null, m = RB.arm[i] || (RB.arm[i] = { up: 0, t0: 0, T: null, old: null, k: 1 });
+    const k = i ? 'R' : 'L', free = !(micUp() && !i), g = i ? -1 : 1, want = (free && (micUp() && MIC_ARM[P[k]?.use] !== undefined ? MIC_ARM[P[k].use] && (MIC_DO[P[k].use] ||= { ...P[k], use: MIC_ARM[P[k].use] }) : P[k])) || (auto === i ? talkArm(k, ex, RB.kind) : null), T = want && armTex(k, want.use) ? want : null, m = RB.arm[i] || (RB.arm[i] = { up: 0, t0: 0, T: null, old: null, k: 1 });
     if (T && m.T !== T) { if (!m.T || m.up < 0.05) { for (const q of ['ex', 'ey', 'wx', 'wy', 'hr']) delete SP[q + i]; m.old = null; m.k = 1; } else if (m.T.use !== T.use) { m.old = m.T; m.k = 0; } m.t0 = S.t; m.T = T; m.on = false; }
-    m.up = clamp(spring('up' + i, T ? 1 : 0, T ? 11 : 10, 1, dt)); if (!T && m.up < 0.03) { m.T = m.old = null; continue; }
+    m.want = !!T; m.up = clamp(spring('up' + i, T ? 1 : 0, T ? 11 : 10, 1, dt)); if (!T && m.up < 0.03) { m.T = m.old = null; continue; }
     if (!m.T) continue; m.k = Math.min(1, m.k + dt / 0.2); if (m.k >= 1) m.old = null;
-    const Q = m.T, J = A.arm[Q.use][k], D = Q.f ? Q.f(S.t - m.t0) : {}, talk = Q.talk ? RB.beat : 0, ax = g * ((Q.at?.[0] || 0) + (D.x || 0)), ay = (Q.at?.[1] || 0) + (D.y || 0) - talk * 16;
+    const Q = m.T, J = A.arm[wholeOf(k, Q.use) || Q.use][k], D = Q.f ? Q.f(S.t - m.t0) : {}, talk = Q.talk ? RB.beat : 0, ax = g * ((Q.at?.[0] || 0) + (D.x || 0)), ay = (Q.at?.[1] || 0) + (D.y || 0) - talk * 16;
     const a = g * ((Q.th || 0) + (D.th || 0) + talk * 5) * Math.PI / 180, vx = J.W[0] - J.E[0], vy = J.W[1] - J.E[1], up = !!T;
     const E = up ? [J.E[0] + ax * 0.6, J.E[1] + ay * 0.5] : REST[k].E, Wr = up ? [J.E[0] + ax + vx * Math.cos(a) - vy * Math.sin(a), J.E[1] + ay + vx * Math.sin(a) + vy * Math.cos(a)] : REST[k].W;
     if (!m.on) { m.on = true; if (!SP['ex' + i]) for (const [q, v] of [['ex', REST[k].E[0]], ['ey', REST[k].E[1]], ['wx', REST[k].W[0]], ['wy', REST[k].W[1]], ['hr', -g * 16]]) SP[q + i] = [v, 0]; }   // 從垂著的位置開始抬
@@ -1433,7 +1435,9 @@ function rigStep() {
   }
 }
 const REST = { L: { E: [796, 806], W: [812, 812] }, R: { E: [1255, 806], W: [1239, 812] } };   // 手放下時：手肘在畫面底下，前臂朝著觀眾縮短，整隻藏在畫面外
-const armTex = (k, use, front) => { const s = S.outfit ? '_' + S.outfit : ''; return A.arm?.[use]?.[k] && TEX['arm' + k + '_' + use + s] ? (front ? 'af' : 'arm') + k + '_' + use + s : null; };
+const suit_ = () => (S.outfit ? '_' + S.outfit : '');
+const wholeOf = (k, use) => { const o = suit_(); return k === 'R' && TEX['wh_' + use + 'R' + o] ? use + 'R' : TEX['wh_' + use + o] && A.arm?.[use]?.[k] ? use : null; };   // 這隻手做這個動作用哪一張整張身體
+const armTex = (k, use) => (wholeOf(k, use) ? 'af' + k + '_' + wholeOf(k, use) + suit_() : null);
 const sway = () => 0;                                              // 背帶跟身體同一張圖
 const cap6 = (v, m) => m * Math.tanh(v / m);
 function torso(x, y) {                                            // 整個上半身共用：脖子不動，越往肩膀、胸口扭得越多
@@ -1448,8 +1452,8 @@ const bodyMove = (x, y) => {                                      // 整張身�
 };
 const segDist = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)); return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); };
 const SKIN = {};                                                  // 每張手臂的網格權重只算一次
-function armSkin(name, J, n, mm) {
-  if (SKIN[name]) return SKIN[name]; const [x0, y0, w, h] = A.at[name], fx = J.W[0] - J.E[0], fy = J.W[1] - J.E[1], L = Math.hypot(fx, fy), ux = J.E[0] - J.S[0], uy = J.E[1] - J.S[1], out = [];
+function armSkin(name, J, n, mm, at = A.at[name]) {
+  if (SKIN[name]) return SKIN[name]; const [x0, y0, w, h] = at, fx = J.W[0] - J.E[0], fy = J.W[1] - J.E[1], L = Math.hypot(fx, fy), ux = J.E[0] - J.S[0], uy = J.E[1] - J.S[1], out = [];
   for (let j = 0; j <= mm; j++) for (let i = 0; i <= n; i++) {
     const x = x0 + (w * i) / n, y = y0 + (h * j) / mm, px = x - J.E[0], py = y - J.E[1], df = Math.min(segDist(x, y, J.E, J.W), segDist(x, y, J.W, J.T)), du = segDist(x, y, J.S, J.E);
     const u = (px * fx + py * fy) / L, v = (-px * fy + py * fx) / L;
@@ -1467,19 +1471,49 @@ function drawArm(name, J, m, look, alpha, d, stiff) {   // stiff：手還在低�
     const gx = ax + (bx - ax) * wh, gy = ay + (by - ay) * wh, px = x + dx * t, py = y + dy * t; const P = body(px + (gx - px) * wf + d[0], py + (gy - py) * wf + d[1] + sink); return P[0] > EDGE ? [EDGE + 82 * Math.tanh((P[0] - EDGE) / 82), P[1]] : P;
   } });
 }
-const EDGE = 1190;   // 畫布右緣是 1280：手肘往外張的袖子過了這條線就慢慢收住，不會被切成直邊（節目把她縮小放，直邊看得很清楚）
+const EDGE = CW - 90;   // 畫布沒加寬的地方，袖子過了這條線就收住，不會被切成直邊
 const ACROSS = new Set(['point', 'think', 'whisper', 'pray', 'clap']);   // 手肘貼著身體、前臂橫在胸前的
-// 手還在低處時袖子照原樣垂著，只有前臂和手在它前面移動；抬過一半才換成整隻抬起的手臂，不會露出沒有袖子的身體
-const raised = (i) => { const m = RB.arm[i]; return m?.T && m.up > (ACROSS.has(m.T.use) ? 0.66 : 0.48) ? 1 : 0; };   // 直接換，不淡入淡出：淡的那幾格會透出背景
-function rigBody(R, look) {
-  const s = R.s, g = [0, 1].map(raised), D = (nm, alpha = 1) => draw(TEX[nm + s], A.at[nm + s], { move: bodyMove, n: 28, m: 18, ...look, alpha });
-  const [l, r] = g; if (!l && !r) D('body'); else { D(l && r ? 'torso' : l ? 'torsoL' : 'torsoR'); if (l && l < 1) D(r ? 'torsoR' : 'body', 1 - l); if (r && r < 1) D(l ? 'torsoL' : 'body', 1 - r); }   // 袖子淡出、手臂淡入，陰影不會跳
-}
-function rigArms(R, look, front = true) {
-  for (const i of [1, 0]) {
-    const m = RB.arm[i], k = i ? 'R' : 'L'; if (!m?.T || !m.E) continue; const a = front ? smooth(m.up / 0.1) : raised(i);
-    for (const [Q, al] of [[m.old && m.k < 0.42 ? m.old : m.T, a]]) { const nm = armTex(k, Q.use, front); if (!nm || al <= 0) continue; const J = A.arm[Q.use][k], p = torso(...J.S); drawArm(nm, J, m, look, al, [p[0] - J.S[0], p[1] - J.S[1]], front && !raised(i)); }
+// 沒有「手浮在垂著的袖子前面」這種過場：起手第二格就換成整張舉手的身體，手臂從低一點、彎一點的位置彈上來；收手先往下帶，再換回垂手。每一格都只有兩隻手、袖子都連著肩膀（12-28 亞澤：連接有問題）
+const raised = (i) => { const m = RB.arm[i]; return m?.T && m.up > (m.want ? 0.1 : 0.62) ? 1 : 0; };
+// 舉手時的身體：帽T、肩膀、手臂、胸口是同一張畫、同一張網格，手臂帶動附近的布，沒有第二張圖可以錯開（12-28 亞澤：連接處有斷層）
+const armNow = (i) => { const m = RB.arm[i]; if (!m?.T || !m.E) return null; const Q = m.old && m.k < 0.42 ? m.old : m.T, k = i ? 'R' : 'L', w = wholeOf(k, Q.use); return w ? { i, k, w, J: A.arm[w][k], m } : null; };
+const armsUp = () => {
+  let a = [0, 1].map((i) => (raised(i) ? armNow(i) : null)); const n = [0, 1].map(armNow), two = (q) => q && A.arm[q.w].L && A.arm[q.w].R;
+  a = a.map((q, i) => (two(q) && n[1 - i]?.w !== q.w ? null : q)); const [l, r] = a;      // 兩手的圖要兩隻手都在做同一個動作
+  if (two(l) || two(r)) { if (!l || !r || l.w === r.w) return n; return two(l) ? [r] : [l]; }
+  return l && r ? [l.m.t0 > r.m.t0 ? l : r] : a.filter(Boolean);                       // 左右手接著換：只畫後來的那一隻，不會多出一隻手
+};
+const REACH = {}, PIN = new Set(['point', 'think', 'whisper']);   // 手就在名牌、項圈旁邊的動作；其他動作的項圈、名牌、胸口也固定不動
+function reach(w, J, n, mm) {                                      // 每個網格點跟著這隻手動多少：[前臂, 手掌, 上臂]，全部平滑減到零，布才不會被拉出硬邊
+  const key = w + J.E; if (REACH[key]) return REACH[key]; const [x0, y0, cw, ch] = A.at[w], o = [], pin1 = PIN.has(w.replace(/^(wh|af[LR])_/, '').split('_')[0]);
+  const along = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1]; return ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy); };
+  for (let yy = 0; yy <= mm; yy++) for (let xx = 0; xx <= n; xx++) {
+    const x = x0 + (cw * xx) / n, y = y0 + (ch * yy) / mm, pin = pin1 ? smooth((x - 1088) / 46) : 1 - smooth((112 - Math.abs(x - 1025)) / 46) * smooth((y - 468) / 44), df = Math.min(segDist(x, y, J.E, J.W), segDist(x, y, J.W, J.T) - 45), du = segDist(x, y, J.S, J.E);
+    const f = smooth((125 - df) / 90) * smooth((along(x, y, J.E, J.W) + 0.25) / 0.6) * pin, h = smooth((along(x, y, J.W, J.T) + 0.3) / 0.6), u = smooth((125 - du) / 90) * smooth(along(x, y, J.S, J.E)) * (1 - f) * pin; o.push([f, h, u]);
   }
+  return (REACH[key] = o);
+}
+const soft = (v, m) => m * Math.tanh(v / m);
+function drawWhole(tex, arms, look, alpha = 1) {
+  const n = 44, mm = 36, at_ = A.at[tex], P = arms.map(({ J, m, k }) => {
+    const fx = m.W[0] - m.E[0], fy = m.W[1] - m.E[1], a0 = Math.atan2(J.W[1] - J.E[1], J.W[0] - J.E[0]); let da = Math.atan2(fy, fx) - a0; da = soft(Math.atan2(Math.sin(da), Math.cos(da)), ACROSS.has(tex.replace(/^(wh|af[LR])_/, '').split('_')[0]) ? 0.05 : 0.13);
+    const lim = ACROSS.has(tex.replace(/^(wh|af[LR])_/, '').split('_')[0]) ? 0.14 : 1, e = [soft(m.E[0] - J.E[0], 12 * lim), soft(m.E[1] - J.E[1], 16 * lim)], hr = da + soft((m.hr * Math.PI) / 180, ACROSS.has(tex.replace(/^(wh|af[LR])_/, '').split('_')[0]) ? 0.06 : 0.3); return { J, F: reach(tex, J, n, mm), e, c: Math.cos(da), s: Math.sin(da), hc: Math.cos(hr), hs: Math.sin(hr) };
+  }); let q = 0;
+  draw(TEX[tex], at_, { n, m: mm, alpha, ...look, move: (x, y) => {
+    let X = x, Y = y;
+    for (const { J, F, e, c, s, hc, hs } of P) {
+      const [f, wh, u] = F[q], hx = x - J.W[0], hy = y - J.W[1], px = x - J.E[0], py = y - J.E[1], wx = J.W[0] - J.E[0], wy = J.W[1] - J.E[1];
+      const ax = J.E[0] + e[0] + px * c - py * s, ay = J.E[1] + e[1] + px * s + py * c, bx = J.E[0] + e[0] + wx * c - wy * s + hx * hc - hy * hs, by = J.E[1] + e[1] + wx * s + wy * c + hx * hs + hy * hc;
+      X += (ax + (bx - ax) * wh - x) * f + e[0] * u; Y += (ay + (by - ay) * wh - y) * f + e[1] * u;
+    }
+    q++; const b = bodyMove(x, y), o = [b[0] + X - x, b[1] + Y - y]; return o[0] > EDGE ? [EDGE + 82 * Math.tanh((o[0] - EDGE) / 82), o[1]] : o;
+  } });
+}
+function rigBody(R, look) {
+  const a = armsUp(); if (!a.length) draw(TEX['body' + R.s], A.at['body' + R.s], { move: bodyMove, n: 28, m: 18, ...look }); else drawWhole('wh_' + a[0].w + R.s, a, look);
+}
+function rigArms(R, look) {                                        // 手與前臂的前層：跟整張身體同一張圖、同一張網格，只是畫在帽繩、頭髮前面
+  const a = armsUp(); for (const q of a) { const nm = 'af' + q.k + '_' + q.w + R.s; if (TEX[nm]) drawWhole(nm, a, look); }
 }
 // 眉毛自己一層（12-28）：所有表情圖都沒有眉毛，由這裡照 A.brows 的形狀畫，任何表情都能配任何眉毛，換表情時眉形滑過去。
 // S.brow＝指定眉毛（表情名稱，或 '左|右' 兩邊不同，例如 'angry|worry'）；沒指定就用那張表情自己的眉毛。
@@ -1744,7 +1778,7 @@ function frame(dt) {
   $('bubble').classList.toggle('story', want === 1); $('bubble').classList.toggle('chat', want !== 1); $('bubble').dataset.lay = S.layout;
   const sh = Math.min(S.shake, 1) * 14; S.sx = sh ? rnd(-sh, sh) : 0; S.sy = sh ? rnd(-sh, sh) * 0.6 : 0;
   updateLight(dt); updateCam(dt); vpStep(dt);
-  gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, PET_ONLY ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.viewport(0, 0, CW, H); gl.clearColor(0, 0, 0, PET_ONLY ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
   // 房間
   const voice = S.talk && S.mouth !== 'closed' ? 0.25 : 0;
   const closeA = closeOn() ? clamp((CAM.z - 1) / 0.15) : 0;    // 特寫背景蓋上來的程度
@@ -1800,7 +1834,7 @@ function frame(dt) {
     if (AR) { rigStep(); rigBody(AR, look); } else draw(TEX[worn('body')], A.at[worn('body')], { move: body, n: 8, ...look });
     if (newsWear() === 'reporter') { const [ox, oy] = A.at.body_reporter; for (const [x, y, w] of [[196.5, 83.5, 52], [268, 209.5, 47]]) draw(gnnTex(), [ox + x - w / 2, oy + y - w * 0.465, w, w * 0.93], { move: body, n: 4, ...look }); }   // 麥克風牌、記者證
     drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: AR ? chestMove : body, n: AR ? 24 : 8 });
-    if (AR) rigArms(AR, look, false);
+    if (AR) rigArms(AR, look);
     halos();
     const part = (name) => draw(TEX[name], A.at[name], { move: rig ? headFast : headMove, n: rig ? (/^(head|hair_(cap|rest))/.test(name) ? 32 : 14) : name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
     const st = expr || (eyesOnly ?? eyes), rig = A.hair && worn('head') === 'head' && TEX['face_' + st] && TEX.head_bare;   // 有分好層的臉才用會擺動的頭髮
@@ -2343,16 +2377,16 @@ const suitOf = (n) => Object.keys(WEAR).find((o) => o && new RegExp(`_${o}(_nm)?
 const needed = (n) => {
   if (n === 'mouth_hold_xmas') return true;                      // 每套衣服閉嘴微笑都用這張
   const suit = suitOf(n);
-  if (PET_ONLY && !/^(torso|arm[LR]_|af[LR]_|body|head|hair_|face_|lash_|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n)) return false;   // 桌寵只要角色的圖
+  if (PET_ONLY && !/^(wh_|af[LR]_|body|head|hair_|face_|lash_|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n)) return false;   // 桌寵只要角色的圖
   if (!window.LAB_LEAN) return true;
   if (suit && suit !== S.outfit) return false;
   if (!PET_ONLY) return true;
   if (/^body_(anchor|reporter)/.test(n) || (/^head_(?!bare$|ant$|ahoge$)/.test(n) && !suit)) return false;
   if (A.hair && !A.img['head_' + S.outfit] && /^(expr|eyes)_/.test(n) && A.img[n.replace(/^(expr|eyes)_/, 'face_')]) return false;   // 有分層的臉就不載舊的整張表情；帽子連著頭的衣服（聖誕裝）還要用
-  if (!A.rig?.[S.outfit || 'plain'] && /^(torso|arm[LR]_|af[LR]_)/.test(n)) return false;   // 這套衣服還沒拆部件
+  if (!A.rig?.[S.outfit || 'plain'] && /^(wh_|af[LR]_)/.test(n)) return false;   // 這套衣服還沒拆部件
   if (A.rig?.[S.outfit || 'plain'] && ARMS[(n.match(/^pose_([a-z]+)/) || [])[1]]) return false;   // 手會動的衣服，這些姿勢不用整張圖
   const nm = n.endsWith('_nm') ? '_nm' : '', worn = `${n.slice(0, n.length - nm.length)}_${S.outfit}${nm}`;
-  return !(S.outfit && !suit && /^((torso[LR]?|body|head)$|arm[LR]_|af[LR]_|pose_|mouth_)/.test(n) && A.img[worn]);   // 有這套衣服的版本，就不載平常的
+  return !(S.outfit && !suit && /^((body|head)$|wh_|af[LR]_|pose_|mouth_)/.test(n) && A.img[worn]);   // 有這套衣服的版本，就不載平常的
 };
 const names = Object.keys(A.img).filter(needed);
 let pending = names.length;

@@ -75,52 +75,81 @@ def seg(a, b): yy, xx = np.mgrid[0:720, 0:1440].astype(np.float32); d = np.float
 def weight(j):   # 前臂與手的權重（跟 lab.js armSkin 同一條算法）；袖口整圈算前臂，不跟旁邊的肩膀混
     yy, xx = np.mgrid[0:720, 0:1440].astype(np.float32); f = np.float32(j['W']) - np.float32(j['E']); L = float(np.hypot(*f)); px, py = xx - j['E'][0], yy - j['E'][1]; u, v = (px * f[0] + py * f[1]) / L / L, (-px * f[1] + py * f[0]) / L
     return np.maximum(SM(.5 + (seg(j['S'], j['E']) - np.minimum(seg(j['E'], j['W']), seg(j['W'], j['T']))) / 60), SM((u - .55) / .25) * SM((64 - np.abs(v)) / 16))
-EDGE = {'wait_plain': 75, 'wait_black': 75, 'wait_fox': 28}   # 袖子原本就比較寬的姿勢，邊線往胸口多讓幾點
-def mix(im, ref, bd, tn, js, p, o):   # 顏色對齊原姿勢圖；肩膀那一段照原本袖子的邊線收，帽子蓋著的地方讓開。前臂、袖口、手不碰
-    out = tn(im).astype(np.float32); yy, xx = np.mgrid[0:720, 0:1440].astype(np.float32)
-    cover = (blur(np.abs(ref[..., :3].astype(np.float32) - bd[..., :3]).mean(2), 1.6) < 11) & (bd[..., 3] > 250) & (ref[..., 3] > 250); cover = cv2.morphologyEx(cv2.morphologyEx(cover.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9))), cv2.MORPH_OPEN, np.ones((13, 13)))
-    n, lab, st, _ = cv2.connectedComponentsWithStats(cover); hood = np.clip(blur(np.isin(lab, [q for q in range(1, n) if st[q, 4] > 2500]), 1.5), 0, 1) * SM((612 - yy) / 26)
-    for sd, j in js.items():
-        half = xx < 1025 if sd == 'L' else xx >= 1025
-        if p in ('pray', 'clap'): half = np.ones_like(half); hood = hood * 0
-        far = np.minimum(seg(j['E'], j['W']), seg(j['W'], j['T'])); d = (xx - 1146 - (yy - 560) * .08 if sd == 'R' else 905 - (yy - 560) * .08 - xx) + EDGE.get(p + '_' + o, 0)
-        cut_ = np.maximum(hood * SM((far - 46) / 20), (1 - SM((d + 4) / 5)) * SM((far - (72 if p == 'wait' else 58)) / 6)); out[..., 3] *= np.where(half, 1 - cut_, 1)
-    out[..., 3] = np.minimum(out[..., 3], np.clip(blur(out[..., 3] / 255, .7) * 1.7 - .7, 0, 1) * 255)   # 往內收半點，毛邊外緣的黑點不留
-    n, lab, st, _ = cv2.connectedComponentsWithStats((out[..., 3] > 40).astype(np.uint8)); keep = np.isin(lab, [q for q in range(1, n) if st[q, 4] > 1800]).astype(np.uint8); out[..., 3] *= cv2.dilate(keep, np.ones((5, 5))); return out.clip(0, 255).astype(np.uint8)   # 讓開後剩下的碎片不留
-def one_arm(job):
-    name, o = job; s = '' if o == 'plain' else '_' + o; r = FROM.get(name, name)
-    if not os.path.exists(f'{B}/{name}_{o}.png'): return name, o, None
-    im, ref, bd = arm(name, o), canvas(f'pose_{r}{s}'), canvas('torso' + s); src_ = im if name == r else arm(r, o)
-    d = blur(np.abs(src_[..., :3].astype(np.float32) - ref[..., :3]).mean(2), 3); m = (cv2.erode((src_[..., 3] > 240).astype(np.uint8), np.ones((5, 5))) > 0) & (ref[..., 3] > 250) & (d < 60); tn = tone(src_, ref, m)
-    p = name.rstrip('LR'); w = mix(im, ref, bd, tn, {k: v for k, v in JOINT[p].items() if name[-1] not in 'LR' or k == name[-1]}, p, o)
-    out = {}
-    for sd, j in JOINT[p].items():
-        if name[-1] in 'LR' and name[-1] != sd: continue
-        z = w.copy()
-        if len(JOINT[p]) == 2 and name[-1] not in 'LR': z[(np.s_[:, 1025:] if sd == 'L' else np.s_[:, :1025])] = 0
-        out[f'{sd}_{p}'] = z
-    return name, o, out
-def torsos(o):
-    s = '' if o == 'plain' else '_' + o; BODY = {'plain': f'{LAB}/../src/s02/layer_nostr.png', 'black': f'{LAB}/../src/s02w/body_D.png', 'fox': f'{LAB}/../src/s02w/body_C.png'}[o]; bd = canvas('body' + s); srcb = key(rd(BODY)); M, n = fit(srcb, bd); assert n > 80, n
-    # 特徵點夠多就只信特徵點；比整張像不像會被少掉的袖子騙
-    t = key(rd(f'{B}/../torso_{o}.png')); M2, v = fit(t, srcb); M2, v = (M2, v) if v > 100 else near(t, srcb);
-    w = warpk(t, (full3(M) @ full3(M2))[:2]); print(o, '身體', n, '對位', round(float(v), 2)); d = blur(np.abs(w[..., :3].astype(np.float32) - bd[..., :3]).mean(2), 3); m = (cv2.erode((w[..., 3] > 240).astype(np.uint8), np.ones((5, 5))) > 0) & (bd[..., 3] > 250) & (d < 60); out = tone(w, bd, m)(w).astype(np.float32)
-    k = (blur(np.abs(out[..., :3] - bd[..., :3]).mean(2), 3) < 16) & (bd[..., 3] > 250) & (w[..., 3] > 250); k = cv2.morphologyEx(k.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((15, 15))); k = cv2.morphologyEx(k, cv2.MORPH_OPEN, np.ones((9, 9))); k[575:, 960:1095] = 1; k[:, 1000:1050] = 1; k[590:, :932] = 0; k[590:, 1142:] = 0; k = k * (w[..., 3] > 250)   # 兩側不留原本袖子的殘影
-    k = np.clip(blur(k, 2.5), 0, 1)[..., None]; out[..., :3] = bd[..., :3] * k + out[..., :3] * (1 - k); out = out.clip(0, 255).astype(np.uint8); out[:, 1010:1041] = bd[:, 1010:1041]
-    for nm, sl in (('torso', None), ('torsoL', np.s_[:, 1025:]), ('torsoR', np.s_[:, :1025])):
-        z = out.copy()
-        if sl: z[sl] = bd[sl]
-        put(nm + s, z)
+OLDDIR = os.environ.get('ARMS_DIR', f'{LAB}/../src/s02b/armcut'); OLD = json.load(open(f'{OLDDIR}/at.json')) if os.path.exists(f'{OLDDIR}/at.json') else {'at': {}}
+W_ = os.path.abspath(f'{LAB}/../src/s02b/whole')
+WH = {**{p: p for p in ORIG}, 'one': 'one', 'talk': 'talk', 'okside': 'okside', 'thumb': 'thumb', 'present': 'present', 'oneR': 'one', 'talkR': 'talk', 'palms': 'palms', 'whisper': 'think'}   # 圖名 → 關節表的動作
+ONLYL = ('one', 'talk', 'okside', 'thumb', 'present')
+sides = lambda n: {k: v for k, v in JOINT[WH[n]].items() if not (n in ONLYL and k == 'R') and not (n[-1] == 'R' and k == 'L')}
+def biggest(m, keep=600): n, lab, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8)); return np.isin(lab, [q for q in range(1, n) if st[q, 4] > keep])
+def whole(job):   # 整張身體（帽T、肩膀、手臂同一張畫）→ 畫面；跟平常的身體一樣的地方換成平常身體的像素，換圖時才不會跳色
+    name, o = job; s = '' if o == 'plain' else '_' + o; f = f'{W_}/{name}_{o}.png'; f = f if os.path.exists(f) else f[:-3] + 'webp'   # 原始 PNG 不進版本庫
+    if not os.path.exists(f): return name, o, None, 0
+    im, bd, to = key(rd(f)), canvas('body' + s), canvas('torso' + s); r = {'palms': 'cheer', 'whisper': 'think', 'oneR': 'ganba', 'talkR': 'ganba'}.get(name, name if name in ORIG else 'wave')
+    M1, n1 = fit(im, gk(rd(srcpng(r, o)))); Mp = (full3(base(r, o)) @ full3(M1))[:2]; M, n = fit(im, bd)   # Mp＝原姿勢圖的位置，M＝對準平常的身體（換圖時身體不跳）
+    ok_ = M is not None and n >= 15 and abs(np.hypot(M[0, 0], M[1, 0]) - .6475) < .012 and abs(M[1, 0]) < .02
+    if name in ('pray', 'clap', 'wait'): M, n = fit(im, bd); Mp = M; ok_ = True   # 這兩張是用平常的身體當底畫的
+    if not ok_: M = Mp
+    print('  ', o, name, '對身體', n, '用' if ok_ else '不用', '兩種對法差', np.round((M @ [768, 800, 1]) - (Mp @ [768, 800, 1]), 1))
+    w = warpk(im, M); js = sides(name)
+    d = blur(np.abs(w[..., :3].astype(np.float32) - bd[..., :3]).mean(2), 3); m = (cv2.erode((w[..., 3] > 240).astype(np.uint8), np.ones((5, 5))) > 0) & (bd[..., 3] > 250) & (d < 40); m[585:645, 980:1110] = False
+    off = np.median(w[m][:, :3].astype(int) - bd[m][:, :3], 0); print('  ', o, name, '色差', off)
+    if np.abs(off).max() > 8:   # 平常那套重生時會偏紫：照認可過的原姿勢圖（裡面有手的膚色也有布）對回來；差很少就不動，免得越調越偏
+        ref = canvas(f'pose_{r}{s}'); wp = warpk(im, Mp); dd = blur(np.abs(wp[..., :3].astype(np.float32) - ref[..., :3]).mean(2), 3); mm = (cv2.erode((wp[..., 3] > 240).astype(np.uint8), np.ones((5, 5))) > 0) & (ref[..., 3] > 250) & (dd < 45); mm[585:645, 980:1110] = False
+        w = tone(wp, ref, mm)(w); print('  ', o, name, '調色後', np.median(w[m][:, :3].astype(int) - bd[m][:, :3], 0))
+    wt = {sd: weight(j) * SM((105 - np.minimum(seg(j['E'], j['W']), seg(j['W'], j['T']))) / 20) for sd, j in js.items()}; wa = None
+    old = np.zeros((720, 1440), np.uint8)   # 手＋袖子的輪廓：用單獨重生的那張手臂圖框出來，不會帶到脖子和帽子
+    for sd in js:
+        q = f'arm{sd}_{WH[name]}{s}'; x, y, cw, ch = OLD['at'][q]; t = cv2.imread(f'{OLDDIR}/{q}.webp', -1)[..., 3]; z = np.zeros_like(old); z[y:y + ch, x:x + cw] = t[:720 - y, :1440 - x]; old = np.maximum(old, z)
+    old = cv2.warpAffine(old, (full3(M) @ np.linalg.inv(full3(Mp)))[:2], (1440, 720)) > 128
+    sk_ = (w[..., 2] > 200) & (w[..., 2].astype(int) > w[..., 0].astype(int) + 12)   # 手指張開時離手心比較遠：皮膚色的地方放寬
+    for sd, j in js.items(): wt[sd] = np.maximum(wt[sd], (cv2.dilate(sk_.astype(np.uint8), np.ones((5, 5))) > 0) * SM((150 - seg(j['W'], j['T'])) / 20) * SM(((np.float32(j['T']) - np.float32(j['W'])) @ np.array([np.mgrid[0:720, 0:1440][1] - j['W'][0], np.mgrid[0:720, 0:1440][0] - j['W'][1]]).reshape(2, -1)).reshape(720, 1440) / float(np.hypot(*(np.float32(j['T']) - np.float32(j['W'])))) / 12 + .5))
+    wa = np.maximum.reduce(list(wt.values()))
+    diff = (blur(np.abs(w[..., :3].astype(np.float32) - to[..., :3]).max(2), 1.2) > 24) | (to[..., 3] < 128); ring = cv2.dilate(old.astype(np.uint8), np.ones((9, 9))) > 0
+    skin = (w[..., 2] > 200) & (w[..., 2].astype(int) > w[..., 0].astype(int) + 12); ring |= (cv2.dilate(old.astype(np.uint8), np.ones((71, 71))) > 0) & (cv2.dilate(cv2.morphologyEx(skin.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3))), np.ones((5, 5))) > 0)   # 重生後手指位置會差一點：皮膚色的地方多找一圈
+    if name == 'think': ring[:512, 960:1082] &= old[:512, 960:1082]   # 指尖旁邊是脖子切口，不是手
+    if name == 'whisper': ring[:512, 960:1046] = False; skin[:512, 960:1046] = False; old[:512, 960:1046] = False
+    diff[BADGE[1]:BADGE[3], BADGE[0]:BADGE[2]] = False   # 名牌上的紅字不是手
+    a = (old | (diff & ring)) & (w[..., 3] > 40) & (wa > .02); a = cv2.morphologyEx(a.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3))); a = biggest(a, 900); a = cv2.morphologyEx(a.astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))) | (a & (cv2.dilate(skin.astype(np.uint8), np.ones((5, 5))) > 0)); a = biggest(a, 900); a = ~biggest(~a, 400) & (w[..., 3] > 0); a = a & (cv2.dilate(cv2.morphologyEx(a.astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))), np.ones((3, 3))) > 0); a = biggest(a, 900);   # 脖子切口的細線不算手
+    arm = np.clip(blur(a, .8) * 1.3 - .1, 0, 1)
+    if name in ('pray', 'clap'):   # 手在胸口正中間：直接拿跟平常身體不同的地方當手和袖子（下巴以下）
+        yy = np.mgrid[0:720, 0:1440][0]; dd = blur(np.abs(w[..., :3].astype(np.float32) - bd[..., :3]).max(2), 1.5) > 26; x0, y0, x1, y1 = BADGE; lum = w[..., :3].min(2); box = np.zeros_like(dd); box[y0 - 6:y1 + 6, x0 - 8:x1 + 8] = True
+        a = (dd | skin) & (yy > 484) & (w[..., 3] > 200) & (~box | (lum > 120)); nk = (cv2.erode((bd[..., 2] > 200).astype(np.uint8), np.ones((3, 3))) > 0) & (bd[..., 2].astype(int) > bd[..., 0].astype(int) + 12) & ~dd; a &= ~nk; a[:514, 960:1076] = False   # 脖子不是手
+        a = cv2.morphologyEx(cv2.morphologyEx(a.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5))), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))); a = biggest(a, 2500); a = ~biggest(~a, 500); arm = np.clip(blur(a, .8) * 1.3 - .1, 0, 1)
+    far = cv2.dilate(a.astype(np.uint8), np.ones((9, 9))) == 0
+    k = (blur(np.abs(w[..., :3].astype(np.float32) - bd[..., :3]).mean(2), 3) < 14) & (bd[..., 3] > 250) & (w[..., 3] > 250) & far; k = cv2.morphologyEx(k.astype(np.uint8), cv2.MORPH_OPEN, np.ones((11, 11)))
+    x0, y0, x1, y1 = BADGE; red = np.zeros_like(skin); red[y0:y1, x0:x1] = ((w[..., 2] > 90) & (w[..., 2].astype(int) > w[..., 1].astype(int) + 45) & (w[..., 1] < 110))[y0:y1, x0:x1]; red = cv2.dilate(red.astype(np.uint8), np.ones((3, 3))) > 0; a = a & ~red; arm = arm * ~red   # 名牌上殘留的紅字不算手
+    far = cv2.dilate(a.astype(np.uint8), np.ones((3, 3))) == 0; k[y0:y1, x0:x1] = far[y0:y1, x0:x1]; k = np.clip(blur(k, 2.5), 0, 1)[..., None]; k[y0 + 4:y1 - 4, x0 + 4:x1 - 4] = far[y0 + 4:y1 - 4, x0 + 4:x1 - 4, None]; k[red] = 1; cat = np.zeros((720, 1440), np.float32); cat[644:, 1001:1093] = 1; far2 = cv2.dilate(a.astype(np.uint8), np.ones((5, 5))) == 0; k = np.maximum(k, (blur(cat, 2) * blur(far2.astype(np.float32), 1.5))[..., None])   # 胸口的貓也用平常那一隻，換圖不會變表情   # 名牌的字由程式畫，牌面用平常身體那塊空的
+    out = w.astype(np.float32); out[..., :3] = bd[..., :3] * k + out[..., :3] * (1 - k); out = out.clip(0, 255).astype(np.uint8); fr = {}
+    for sd, q in wt.items():
+        z = out.copy(); near_ = q >= np.maximum.reduce([v for v in wt.values()]) - 1e-6; cuff = np.maximum(SM((60 - seg(js[sd]['E'], js[sd]['W'])) / 12), cv2.dilate(cv2.morphologyEx(skin.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5))), np.ones((7, 7))) * SM((q - .2) / .3)); low_ = SM((np.mgrid[0:720, 0:1440][0] - 590) / 25.)   # 帽子以下整隻袖子都在帽繩毛球前面
+        z[..., 3] = (z[..., 3] * arm * np.maximum(SM((q - .5) / .4) * cuff, 1 if name in ('pray', 'clap') else low_) * near_).astype(np.uint8); fr[sd] = z
+    return name, o, (out, fr), n
+BADGE = (993, 595, 1097, 636)
+def wide_pose(o):   # 還用整張姿勢圖的動作，右袖也補到畫面外
+    s = '' if o == 'plain' else '_' + o
+    for p in 'arms hold detective cool head cheeks tehe panic'.split():
+        q = f'pose_{p}{s}'
+        if q not in A['at'] or not 1277 < A['at'][q][0] + A['at'][q][2] < 1283 or not os.path.exists(srcpng(p, o)): continue
+        c = canvas(q); w = warpk(key(rd(srcpng(p, o))), base(p, o)); m = (c[..., 3] > 250) & (w[..., 3] > 250); m[:, :1150] = m[:, 1262:] = False
+        if m.sum() < 500: print('姿勢沒補', q); continue
+        d = np.abs(c[m][:, :3].astype(int) - w[m][:, :3]).mean(); t = np.clip((np.arange(1440) - 1262) / 12, 0, 1)[None, :, None]
+        if d > 12: print('姿勢沒補（對不齊）', q, round(d, 1)); continue
+        put(q, (c * (1 - t) + w * t).astype(np.uint8)); print('姿勢補寬', q, '差', round(d, 1), '右緣', A['at'][q][0] + A['at'][q][2])
+def wide_body(o):   # 平常站著的身體以前只存到 x=1280，右袖被切直邊：從原始圖把右邊接完整，1262 以左維持原樣
+    s = '' if o == 'plain' else '_' + o; src = {'plain': f'{LAB}/../src/s02/layer_nostr.png', 'black': f'{LAB}/../src/s02w/body_D.png', 'fox': f'{LAB}/../src/s02w/body_C.png'}[o]
+    bd = canvas('body' + s); im = key(rd(src)); M, n = fit(im, bd); assert n > 80, (o, n); w = warpk(im, M); m = (bd[..., 3] > 250) & (w[..., 3] > 250); m[:, :1150] = m[:, 1262:] = False
+    off = np.median(bd[m][:, :3].astype(int) - w[m][:, :3], 0); w[..., :3] = np.clip(w[..., :3] + off, 0, 255); t = np.clip((np.arange(1440) - 1262) / 12, 0, 1)[None, :, None]; out = (bd * (1 - t) + w * t).astype(np.uint8); print(o, '站姿補寬 對位點', n, '補色', off, '右緣', int(np.nonzero(out[..., 3].max(0) > 40)[0].max())); put('body' + s, out)
 if __name__ == '__main__' and not globals().get('PROBE'):
     from multiprocessing import Pool
-    outs = ARGS or ['plain', 'black', 'fox']; names = [n for n in ORIG if n not in ('pray', 'clap')] + list(FROM); names = os.environ.get('ONLY', '').split() or names; cv2.setNumThreads(1)
-    for k in [k for k in A['img'] if re.match(r'(chest|slv[LR]|strap|bag|hood|fo[LR]|cuf[LR]|hand)(_|$)', k)]: A['img'].pop(k); A['at'].pop(k, None); os.path.exists(f'{OUT}/{k}.webp') and os.remove(f'{OUT}/{k}.webp')   # 第一版的零件
-    for o in outs: torsos(o)
-    with Pool(6) as pool:
-        for name, o, out in pool.imap_unordered(one_arm, [(n, o) for o in outs for n in names]):
+    outs = ARGS or ['plain', 'black', 'fox']; names = os.environ.get('ONLY', '').split() or list(WH); cv2.setNumThreads(1); bad = 0
+    if not os.environ.get('ONLY'):
+        for k in [k for k in A['img'] if re.match(r'(arm[LR]|af[LR]|lo[LR]|wh|torso[LR]?)(_|$)', k) and (re.sub('.*_(black|fox)$', r'\1', k) if re.search('_(black|fox)$', k) else 'plain') in outs and not re.match('torso(_|$)', k)]: A['img'].pop(k); A['at'].pop(k, None); os.path.exists(f'{OUT}/{k}.webp') and os.remove(f'{OUT}/{k}.webp')
+    with Pool(5) as pool:
+        for name, o, r, n in pool.imap_unordered(whole, [(n, o) for o in outs for n in names]):
             s = '' if o == 'plain' else '_' + o
-            if out is None: print('缺圖', name, o); continue
-            print(o, name)
-            for q, z in out.items():
-                j = JOINT[q[2:]][q[0]]; put('arm' + q + s, z); wf = weight(j); f = z.copy(); f[..., 3] = (f[..., 3] * SM((wf - .5) / .4)).astype(np.uint8); put('af' + q + s, f)   # af＝手與前臂，畫在頭的前面
-    old = A.get('rig', {}); A['rig'] = {**{k: 1 for k in old if k in ('plain', 'black', 'fox')}, **{o: 1 for o in outs}}; A['arm'] = JOINT; json.dump(A, open(f'{OUT}/assets.json', 'w')); print('完成', len([k for k in A['img'] if k.startswith('arm')]))
+            if r is None: print('缺圖', name, o); bad += 1; continue
+            print(o, name, '對位點', n); out, fr = r; ys, xs = np.nonzero(out[..., 3] > 4); x0, y0, x1, y1 = max(0, xs.min() - 2), max(0, ys.min() - 2), xs.max() + 3, min(720, ys.max() + 3)
+            for q, z in [('wh_' + name, out)] + [(f'af{sd}_{name}', z) for sd, z in fr.items()]:   # 手的前層跟整張同一個框、同一張網格，疊起來位置完全一樣
+                cv2.imwrite(f'{OUT}/{q}{s}.webp', z[y0:y1, x0:x1], [cv2.IMWRITE_WEBP_QUALITY, 93]); A['img'][q + s] = f'{q}{s}.webp'; A['at'][q + s] = [int(x0), int(y0), int(x1 - x0), int(y1 - y0)]
+    for o in outs: wide_body(o); wide_pose(o)
+    A['rig'] = {**A.get('rig', {}), **{o: 1 for o in outs}}; A['arm'] = {n: sides(n) for n in WH}; json.dump(A, open(f'{OUT}/assets.json', 'w')); print('完成', len([k for k in A['img'] if k.startswith('wh_')]), '缺', bad)

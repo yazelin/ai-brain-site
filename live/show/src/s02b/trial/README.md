@@ -1,9 +1,14 @@
-# 身體試版第二版（2026-12-28，等亞澤看過再裝）
+# 身體試版第三版（2026-12-28，等亞澤看過再裝）
 
-示範影片：`~/glitch-growth/studio/previews/格莉奇身體試版2-1228.mp4`。平常、冬黑、冬白三套。
+示範影片在 `~/glitch-growth/studio/previews/`：`格莉奇身體試版3-1228.mp4`（三套全動作）、`格莉奇身體試版3-GNN冬黑-1228.mp4`、`格莉奇身體試版3-GNN冬白-1228.mp4`。
 
-跟第一版的差別：手臂改成從肩膀到手指一整隻，照原姿勢圖的那一隻手重生；身體不再把帽子、胸口、袖子分開畫，陰影照原圖。上一層的 `arm_*`、`chest_*`、`hood_*`、`sleeves_*`、`hands_*` 是第一版的圖，已不使用。
+跟第二版的差別：
+- 舉手時換成整張重生的上半身（帽T、肩膀、袖子、手同一張圖），沒有接縫。來源在 `../whole/`，提示詞在 `../gen_whole.py`。
+- 過場每一格都只有兩隻手，沒有手浮在袖子前面的畫面。
+- 只畫角色時畫布 1450 寬，她在正中間，兩隻手都放得下。GNN 的取景一起改（`gnn/`）。
 
-安裝：在 `live/show` 執行 `cp -r src/s02b/trial/{lab.js,body_rig.py,wear_check.py,衣服標準.md,assets} lab/`，接著 `cd lab && python3 wear_check.py`。
-先確認 `git diff 2e6c263 -- lab/lab.js lab/assets/assets.json` 是空的；中間有人改過就要先合併。
-還原：`git checkout -- lab` 並刪掉新增的 `arm*`、`af*`、`torso*` 圖。
+安裝：`bash install.sh install`，會先備份再裝、裝完自動檢查，並印出還原指令。
+還原：`bash install.sh restore <備份資料夾>`。
+`assets/` 只放跟正式版不同的圖。
+
+還沒做：抱胸、捧著、偵探、耍帥、抱頭、捧臉、偷笑、驚慌這 8 種仍是舊的整張姿勢圖；羊羔絨、厚毛邊兩套沒有舉手圖；聖誕裝沿用舊姿勢。首頁、好好玩、小劇場的取景還沒改成 1450 寬，照舊能跑。

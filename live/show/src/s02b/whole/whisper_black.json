@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_65d9f87e06261b496d3dd343",
+ "prompt": "Edit reference image 1, a headless clothing layer of an anime girl who faces the viewer. Change only the hand on the right side of the picture. The pointing finger becomes a flat open hand that shields a whisper: the four fingers are straight, close together and point up and slightly to the left, the thumb rests along the palm, drawn like the hand in reference image 2 (use image 2 only for the shape of the hand). The hand starts at the same cuff, in the same place and with the same size as the hand in image 1, and the fingertips reach a little higher than the fingertip in image 1. Everything else stays exactly in the same place, size and drawing as in image 1: this cuff, the whole sleeve with its stripes, the shoulder under the hood, the hood, neck, choker, chest, badge, cat print, strap, bag and the other sleeve. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "think_black.png",
+  "whisper_black.png"
+ ]
+}

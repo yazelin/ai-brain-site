@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_b9d0f3e2a854fbe9ecf21489",
+ "prompt": "Edit reference image 1, a headless clothing layer of an anime girl who faces the viewer. Replace only the raised arm at the left side of the picture with the raised arm at the left side shown in reference image 2: the same hand with exactly the same gesture, fingers and thumb, the same cuff, the same forearm sleeve and the same bent elbow, in the same place, size and angle in the picture as in image 2. This arm grows naturally out of the clothes, as one continuous painting: the sleeve runs without a break from the shoulder seam under the hood down to the elbow and up to the cuff, stripes and patches continue across the upper arm, the folds gather at the armpit, the hood lies on top of the shoulder and casts the same soft shadow on it as in image 1. The upper arm stays below the hood. Everything else stays exactly in the same place, size and drawing as in image 1: neck, choker, hood, chest, badge, cat print, strap, bag, and the other arm that hangs down. There is only one raised arm. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "wave_black.png",
+  "okside_black.png"
+ ]
+}

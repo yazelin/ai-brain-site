@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_74d59f9998af7f001e84cebc",
+ "prompt": "Edit reference image 1, a headless clothing layer of an anime girl who faces the viewer. Reference image 2 shows the same girl in the same clothes doing a gesture: the big open palm on the left side of the picture, pushed towards the viewer in a stop gesture. Give the headless body of image 1 this gesture, with the same hands, fingers, thumbs, cuffs and bent sleeves as in image 2. The hand is in the same place and size relative to the shoulders as in image 2, on the left side of the picture; the other sleeve hangs down exactly as in image 1. The arms grow naturally out of the clothes as one continuous painting: each raised sleeve runs without a break from the shoulder seam under the hood down to the elbow and up to the cuff, with the same stripes and patches and folds at the armpit, and the hood lies on top of the shoulders with its soft shadow. A raised arm replaces the hanging sleeve on its side. Everything that the arms do not cover stays exactly in the same place, size and drawing as in image 1: neck, choker, hood, both shoulders, chest, the badge with its blank black plate, cat print, strap, bag. Above the neck there is only the green background. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "layer_nostr.png",
+  "wait.png"
+ ]
+}

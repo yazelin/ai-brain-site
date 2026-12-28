@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_733a8eb17e59eb3261201b52",
+ "prompt": "Edit reference image 1, an anime girl raising both fists. Remove only her head: the face, all of the hair, the ears, the antennas, the hair clips and any tears or sparkles around the head are on another layer and are gone. Everything else stays exactly in the same place, size, angle and drawing as in image 1, as one continuous painting: the hood lying on the shoulders with its shadow on the clothes, both shoulders, both sleeves with every fold, stripe and patch running on without a break, the elbow, the cuffs, the hands with exactly the same fingers and the same thumb position, the chest, the black badge, the cat print, the strap and the bag. What the head and the hair had covered is painted in the way reference image 2 shows it for the same clothes: the bare neck up to just under the chin, the choker, the inside of the hood behind the neck and the complete upper rim of the hood. A finger or a hand that lay over the face or the hair stays complete, with nothing behind it but the clothes or the green background. Same line art, same soft anime cel shading and same colours as in the reference images, crisp clean edges, on a flat solid pure green #00FF00 background. No green on the clothes, no shadow on the background, no text except what is described. ",
+ "refs": [
+  "cheer_plain.png",
+  "layer_nostr.png"
+ ]
+}
