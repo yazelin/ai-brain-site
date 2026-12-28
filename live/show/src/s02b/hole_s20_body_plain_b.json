@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_eec03db53521adb29874a632",
+ "prompt": "Edit reference image 1, a design drawing of a pale ice-blue cotton hoodie, into one layer of a 2D puppet: the hoodie body alone. Both raised sleeves with their slate-violet stripes, their knit cuffs and both hands are on other layers and are gone. The crossbody strap with its buckle, the three glass cubes, the metal hooks and the bag are on another layer and are gone as well; under them there is plain smooth ice-blue sweatshirt cloth with the same soft lavender shading as the cloth around it, and the front pocket is complete with its stitched top edge. At each side the outline of the hoodie body, which image 1 shows below the elbow, simply runs on upward in the same smooth, nearly straight line until it goes under the hood at the shoulder, exactly where the sides of the black hoodie in reference image 2 run; both sides are alike, drawn with the same crisp dark slate-violet outline. The badge is the same framed screen, dark and empty, without letters. Inside the opening of the hood the girl's neck, her black choker with the small turquoise buckle and the bare skin of her collarbones are painted exactly as in reference image 2, in the same place and size, in front of the dark slate-violet inner lining and behind the ice-blue front edge of the hood; there is no head. The shape, width and stitched edge of the hood, the pixel cat print, the pocket, the side outlines and the ribbed hem stay the same as in image 1. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading, same colours, crisp clean edges. Flat solid pure green #00FF00 background instead of the grey, no green on the clothes, no green tint along the outlines, no shadow on the background, no text. ",
+ "refs": [
+  "ref20_up_plain.png",
+  "hole_s20_body_black_a.png"
+ ]
+}

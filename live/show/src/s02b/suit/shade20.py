@@ -14,7 +14,9 @@ def fill(c,m):   # 沒有資料的地方，用旁邊的顏色一圈一圈往外�
 def dist(m): return cv2.distanceTransform((m<.5).astype(np.uint8),cv2.DIST_L2,5)/Z-cv2.distanceTransform((m>=.5).astype(np.uint8),cv2.DIST_L2,5)/Z     # 離遮罩多遠（設定圖像素），裡面是負的
 def layer(fig,ox,arm,bad,zone,body,own,side=None,inn=(14,30),out=None):
     """arm：手臂遮罩；bad：背帶、像素塊等不能取色的地方；zone：要蓋的範圍；body：身體 alpha"""
-    da=dist(arm);cloth=(fig.max(-1)<92).astype(np.float32) if KIT['dark'] else np.ones(fig.shape[:2],np.float32);cloth=cv2.erode(cloth,np.ones((3,3),np.uint8));edge=-dist(body)      # edge：離身體外緣多遠
+    da=dist(arm);cloth=(fig.max(-1)<92).astype(np.float32) if KIT['dark'] else np.ones(fig.shape[:2],np.float32)
+    if KIT.get('stripe'): cloth=(fig[...,:2].min(-1)>150).astype(np.float32);cloth=cv2.erode(cloth,np.ones((3,3),np.uint8));bad=np.maximum(bad,cv2.dilate(((fig[...,1]<140)&(da>7)).astype(np.float32),np.ones((5,5),np.uint8)))      # 淺色布：縫線的深色不能混進影子；口袋線留給身體那層
+    cloth=cv2.erode(cloth,np.ones((3,3),np.uint8));edge=-dist(body)      # edge：離身體外緣多遠
     ok=cloth*(da>2.6)*(np.minimum(edge,-dist(own))>7.5)*(bad<.05);ok=ok*(cv2.GaussianBlur(zone,(0,0),6)>.01);col=fill(fig,ok.astype(np.float32))
     w=cv2.GaussianBlur(zone,(0,0),7)*sm((da+inn[1])/(inn[1]-inn[0]))*sm((edge-3.)/5.)*(1-cv2.GaussianBlur(np.clip(cv2.dilate(bad,np.ones((5,5),np.uint8)),0,1),(0,0),3))
     if out: w=w*(1-sm((da-out[0])/(out[1]-out[0])))
@@ -30,12 +32,12 @@ def build(body,bagU,Ag,Bg):
     AL,AR=pg(Ag,OD),pg(Ag,OD,403.);wD,wU=outline('down',OD),outline('upB',OU)
     AR=np.maximum(AR,poly(SH,pd([(q[0]-3,q[1]) for q in [(806-a,b) for a,b in Ag[:,-1]]]+[(700,800),(700,300)])))      # 右袖畫得比鏡射再靠裡面兩三個像素
     zl=poly(SH,pd([(240,318),(300,318),(310,480),(330,560),(300,740),(170,790),(150,700),(200,500)]));zr=poly(SH,pd([(566,318),(506,318),(505,480),(480,660),(500,740),(630,790),(650,700),(606,500)]))
-    chest=poly(SH,pd([(500,325),(538,325),(538,383),(500,383)]),6)*KIT['pix']
+    chest=poly(SH,pd([(500,325),(538,325),(538,383),(500,383)]),6)*body20.BLK
     o['sdL']=layer(D,OD,AL,strap,zl,ba,wD,out=(16,50));o['sdR']=layer(D,OD,AR,np.maximum(strap,chest),zr,ba,wD,out=(16,50))
     U=sheet(KIT['su'],OU,SH);T=np.float32([[1,0,(VU-OU)*Z-(VD-OD)*Z],[0,1,0]]);bu=cv2.warpAffine(ba,T,(SH[1],SH[0]));pu=lambda p:P(p,OU);cv=lambda p:P([((x-VX)/K+VU,(y-VY)/K+316) for x,y in p],OU)
     y,x=np.mgrid[0:SH[0],0:SH[1]].astype(np.float32);cx=(VU-OU+body20.CXR)*Z;d=np.interp((y[:,0]-85)/Z,body20.YU,body20.XU,left=0,right=0)*Z;s=np.sign(x-cx);bu2=cv2.remap(bu.astype(np.float32),(x-s*d[:,None]*sm((np.abs(x-cx)/Z*K-136)/40)).astype(np.float32),y,cv2.INTER_LINEAR)   # 兩手都舉起來時的身體外緣
     BL=pg(Bg,OU);BR=poly(SH,cv([(1143,560),(1146.5,640),(1148,674),(1150.9,706.5),(1155.3,730),(1162.6,747.6),(1175.9,768.2),(1189,781.5),(1215,792),(1420,792),(1420,560)]),3)
-    bag=cv2.dilate(bagU.astype(np.float32),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(23,23)));ch=poly(SH,cv([(1106,596),(1137,596),(1137,662),(1106,662)]),8)*KIT['pix']
+    bag=cv2.dilate(bagU.astype(np.float32),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(23,23)));ch=poly(SH,cv([(1106,596),(1137,596),(1137,662),(1106,662)]),8)*body20.BLK
     zl=poly(SH,cv([(880,640),(904,640),(918,690),(936,735),(955,790),(950,850),(926,900),(906,960),(880,985),(830,985),(820,780),(870,760)]));zr=poly(SH,cv([(1152,640),(1143,680),(1128,720),(1120,760),(1140,860),(1130,900),(1150,960),(1170,985),(1230,985),(1240,780)]))
     o['suL']=layer(U,OU,BL,bag,zl,bu2,wU,side=(-1,cx),inn=(16,34));o['suR']=layer(U,OU,BR,np.maximum(bag,ch),zr,bu2,wU,side=(1,cx),inn=(22,44))
     if KIT.get('mirror'):   # 右手是左手鏡射出來的，腋下的影子也用左邊鏡射，毛流才接得起來

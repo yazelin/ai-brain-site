@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_f5177aad8746fc4178b478b1",
+ "prompt": "Edit reference image 1, a design drawing of a pale ice-blue cotton hoodie with both sleeves raised. Both hands are gone and both cuffs are empty: at the upper end of each raised sleeve one looks a little into the opening of the ribbed slate-violet knit cuff, a flat oval; its front rim stays exactly as tall as in image 1: the upper edge of the front rim is still at the very height where the wrist came out of the cuff, so the cuff is a tall ribbed ring; and behind the front rim, rising a little above it, the inside of the back of the cuff is visible in deep violet shadow all the way across. The badge is the same framed screen, dark and empty, without letters. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading, same colours, crisp clean edges. Flat solid pure green #00FF00 background instead of the grey, no green on the clothes, no green tint along the outlines, no shadow on the background, no text. ",
+ "refs": [
+  "ref20_up_plain.png"
+ ]
+}

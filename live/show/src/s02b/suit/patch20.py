@@ -44,7 +44,7 @@ i=W.index('  df: [[') if '  df: [[' in W else W.index('df: [[');j=W.index('] };'
 js=W+t+g+open('suit20.js').read()
 rep("const BOUNCE = {",js+"const BOUNCE = {")
 rep("if (AR) { rigStep(); rigBody(AR, look); }","if (AR) { rigStep(); if (suitOn()) suitBody(look); else rigBody(AR, look); }")
-rep("drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: AR ? chestMove : body, n: AR ? 24 : 8 });\n    if (AR) rigArms(AR, look);","const suit = AR && suitOn(); if (suit) LURE.on = false; else { drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: AR ? chestMove : body, n: AR ? 24 : 8 }); }\n    if (AR && !suit) rigArms(AR, look); if (suit && SUT.nohead) { suitFront(look); return; }")
+rep("drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: AR ? chestMove : body, n: AR ? 24 : 8 });\n    if (AR) rigArms(AR, look);","const suit = AR && suitOn(); if (suit) { LURE.on = false; if (SUIT().cords) suitCords(look); } else { drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: AR ? chestMove : body, n: AR ? 24 : 8 }); }\n    if (AR && !suit) rigArms(AR, look); if (suit && SUT.nohead) { suitFront(look); return; }")
 rep("    if (AR) rigArms(AR, look);\n  }\n  if (PET_ONLY) return;","    if (suit) suitFront(look); else if (AR) rigArms(AR, look);\n  }\n  if (PET_ONLY) return;")
 rep("m.up > (m.want ? 0.28 : 0.62) ? 1 : 0","m.up > (JOINT[i].has(m.T.use) && SUIT() ? 0 : m.want ? 0.28 : 0.62) ? 1 : 0")
 rep("  let a = [0, 1].map((i) => (raised(i) ? armNow(i) : null));","  if (SUIT()) { const v = [0, 1].map((i) => (raised(i) ? armNow(i) : null)).filter(Boolean); if (v.every(jointWave)) return v; }\n  let a = [0, 1].map((i) => (raised(i) ? armNow(i) : null));")
@@ -91,4 +91,6 @@ rep("data[k++] = i / n; data[k++] = j / m;","data[k++] = uv ? uv[0] + ((uv[2] - 
 rep("{ m.T = m.old = null; continue; }","{ if (m.T) m.lt = m.T; m.T = m.old = null; continue; }")
 L,n_=re.subn(r"(?<![\w.])m\.T\?\.use","(m.T || m.lt)?.use",L);assert n_==3,n_
 assert L.count("MV[m?.T?.use]")==1;L=L.replace("MV[m?.T?.use]","MV[(m?.T || m?.lt)?.use]")
+# 首頁只載身上那一套：平常那套的素材後綴是 _plain，不在 WEAR 裡，要另外認；沒做新身體的衣服，手也不用載
+rep("  if (!window.LAB_LEAN) return true;\n","  if (!window.LAB_LEAN) return true;\n  if (/^suit_/.test(n) && (!A.suit?.[S.outfit || 'plain'] || !(/^suit_h_/.test(n) || n.endsWith('_' + (S.outfit || 'plain'))))) return false;\n")
 open('work/lab/lab.js','w').write(L);print('lab.js',len(L))

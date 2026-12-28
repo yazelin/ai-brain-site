@@ -63,8 +63,11 @@ if KIT['pix']:
     for k,v in enumerate(S['zig']): v['low']=int(v['r']>7.2);v['o']=rk.index(k);v['h']={7:.35,8:.45}.get(k,1)      # low：蓋到小手臂那張圖的，等小手臂畫完再畫；o：舉手時從手肘那端開始消失
     at_=pix20.atlas(PX);save('px',at_,[0,0,len(PX),1])
     S['chest']=[{'t':6+len(pix20.UP+pix20.LOW)+k,'c':pc(c),'q':r3([cv_(v,VD) for v in p])} for k,(c,p) in enumerate(pix20.CH)]
-    S['box']={'A':find(mA,(163,575)),'B':find(mB,(805,442)),'w':44*K,'h':50*K}
-    c0=arm20.P([(141,550),(185,600)],OD).round().astype(int);z=D[c0[0,1]:c0[1,1],c0[0,0]:c0[1,0]];cl=np.float32([52,48,56]);al=np.clip((z.min(-1)-78)/(205-78),0,1);al=cv2.GaussianBlur(al,(0,0),.4);co=np.clip((z-(1-al)[...,None]*cl)/np.maximum(al,.15)[...,None],0,255);save('box',np.dstack([co*al[...,None],al*255]),[-22*K,-25*K,44*K,50*K])
+    bA,bB=KIT.get('boxat',((163,575),(805,442)));S['box']={'A':find(mA,bA),'B':find(mB,bB),'w':44*K,'h':50*K}
+    c0=arm20.P([(141,550),(185,600)],OD).round().astype(int);z=(D if MAIN else sheet('sheet_black_a.png',OD,SH))[c0[0,1]:c0[1,1],c0[0,0]:c0[1,0]];cl=np.float32([52,48,56]);al=np.clip((z.min(-1)-78)/(205-78),0,1);al=cv2.GaussianBlur(al,(0,0),.4);co=np.clip((z-(1-al)[...,None]*cl)/np.maximum(al,.15)[...,None],0,255);co=co*np.float32(KIT.get('box',(255,255,255)))/255;save('box',np.dstack([co*al[...,None],al*255]),[-22*K,-25*K,44*K,50*K])
+    if KIT.get('stripe'):   # 乾淨的圓角方框（設定圖的樣子），顏色跟條紋一樣
+        k=8;w_,h_=44*2,50*2;g_=np.zeros((h_*k,w_*k),np.uint8);rr=lambda s,r,v:[cv2.rectangle(g_,(int(w_*k/2-s*k+r*k*e),int(h_*k/2-s*k+r*k*(1-e))),(int(w_*k/2+s*k-r*k*e),int(h_*k/2+s*k-r*k*(1-e))),v,-1) for e in(0,1)]+[cv2.circle(g_,(int(w_*k/2+a*(s-r)*k),int(h_*k/2+b*(s-r)*k)),int(r*k),v,-1) for a in(-1,1) for b in(-1,1)]
+        rr(36,9,255);rr(21,3,0);al=cv2.resize(g_,(w_,h_),interpolation=cv2.INTER_AREA).astype(np.float32);save('box',np.dstack([np.float32(KIT['box'])*(al/255)[...,None],al]),[-22*K,-25*K,44*K,50*K])
 else: S.update(px=0,trio=[[],[]],zig=[],chest=[])
 S['led']={'x':r3(VX+(351.5-VD)*K),'y':r3(VY+(336.5-316)*K),'w':r3(118.5*K),'h':r3(39*K),'k':K}
 S['cat']={'at':r3(cv_((1197.9,580.1),VU)),'a':-.3133,'k':K}

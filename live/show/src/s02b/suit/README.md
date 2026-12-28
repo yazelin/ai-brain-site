@@ -1,6 +1,6 @@
 # 身體與手臂（第二十版）
 
-照設定圖拆身體、袖子、背帶包包和手，讓她能抬手。冬黑（`black`）、冬白（`fox`）已裝進正式版；新增一套看 `../trial/衣服標準.md`。工作檔在 `work/`，不進版控。
+照設定圖拆身體、袖子、背帶包包和手，讓她能抬手。冬黑（`black`）、冬白（`fox`）、平常帽T（`plain`）已裝進正式版；新增一套看 `../trial/衣服標準.md`。工作檔在 `work/`，不進版控。
 
 ## 重建
 
@@ -8,9 +8,10 @@
 cd live/show/src/s02b/suit
 SUITN=black python3 suit20.py     # 冬黑素材（手形也在這一份）→ work/lab/assets/suit_*，約 10 秒
 SUITN=fox python3 suit20.py       # 冬白素材
+SUITN=plain python3 suit20.py     # 平常帽T素材（三套要一個一個跑，同時跑會搶寫同一份 assets.json）
 python3 patch20.py                # 把 suit20.js 接進 work/base/lab.js → work/lab/lab.js
 python3 install20.py              # 組一份可以實測的正式版 → work/rel
-python3 check/same.py black       # 冬黑的圖跟亞澤看過的那版逐張比，必須「不同的圖 沒有」
+python3 check/same.py black       # 跟亞澤看過的那版逐張比，必須「不同的圖 沒有」；fox、plain 也各跑一次
 python3 install20.py ../../../lab # 裝進正式版（本機直播馬上會用到，先看過直播版面）
 ```
 
@@ -35,7 +36,7 @@ python3 install20.py ../../../lab # 裝進正式版（本機直播馬上會用�
 | `suit20.js` | 動作程式 |
 | `patch20.py` | 接進 `lab.js`，抬手節奏的對照表也在這裡 |
 | `install20.py` | 裝進正式版，或先組一份實測用的 `work/rel` |
-| `foxref.py` | 從設定圖裁出補圖用的底稿 |
+| `ref20.py` | 從設定圖裁出補圖用的底稿 |
 | `paths.py` | 路徑；本機有 PNG 原圖就用原圖，沒有就用 WebP |
 
 ## 檢查
@@ -56,10 +57,12 @@ python3 install20.py ../../../lab # 裝進正式版（本機直播馬上會用�
 | 沒換新身體的衣服有沒有被影響 | `live20.cjs` 新舊各拍一次相減；`reg20.cjs` |
 | 像素塊的光暈、形狀、方框角度 | `glow20.py`、`pxcmp.py`、`boxang.py` |
 | 錄一段、合成影片 | `rec20.cjs`、`film20.py` |
+| 直播版面的動作總覽影片，字幕標動作名稱 | `demo20.cjs 輸出.mp4 "plain:chat:wave:揮手:2,…"` |
+| 袖子格線、切線疊在補圖上，量 `kit.py` 的數字用 | `SUITN=plain python3 check/grid20.py` → `work/look/grid.png` |
 
 給亞澤看之前：每個手勢逐格看過、深色提亮過、四個標準姿勢的數字沒有變差、直播與 GNN 版面實拍過。
 
 ## 還沒做
 
-- 平常、羊羔絨、厚毛邊、聖誕裝還是舊身體。
+- 羊羔絨、厚毛邊、聖誕裝還是舊身體。
 - 抱胸、捧著光、偵探等 8 種姿勢沒有專屬手勢，先用最接近的手勢演。

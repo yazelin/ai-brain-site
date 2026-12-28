@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_d00ce9486a6659d3c11c5144",
+ "prompt": "Edit reference image 1, a design drawing of a pale ice-blue cotton hoodie worn with a crossbody bag, into one layer of a 2D puppet: the hoodie body with the crossbody strap and the bag still on it. Both raised sleeves with their slate-violet stripes, their knit cuffs and both hands are gone; at both sides the hoodie body ends in the same smooth side outline as in reference image 2. The strap, its buckle, the three glass cubes, the metal hooks and the bag stay exactly as in image 1, in the same place, size and colours. The short dark violet-grey strap that starts at the metal ring at the right end of the bag is now completely visible: from the ring it runs in the same smooth upward curve and with the same width as in image 1 to the right side outline of the hoodie, wraps around the side of her waist and disappears behind her back; its last part is a rounded fold with the same thin dark outline, lying on the side outline of the hoodie. The badge is the same framed screen, dark and empty, without letters. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading, same colours, crisp clean edges. Flat solid pure green #00FF00 background instead of the grey, no green on the clothes, no green tint along the outlines, no shadow on the background, no text. ",
+ "refs": [
+  "ref20_up_plain.png",
+  "hole_s20_body_plain_b.png"
+ ]
+}

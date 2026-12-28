@@ -34,6 +34,8 @@ def poly(shape,pts,grow=0.,soft=.5):   # 多邊形遮罩，四倍取樣；grow�
     m=cv2.resize(m,(x1-x0,y1-y0),interpolation=cv2.INTER_AREA).astype(np.float32)/255;out[y0:y1,x0:x1]=cv2.GaussianBlur(m,(0,0),soft) if soft else m;return out
 def tone(src,dst,mask,sg=26):   # 低頻色差：src 調成跟 dst 一樣（只用 mask 內量，往外平滑延伸）
     w=cv2.GaussianBlur(mask,(0,0),sg)+1e-4;d=np.stack([cv2.GaussianBlur((dst[...,i]-src[...,i])*mask,(0,0),sg)/w for i in range(3)],-1);w2=cv2.GaussianBlur(mask,(0,0),sg*4)+1e-4;far=np.stack([cv2.GaussianBlur((dst[...,i]-src[...,i])*mask,(0,0),sg*4)/w2 for i in range(3)],-1);k=np.clip(w/.05,0,1)[...,None];return d*k+far*(1-k)
+def even(src,dst,mask):   # 色差整片一樣：淺色布用。低頻色差會把折痕的深淺也算進去，肩膀旁邊會偏綠
+    m=(mask>.95)&(src.min(-1)>200)&(dst.min(-1)>200);return np.median(dst[m]-src[m],0).astype(np.float32)[None,None]
 def flow(src,dst,mask,sg=14):   # dst 像素 → src 位置的位移（平滑過）
     f=lambda q:cv2.GaussianBlur(cv2.cvtColor(q.clip(0,255).astype(np.uint8),cv2.COLOR_BGR2GRAY),(0,0),1.2);d=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM);d.setFinestScale(1)
     a=np.where(mask>.5,f(dst),0).astype(np.uint8);b=np.where(mask>.5,f(src),0).astype(np.uint8);v=d.calc(a,b,None);v=np.clip(v,-9,9);g=cv2.GaussianBlur(np.hypot(cv2.Sobel(a,cv2.CV_32F,1,0),cv2.Sobel(a,cv2.CV_32F,0,1)),(0,0),3);w=mask*np.clip(g/40,0,1)+mask*.02

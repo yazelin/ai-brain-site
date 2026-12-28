@@ -1638,11 +1638,12 @@ function tubeDown(s, r0, r1, look, al) {                           // 垂手圖�
   const f = TEX[sx('at')] ? 1 - smooth((s.w - 0.012) / 0.05) : 1; if (f < 1) tubeDraw(sx('at'), s, 'uvA', r0, r1, look, al); if (f > 0) tubeDraw(sx('a'), s, 'uvA', r0, r1, look, al * f);
 }
 function armUpper(s, look) {                                       // 垂手圖墊底 → 舉手圖漸入。舉起來以後底層只留被小手臂遮住的外側那一條
-  const T = TB.row, b = fadeB(s.w), k = settle(s.w), u = smooth((s.w - 0.62) / 0.12); if (u < 1) tubeDown(s, 0, T.b1d, look, 1 - u); if (b <= 0) return tubeDown(s, T.b1d, T.b2d, look, 1);
+  const T = TB.row, b = fadeB(s.w), k = settle(s.w) * (SUIT().fold ? smooth((s.up - 0.9) / 0.08) : 1), u = smooth((s.w - 0.62) / 0.12); if (u < 1) tubeDown(s, 0, T.b1d, look, 1 - u); if (b <= 0) return tubeDown(s, T.b1d, T.b2d, look, 1);
   tubeDown(s, T.b1d, T.b2d, look, 1 - u); tubeDraw(sx('au'), s, 'uvA', 0, T.b2p, look, smooth((s.w - 0.5) / 0.15)); tubeDraw(sx('bs'), s, 'uvU', 0, T.b2p, look, b); tubeDraw(sx('bu'), s, 'uvU', 0, T.b2d, look, k);
 }
 function armFore(s, look) {
-  const Q = SUIT(), T = TB.row, a = fadeA(s.w), b = fadeB(s.w); tubeDown(s, T.e3, T.lin, look, a); if (s.w < 0.66) tubeDraw(sx('bq'), s, 'uvF', T.e3, T.lin, look, b); tubeDraw(sx('bt'), s, 'uvF', T.e3, T.lin, look, 1 - a); tubeDraw(sx('bf'), s, 'uvF', T.e3, T.lin, look, settle(s.w)); armPix(s, look);
+  const Q = SUIT(), T = TB.row, a = fadeA(s.w), b = fadeB(s.w), r0 = Q.fold ? T.b2p - 0.25 : T.e3;   // fold：布淺、線清楚的衣服，手肘折縫那段輪廓只畫一次
+  tubeDown(s, T.e3, T.lin, look, a); if (s.w < 0.66) tubeDraw(sx('bq'), s, 'uvF', r0, T.lin, look, b); tubeDraw(sx('bt'), s, 'uvF', r0, T.lin, look, 1 - a); tubeDraw(sx('bf'), s, 'uvF', r0, T.lin, look, settle(s.w)); armPix(s, look);
   suitHand(s, look); tubeDraw(sx('ra'), s, 'uvA', T.w2, T.lin, look, a); tubeDraw(sx('rb'), s, 'uvF', T.w2, T.lin, look, b);
 }
 function handAt(s) {                                               // 手圖上的點 → 畫面。手跟著袖口：手腕藏在袖口裡，擺動時手指慢半拍
@@ -1669,10 +1670,10 @@ function pixDraw(cells, look, hot = 0, halo = 0.85, ink = null) {   // ink：白
 let HALOSQ; const haloSq = () => { if (!HALOSQ) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), I = g.createImageData(128, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const dx = Math.max(0, Math.abs(x - 63.5) - 19), dy = Math.max(0, Math.abs(y - 63.5) - 19), d = Math.hypot(dx, dy) / 2.9, o = (y * 128 + x) * 4; I.data[o] = I.data[o + 1] = I.data[o + 2] = 255; I.data[o + 3] = 250 * Math.exp(-((d / 3.3) ** 1.25)) * clamp((14.5 - d) / 4); } g.putImageData(I, 0, 0); HALOSQ = texture(c); } return HALOSQ; };   // 光暈：照設定圖量到的衰減，貼邊最濃、八個像素外淡掉
 const quadMap = (p, k) => { const cx = (p[0][0] + p[1][0] + p[2][0] + p[3][0]) / 4, cy = (p[0][1] + p[1][1] + p[2][1] + p[3][1]) / 4; return (u, v) => { const a = (1 - u) * (1 - v), b = u * (1 - v), c = u * v, d = (1 - u) * v; return [cx + (a * p[0][0] + b * p[1][0] + c * p[2][0] + d * p[3][0] - cx) * k, cy + (a * p[0][1] + b * p[1][1] + c * p[2][1] + d * p[3][1] - cy) * k]; }; };
 function pixQuad(cells, look, halo = 0.96) {                       // 設定圖原本的像素塊：每格一張小圖，四個角各自貼在布上，跟著布歪、跟著布轉
-  const T = look.tint || [1, 1, 1], N = SUIT().px;
+  const T = look.tint || [1, 1, 1], N = SUIT().px, G = SUIT().glow || [[0.7, 0.045, 0.56], [0.05, 0.45, 0.62], 1];   // glow：淺色衣服的光要淡，不然像沾到髒
   for (const lit of [1, 0]) for (const { p, t, c, on, id, h = 1 } of cells) {
     if (!on) continue; const w = SUT.still ? 0 : Math.sin(S.t * 2.6 + id * 1.9);
-    if (lit) { const g = c[0] > 0.7 ? [0.7, 0.045, 0.56] : [0.05, 0.45, 0.62]; draw(haloSq(), [0, 0, 1, 1], { move: quadMap(p, 3.2), n: 1, alpha: halo * h * (0.97 + 0.03 * w) * (look.alpha ?? 1), tint: g.map((v, j) => v * T[j]) }); }
+    if (lit) { const g = c[0] > 0.7 ? G[0] : G[1]; draw(haloSq(), [0, 0, 1, 1], { move: quadMap(p, 3.2), n: 1, alpha: G[2] * halo * h * (0.97 + 0.03 * w) * (look.alpha ?? 1), tint: g.map((v, j) => v * T[j]) }); }
     else draw(TEX[sx('px')], [0, 0, 1, 1], { move: quadMap(p, 1.19), n: 1, uv: [t / N, 0, (t + 1) / N, 1], fine: !SUT.rough, ...look, tint: T.map((v) => v * (1 + 0.025 * w)) });
   }
 }
@@ -1760,6 +1761,13 @@ function suitBody(look) {
   draw(TEX[sx('bag')], A.at[sx('bag')], { move: strapMove, fine: !SUT.rough, ...look, n: 90, m: 96 }); suitCat(look);
   if (!SUT.still) Q.strap.seg.slice(1).forEach(([x, y], i) => { const v = Math.max(0, Math.cos((S.t * 1.6 - (2 - i) / 3) * 6.283)) ** 3 * 0.42 + (S.talk ? 0.14 : 0), p = turnAt(strapNow().seg[i + 1], x, y); if (v > 0.02) draw(haloTex(), [p[0] - 30, p[1] - 30, 60, 60], { n: 1, additive: true, alpha: v, tint: [[1, 0.42, 0.85], [0.5, 0.72, 1], [0.35, 0.9, 1]][i] }); });
   armUpper(R, look); zigUpper(R, look); if (!inFront(R)) armFore(R, look);
+}
+// ----- 帽繩（設定圖上有的衣服才畫，kit.py 的 cords）：繩子自己會擺，跟著帽子走；畫在兩倍大的小畫布上，近景才不會糊
+const CORD = { x: 850, y: 530, w: 360, h: 270, z: 2 };
+function suitCords(look) {
+  const { x, y, w, h, z } = CORD; if (!CORD.c) { CORD.c = document.createElement('canvas'); CORD.c.width = w * z; CORD.c.height = h * z; }
+  const g = CORD.c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w * z, h * z); g.setTransform(z, 0, 0, z, -x * z, -y * z); drawCords(g, SUIT().cords.map((v, i) => [i, ...v])); CORD.t = texture(CORD.c, CORD.t);
+  draw(CORD.t, [x, y, w, h], { move: suitMove, n: 12, m: 9, tint: look.tint, alpha: look.alpha });
 }
 function suitFront(look) { for (const s of suitState().arm) if (inFront(s)) armFore(s, look); }
 const suitOn = () => SUIT() && armsUp().every(jointWave);
@@ -2098,7 +2106,7 @@ function frame(dt) {
   else {
     if (AR) { rigStep(); if (suitOn()) suitBody(look); else rigBody(AR, look); } else draw(TEX[worn('body')], A.at[worn('body')], { move: body, n: 8, ...look });
     if (newsWear() === 'reporter') { const [ox, oy] = A.at.body_reporter; for (const [x, y, w] of [[196.5, 83.5, 52], [268, 209.5, 47]]) draw(gnnTex(), [ox + x - w / 2, oy + y - w * 0.465, w, w * 0.93], { move: body, n: 4, ...look }); }   // 麥克風牌、記者證
-    const suit = AR && suitOn(); if (suit) LURE.on = false; else { drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: AR ? chestMove : body, n: AR ? 24 : 8 }); }
+    const suit = AR && suitOn(); if (suit) { LURE.on = false; if (SUIT().cords) suitCords(look); } else { drawBodyFx(BODYFX.g); texture(BODYFX.c, BODYFX.t); draw(BODYFX.t, [0, 0, W, H], { move: AR ? chestMove : body, n: AR ? 24 : 8 }); }
     if (AR && !suit) rigArms(AR, look); if (suit && SUT.nohead) { suitFront(look); return; }
     halos();
     const part = (name) => draw(TEX[name], A.at[name], { move: rig ? headFast : headMove, n: rig ? (/^(head|hair_(cap|rest))/.test(name) ? 32 : 14) : name.startsWith('head') || name.startsWith('expr') ? 48 : 16, ...look });
@@ -2643,6 +2651,7 @@ const needed = (n) => {
   const suit = suitOf(n);
   if (PET_ONLY && !/^(suit_|body|head|hair_|face_|lash_|expr_|eyes_|mouth_|pose_|nobrow|brow_|pom$)/.test(n)) return false;   // 桌寵只要角色的圖
   if (!window.LAB_LEAN) return true;
+  if (/^suit_/.test(n) && (!A.suit?.[S.outfit || 'plain'] || !(/^suit_h_/.test(n) || n.endsWith('_' + (S.outfit || 'plain'))))) return false;
   if (suit && suit !== S.outfit) return false;
   if (/^suit_h_/.test(n) && !A.suit?.[S.outfit || 'plain']) return false;   // 手：有做新身體的衣服共用
   if (!PET_ONLY) return true;
