@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_11917785f080397327bdf4cc",
+ "prompt": "Edit reference image 1, a design drawing of a snow-white long-fur winter hoodie. Both hands are gone and both cuffs are empty: at the lower end of each hanging sleeve one looks a little into the opening of the white fluffy cuff, a flat oval; its front rim stays exactly where it is, as tall as in image 1, and behind it, slightly lower, the inner fluffy lining of the back of the cuff is visible in soft lavender shadow all the way across. The six lavender fur bands, three on each sleeve, stay. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading, same colours, crisp clean edges. Flat solid pure green #00FF00 background instead of the grey, no green on the clothes, no green tint in the fur tufts, no shadow on the background, no text. ",
+ "refs": [
+  "ref20_down_fox.png"
+ ]
+}

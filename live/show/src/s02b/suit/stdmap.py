@@ -1,8 +1,9 @@
 """設定圖 → 畫布座標（四張標準都用這裡的換算）"""
 import numpy as np,cv2
 from paths import *;R+='joint/'
+from kit import KIT,SUITN
 K=.905;VX,VY=1031.,597.          # 帽子 V 尖端在畫布上的位置
-FIG={'down':('sheet_black_a.png',(409,316),(0,768)),'upL':('sheet_black_a.png',(1135,316),(745,1500)),'upR':('sheetR_black_c.png',(403,316),(0,745)),'upB':('sheetR_black_c.png',(1132,316),(745,1536))}
+FIG={'down':(KIT['sd'],(409,316),(0,768)),'upL':(KIT['sd'],(1135,316),(745,1500)),'upR':(KIT['su'],(403,316),(0,745)),'upB':(KIT['su'],(1132,316),(745,1536))}
 def cut(name):   # 去掉灰底，回傳 BGRA（預乘前）
     f,v,(x0,x1)=FIG[name];im=rd(R+f);m=np.zeros((im.shape[0]+2,im.shape[1]+2),np.uint8);b=cv2.GaussianBlur(im,(3,3),0)
     for p in((2,2),(im.shape[1]-3,2),(2,im.shape[0]-3),(im.shape[1]-3,im.shape[0]-3),(im.shape[1]//2,3),(748,500),(748,900),(755,120)):
@@ -17,5 +18,5 @@ def canvas(name,W=1500,H=1180,Z=1.,X0=0.,Y0=0.):
 if __name__=='__main__':
     o=[]
     for n in FIG:
-        c=canvas(n);cv2.imwrite(W+f'look/std_{n}.png',np.dstack([(c[...,:3]*255/np.maximum(c[...,3:],1)).clip(0,255),c[...,3]]).astype(np.uint8));o.append((c[...,:3]+np.array([90,160,90])*(1-c[...,3:]/255)).astype(np.uint8)[380:1160,640:1420])
+        c=canvas(n);cv2.imwrite(W+f'look/std_{SUITN}_{n}.png',np.dstack([(c[...,:3]*255/np.maximum(c[...,3:],1)).clip(0,255),c[...,3]]).astype(np.uint8));o.append((c[...,:3]+np.array([90,160,90])*(1-c[...,3:]/255)).astype(np.uint8)[380:1160,640:1420])
     cv2.imwrite(W+'look/x.png',np.vstack([np.hstack(o[:2]),np.hstack(o[2:])]))

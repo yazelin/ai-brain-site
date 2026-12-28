@@ -12,12 +12,17 @@ CATL=[(1157.5,568.7),(1166.7,566.3),(1178,576.3),(1213.3,562.5),(1211.3,558.3),(
 def bag(body):   # body：身體的遮罩（貼圖空間、沒舉手座標），影子只落在衣服上
     u,b=key('hole_s20_up_black_c','b');m=np.zeros(SH,np.float32)
     raw=rd(R+'hole_s20_up_black_c.png').astype(np.float32)          # 包包本身有藍紫反光，不去底
-    U=sheet('sheetR_black_c.png',OU,SH);cm=poly(SH,P(CATL,OU),7*Z,4.);ring=np.clip(poly(SH,P(CATL,OU),16*Z,2.)-poly(SH,P(CATL,OU),7*Z,2.),0,1);raw=U*(1-cm[...,None])+(raw+tone(raw,U,ring,14))*cm[...,None];u=np.where(b[...,None]>.98,U,u)   # 設定圖原像素；貓臉由程式畫，那一塊用重畫的空面板
+    U=sheet(KIT['su'],OU,SH);cm=poly(SH,P(CATL,OU),7*Z,4.);ring=np.clip(poly(SH,P(CATL,OU),16*Z,2.)-poly(SH,P(CATL,OU),7*Z,2.),0,1);raw=U*(1-cm[...,None])+(raw+tone(raw,U,ring,14))*cm[...,None];u=np.where(b[...,None]>.98,U,u)   # 設定圖原像素；貓臉由程式畫，那一塊用重畫的空面板
     for s in ST:m=np.maximum(m,poly(SH,P(s,OU),.35,.45))
     for h in HOLE:m*=1-poly(SH,P(h,OU),-.4,.5)
     out=P([(1300,515),(1330,515),(1330,560),(1300,560)],OU);side=poly(SH,out,0,.4);m=np.where(side>.5,np.minimum(m,b),m);raw=np.where((side>.5)[...,None],u,raw)
-    sh=cv2.GaussianBlur(cv2.warpAffine(m,np.float32([[1,0,-3.5],[0,1,7]]),(SH[1],SH[0])),(0,0),6)*.62*np.clip((np.arange(SH[0])[:,None]-(292*Z+85))/16,0,1)*cv2.GaussianBlur(cv2.erode(body,np.ones((9,9),np.uint8)),(0,0),2)
-    al=m+sh*(1-m);c=raw*m[...,None]+np.float32([38,20,28])*(sh*(1-m))[...,None];return np.dstack([c,al*255]).clip(0,255)
+    if KIT.get('strapR'):   # 右段背帶：看得到的地方用設定圖，被袖子擋住的上端接 .11 單獨重畫的那條；右緣停在身體側邊，帶子從那裡繞到背後
+        f_,(dx,dy,zs,th)=KIT['strapR'];q,a=key(f_,'g');cx,cy=P((1298,555),OU);c_,s_=(1+zs)*np.cos(th),(1+zs)*np.sin(th);M=np.float64([[c_,-s_,cx-c_*cx+s_*cy+dx],[s_,c_,cy-s_*cx-c_*cy+dy]])
+        z=cv2.warpAffine(q*a[...,None]+np.float32([246,236,241])*(1-a[...,None]),M,(SH[1],SH[0]),flags=cv2.INTER_CUBIC);o=P((1262,490),OU).astype(int);g=lambda L:np.float32(L)/6+o
+        new=poly(SH,g([(140,437),(200,395),(250,352),(300,305),(335,262),(350,240),(385,195),(420,145),(434,145),(440,250),(442,330),(436,420),(420,452),(385,492),(340,530),(295,565),(240,592),(188,612),(188,500)]),0,.45);old=poly(SH,P([(1286,500),(1340,500),(1340,590),(1286,590)],OU),0,.4)
+        top=poly(SH,g([(300,120),(480,120),(480,345),(425,318),(345,258),(300,300)]),0,1.2)[...,None];m=np.maximum(m*(1-old),new);raw=np.where((new>0)[...,None],U*(1-top)+z*top,raw)
+    sh=cv2.GaussianBlur(cv2.warpAffine(m,np.float32([[1,0,-3.5],[0,1,7]]),(SH[1],SH[0])),(0,0),6)*KIT['sh'][1]*np.clip((np.arange(SH[0])[:,None]-(292*Z+85))/16,0,1)*cv2.GaussianBlur(cv2.erode(body,np.ones((9,9),np.uint8)),(0,0),2)
+    al=m+sh*(1-m);c=raw*m[...,None]+np.float32(KIT['sh'][0])*(sh*(1-m))[...,None];return np.dstack([c,al*255]).clip(0,255)
 if __name__=='__main__':
     B=np.load(W+'look/body20.npy');T=np.float32([[1,0,-(VD-OD)*Z+(VU-OU)*Z],[0,1,0]]);bu=cv2.warpAffine(B,T,(SH[1],SH[0]));z=bag(bu[...,3]/255);f=lambda v:(np.clip(v/255.,0,1)**.6*255).astype(np.uint8);c=z[...,:3]+bu[...,:3]*(1-z[...,3:]/255)
     r=rd(R+'hole_s20_up_black_c.png').astype(np.float32);sl=(slice(440,960),slice(285,780));q=z[...,:3]+np.float32([120,190,120])*(1-z[...,3:]/255);cv2.imwrite(W+'look/x.png',np.hstack([f(r)[sl],f(c)[sl],f(q)[sl]]))

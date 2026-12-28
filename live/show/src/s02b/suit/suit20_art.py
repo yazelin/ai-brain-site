@@ -3,6 +3,7 @@
 貼圖座標＝(設定圖座標 - 原點) * Z；畫布座標＝1031 + (x - V尖端x) * K、597 + (y - 316) * K"""
 import cv2,numpy as np,json,os
 from paths import *
+from kit import KIT,SUITN
 Z=4/3;K=.905;VX,VY=1031.,597.
 VD,VU=409.,1132.                 # V 尖端：sheet_black_a 左件、sheetR_black_c 右件
 OD,OU=25.,750.                   # hole 圖的 x 原點（設定圖座標），y 原點 -63.75（85/Z）
@@ -16,6 +17,12 @@ def rimtint(z,a,k=1.,thin=0.):   # 透明邊緣兩三個像素：明暗留著，
     i=(cv2.erode((a>.99).astype(np.uint8),np.ones((5,5),np.uint8))).astype(np.float32);l=lambda q:q@np.float32([.2,.5,.3]);c=np.dstack([z*i[...,None],i]);b=cv2.GaussianBlur(c,(0,0),4);b=b[...,:3]/np.maximum(b[...,3:],1e-3);r=b/np.maximum(l(b),1)[...,None]
     L=l(z)[...,None];fur=np.clip((l(b)-120)/40,0,1)[...,None];t=L*r;M=L+(236-L).clip(0)*thin;t=t*(1-fur)+(M+(np.float32([27,-13,-1])+np.float32([10,-6,8])*np.clip((165-M)/70,0,1))*np.clip((246-M)/40,0,1))*fur      # 白毛外緣那圈細線：照設定圖量到的紫灰色還原
     w=cv2.GaussianBlur(((a>.02)&(i<.5)).astype(np.float32),(0,0),.8)[...,None]*k;return z*(1-w)+np.clip(t,0,255)*w
+def rimfluff(f,z,a):   # 淺色長毛的邊：被綠底染到的像素換成旁邊乾淨的毛色，只留一點明暗。不然去綠以後會剩一圈深藍灰
+    q=rd(R+f+'.png').astype(np.float32);near=cv2.dilate((a<.5).astype(np.uint8),np.ones((13,13),np.uint8)).astype(np.float32);dirty=np.clip((q[...,1]-q[...,2]-3)/8,0,1)*near
+    i=cv2.erode((a>.99).astype(np.uint8),np.ones((5,5),np.uint8)).astype(np.float32)*(1-dirty);l=lambda v:v@np.float32([.2,.5,.3]);t=z
+    for s in(6.,2.5):
+        b=cv2.GaussianBlur(np.dstack([z*i[...,None],i]),(0,0),s);k=np.clip(b[...,3:]/.02,0,1);t=t*(1-k)+b[...,:3]/np.maximum(b[...,3:],1e-4)*k
+    d=(l(t)-l(z)).clip(0,90)[...,None]*.2;t=t-d*np.float32([.5,1.3,1.]);w=np.maximum(cv2.GaussianBlur(((a>.02)&(cv2.erode((a>.99).astype(np.uint8),np.ones((5,5),np.uint8))<1)).astype(np.float32),(0,0),.8),dirty)[...,None];return (z*(1-w)+t*w).clip(0,255)
 def sheet(f,ox,shape):   # 設定圖放大到 hole 圖的座標
     im=rd(R+'joint/'+f);M=np.float64([[Z,0,-ox*Z],[0,Z,85.]]);return cv2.warpAffine(im,M,(shape[1],shape[0]),flags=cv2.INTER_CUBIC).astype(np.float32)
 def P(pts,ox): p=np.asarray(pts,float);return np.stack([(p[...,0]-ox)*Z,p[...,1]*Z+85],-1)

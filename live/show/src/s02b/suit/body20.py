@@ -1,25 +1,22 @@
 from suit20_art import *
 SH=(1536,1024);CXR=-5.5          # 身體中心在 V 左邊 5.5（設定圖像素）
-# 側邊離中心多遠（設定圖像素，逐列量）：YC/XC＝沒舉手；640 以上是收在袖子裡面的安全線。YU/XU＝舉手那側再往外多少
-YC=[283,290,300,318,350,400,534,554,574,594,614,634,660,680,700,720,740,760,768,776,784,792,800,808,816,824,832,840,848,856,864,872,880,888]
-XC=[152.5,158.5,166.5,180.5,186.5,188,189.5,190,191,192.2,194.6,197.6,200,201,200.5,199.6,199.1,199.6,200.6,201.5,200.9,198.8,195.8,192.2,188.5,187.4,190.5,191.1,190.6,190.3,187.5,181.3,157.6,108.5]
-YU=[640,660,680,700,720,740,752,760,768,776,784,792,800,808,816,824,832,840,848,856,864,872,880,888];XU=[0,1.5,4,7.7,12.7,17,18.3,18.2,16,12.8,10.4,8.5,7.5,6.3,4.8,5.1,4.5,5.1,3.9,3.9,3.8,3.2,1.9,0]
-def body_layer(k='a'):
-    D=sheet('sheet_black_a.png',OD,SH);q,a=key(f'hole_s20_body_black_{k}','g');q=rimtint(q,a,1.,.28);T=np.float32([[1,0,(VD-OD)*Z-(VU-OU)*Z],[0,1,0]]);q=cv2.warpAffine(q,T,(SH[1],SH[0]),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE).clip(0,255);a=cv2.warpAffine(a,T,(SH[1],SH[0])).clip(0,1)
+YC,XC,YU,XU=[KIT[k] for k in('YC','XC','YU','XU')]     # 側邊離中心多遠：在 kit.py
+def body_layer():
+    D=sheet(KIT['sd'],OD,SH);q,a=key(*KIT['body']);q=rimtint(q,a,1.,.28) if KIT['dark'] else rimfluff(KIT['body'][0],q,a) if KIT.get('tuft') else q;T=np.float32([[1,0,(VD-OD)*Z-(VU-OU)*Z],[0,1,0]]);q=cv2.warpAffine(q,T,(SH[1],SH[0]),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE).clip(0,255);a=cv2.warpAffine(a,T,(SH[1],SH[0])).clip(0,1)
     p=lambda pts:P(pts,OD)
     hood=poly(SH,p([(199,300),(203,260),(222,240),(216,200),(240,165),(330,148),(410,146),(500,150),(575,172),(592,200),(584,240),(606,262),(611,300),(604,322),(566,284),(480,296),(409,318),(330,297),(250,283),(212,322)]),-3)
     inner=poly(SH,p([(262,205),(300,180),(410,172),(520,180),(556,205),(409,312)]),6)
     front=poly(SH,p([(272,300),(409,322),(532,300),(534,420),(538,500),(560,628),(586,740),(590,790),(586,826),(586,884),(409,893),(224,884),(222,826),(216,790),(220,740),(246,628),(268,500),(272,420)]),-3)
     strap=poly(SH,p([(250,280),(305,282),(330,380),(380,480),(410,515),(520,498),(545,505),(562,585),(550,610),(430,646),(396,620),(385,580),(350,540),(310,480),(270,400)]),10)
-    trio=poly(SH,p([(498,325),(540,325),(540,385),(498,385)]),4);led=poly(SH,p([(351,336),(471,336),(471,376),(351,376)]),0)
+    trio=poly(SH,p([(498,325),(540,325),(540,385),(498,385)]),4)*KIT['pix'];led=poly(SH,p([(351,336),(471,336),(471,376),(351,376)]),0)
     vis=np.clip(hood+front,0,1)*(1-inner)*(1-strap)*(1-trio)*(1-led)*(a>.98)
-    v=flow(q,D,vis);q1=warp(q,v);a1=warp(a,v).clip(0,1);d=tone(q1,D,vis);q2=(q1+d).clip(0,255)
+    v=flow(q,D,vis) if KIT['dark'] else flow(q,D,vis,40);q1=warp(q,v);a1=warp(a,v).clip(0,1);d=tone(q1,D,vis);q2=(q1+d).clip(0,255)
     cat=poly(SH,p([(355,392),(377,392),(392,404),(430,404),(446,392),(470,392),(470,470),(456,492),(368,492),(355,474)]),2)*(1-poly(SH,p([(250,280),(305,282),(330,380),(372,448),(378,500),(350,540),(310,480),(270,400)]),4));cat=cv2.GaussianBlur(cat,(0,0),1.)[...,None]
     q2=q2*(1-cat)+D*cat                                              # 胸口貓圖用設定圖原像素
     ledm=poly(SH,p([(352.5,337.5),(469.5,337.5),(469.5,374.5),(352.5,374.5)]),0,1.2)[...,None];q2=q2*(1-ledm)+np.float32([26,20,30])*ledm    # 螢幕底：設定圖的暗紫黑
     # 胸口、口袋、下襬：設定圖看得到的地方直接用設定圖像素；靠近袖子、背帶包包的地方有影子，留給重畫的底圖
     near=poly(SH,p([(150,300),(262,318),(262,410),(256,470),(246,560),(232,650),(216,730),(200,800),(120,800)]),0)+poly(SH,p([(656,300),(544,318),(544,410),(550,470),(560,560),(574,650),(590,730),(606,800),(686,800)]),0);d=lambda m:cv2.distanceTransform((m<.5).astype(np.uint8),cv2.DIST_L2,5)/Z
-    own=np.clip((d(near)-30)/26,0,1)*np.clip((d(np.maximum(strap,poly(SH,p([(390,560),(560,480),(585,600),(560,640),(425,668)]),4)))-8)/14,0,1)*np.clip((d(1-np.clip(front,0,1))-6)/10,0,1)*np.clip((d(1-(a1>.99).astype(np.float32))-9)/8,0,1);own=cv2.GaussianBlur(own,(0,0),3)[...,None]*(1-poly(SH,p([(490,320),(545,320),(545,392),(490,392)]),4)[...,None]);q2=q2*(1-own)+D*own
+    own=np.clip((d(near)-30)/26,0,1)*np.clip((d(np.maximum(strap,poly(SH,p([(390,560),(560,480),(585,600),(560,640),(425,668)]),4)))-8)/14,0,1)*np.clip((d(1-np.clip(front,0,1))-6)/10,0,1)*np.clip((d(1-(a1>.99).astype(np.float32))-9)/8,0,1);own=cv2.GaussianBlur(own,(0,0),3)[...,None]*(1-KIT['pix']*poly(SH,p([(490,320),(545,320),(545,392),(490,392)]),4)[...,None]);q2=q2*(1-own)+D*own
     # 側邊輪廓
     h,w=SH;ys=(np.arange(h)-85)/Z;c=(VD-OD+CXR)*Z;X=np.arange(w,dtype=np.float32)[None].repeat(h,0);out=[]
     e=np.zeros((2,h))
@@ -36,8 +33,10 @@ def body_layer(k='a'):
     m=np.arange(h,dtype=np.float32)[:,None].repeat(w,1);pre=np.dstack([q2*a1[...,None],a1*255]).astype(np.float32);z=cv2.remap(pre,X.astype(np.float32),m,cv2.INTER_CUBIC,borderMode=cv2.BORDER_CONSTANT).clip(0,255)
     # 肩膀：袖子蓋住的地方往裡收，帽子以外的身體不會從袖子外面露出來
     L=[(VD+CXR-x,y) for x,y in zip(XC[:6],YC[:6])]+[(VD+CXR-187,425)];rr=[(VD+CXR+x,y) for x,y in zip(XC[:6],YC[:6])]+[(VD+CXR+187,425)]
-    keep=np.clip(poly(SH,p(L+[(150,450),(150,960),(660,960),(660,450)]+rr[::-1]),0,.6)+poly(SH,p([(180,130),(180,330),(203,331),(212,322),(222,300),(232,287),(250.5,282.5),(330,297),(409,320),(480,296),(555.5,282.5),(574,287),(584,300),(594,322),(603,331),(640,330),(640,130)]),0,.6),0,1);z*=keep[...,None]
+    keep=np.clip(poly(SH,p(L+[(150,450),(150,960),(660,960),(660,450)]+rr[::-1]),0,.6)+poly(SH,p([(180,130),(180,330),(203,331),(212,322),(222,300),(232,287),(250.5,282.5),(330,297),(409,320),(480,296),(555.5,282.5),(574,287),(584,300),(594,322),(603,331),(640,330),(640,130)]),0,.6),0,1)
+    if KIT.get('trim'): keep=np.maximum(keep,sum(poly(SH,p([(c0+k*(x-250),y) for x,y in((236,283),(246,280),(257,280),(257,300),(240,300))]),0,.6) for c0,k in((250,1),(2*(VD+CXR)-250,-1))))      # 袖子上端往外收了一點，這個角由身體補滿
+    z*=keep[...,None]
     return D,z,vis
 if __name__=='__main__':
-    D,z,vis=body_layer('a');a=z[...,3:]/255.;q=z[...,:3]/np.maximum(a,.02);f=lambda v:(np.clip(v/255.,0,1)**.6*255).astype(np.uint8);bg=np.float32([200,170,120]);c=z[...,:3]+bg*(1-a);sl=(slice(270,1290),slice(210,830));e=np.abs(q-D).max(-1)*vis;print('剩餘差 平均 %.2f'%e[vis>.5].mean())
+    D,z,vis=body_layer();a=z[...,3:]/255.;q=z[...,:3]/np.maximum(a,.02);f=lambda v:(np.clip(v/255.,0,1)**.6*255).astype(np.uint8);bg=np.float32([200,170,120]);c=z[...,:3]+bg*(1-a);sl=(slice(270,1290),slice(210,830));e=np.abs(q-D).max(-1)*vis;print('剩餘差 平均 %.2f'%e[vis>.5].mean())
     cv2.imwrite(W+'look/q1.png',np.hstack([f(D)[sl],f(c)[sl]]));np.save(W+'look/body20.npy',z.astype(np.float32));k=3;w=lambda x0,y0,x1,y1:cv2.resize(f(np.hstack([D[y0:y1,x0:x1],c[y0:y1,x0:x1]])),None,fx=k,fy=k,interpolation=cv2.INTER_CUBIC);cv2.imwrite(W+'look/q2.png',np.vstack([w(230,1080,470,1290),w(600,1080,840,1290)]))

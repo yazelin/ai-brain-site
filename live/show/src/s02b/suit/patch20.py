@@ -54,8 +54,33 @@ rep("Y + 6 * smooth((y - 702) / 18)]","Y + 6 * smooth((y - CHT + 18) / 18)]")
 rep("const PET_ONLY = !!window.LAB_PET;","const CHT = window.LAB_PET ? Math.max(H, $(window.LAB_CANVAS || 'c').height) : H; const PET_ONLY = !!window.LAB_PET;")
 rep("1.-p.y/360.,0,1);}'","1.-p.y/' + (CHT / 2).toFixed(1) + ',0,1);}'")
 rep("gl.viewport(0, 0, CW, H); gl.clearColor(0, 0, 0, PET_ONLY","gl.viewport(0, 0, CW, CHT); gl.clearColor(0, 0, 0, PET_ONLY")
+rep("|| (S.outfit && poseImg === 'pose_' + S.pose);","|| (S.outfit && poseImg === 'pose_' + S.pose) || (S.pose && !A.at[poseImg]);   // 這套衣服沒有這張姿勢圖：身體照舊，只換臉")
 rep("window.LAB = { live: liveApi,","window.LAB = { suit: { state: suitState, at: tubeAt, on: suitOn }, live: liveApi,")
 rep("!/^(wh_|a[fh][LR]_|body|head|","!/^(suit_|wh_|a[fh][LR]_|body|head|")
+rep("  if (!PET_ONLY) return true;\n","  if (/^suit_h_/.test(n) && !A.suit?.[S.outfit || 'plain']) return false;   // 手：有做新身體的衣服共用\n  if (!PET_ONLY) return true;\n")
+# ---- 直播的坐位：新身體的手張開比舊圖寬，她往左坐、縮一點，兩隻手才放得進 1280 寬的畫面；坐高（SEAT.up）時露出包包。GNN、桌寵不走這裡，用 mountLabPet 的 width、height
+rep("function herRaw(x, y) {",'''const SEAT = { k: 0, up: 0, until: 0, next: 0, x: 1025, y: 722, z: 1 };
+function seatStep(dt) {
+  const on = !PET_ONLY && SUIT() ? 1 : 0, chat = S.layout === 'chat' && !closeOn() && !S.hat;
+  if (on && chat && LIVE_MODE) { if (!SEAT.next) SEAT.next = S.t + 60; else if (S.t > SEAT.next && !S.pose && !S.talk) { SEAT.until = S.t + 10; SEAT.next = S.t + rnd(180, 260); } }   // 直播聊天時，隔幾分鐘坐高一下，讓大家看到包包
+  SEAT.k = S.t < 0.5 ? on : SEAT.k + (on - SEAT.k) * Math.min(1, dt * 5); SEAT.up = clamp(SEAT.up + (on && chat && S.t < SEAT.until ? 1 : -1) * dt * 1.3);
+  const w = SEAT.k, q = w * smooth(SEAT.up), k = smooth(S.lk), x = 1025 - 70 * w + 49 * q, y = 722 - 151 * q, z = 1 - 0.08 * w - 0.14 * q, ax = 1272 - 215 * big.her;
+  SEAT.x = x + (ax - x) * k; SEAT.y = y + (724 - y) * k; SEAT.z = z + (big.her - z) * k;   // 大螢幕版面：靠右下角
+}
+function herRaw(x, y) {''')
+rep("  const k = smooth(S.lk), z = 1 + (big.her - 1) * k, ax = 1272 - 215 * big.her;\n  return [1025 + (ax - 1025) * k + (x - 1025) * z, 722 + 2 * k + (y - 722) * z];\n","  return [SEAT.x + (x - 1025) * SEAT.z, SEAT.y + (y - 722) * SEAT.z];\n")
+rep("const HZ = () => (1 + (big.her - 1) * smooth(S.lk)) * CAM.z;","const HZ = () => SEAT.z * CAM.z;")
+rep("  const k = smooth(S.lk), z = 1 + (big.her - 1) * k, ax = 1272 - 215 * big.her;   // 大螢幕版面：靠右下角\n  return camMap(1025 + (ax - 1025) * k + (X - 1025) * z, 722 + 2 * k + (Y - 722) * z);","  return camMap(SEAT.x + (X - 1025) * SEAT.z, SEAT.y + (Y - 722) * SEAT.z);")
+rep("  const lk = smooth(S.lk), hz = 1 + (big.her - 1) * lk, hx = 1025 + (1272 - 215 * big.her - 1025) * lk;   // 跟 body() 同一組縮放\n","")
+rep("if (lk > 0) { g.translate(hx, 722 + 2 * lk); g.scale(hz, hz); g.translate(-1025, -722); }","g.translate(SEAT.x, SEAT.y); g.scale(SEAT.z, SEAT.z); g.translate(-1025, -722);")
+rep("S.lk = clamp(S.lk + (want - S.lk) * Math.min(1, dt * 9));","S.lk = clamp(S.lk + (want - S.lk) * Math.min(1, dt * 9)); seatStep(dt);")
+rep("window.LAB = { suit: {","window.LAB = { sit: (sec = 10) => { SEAT.until = S.t + sec; }, seat: SEAT, suit: {")
+# ---- 看劇情這類大螢幕版面，她貼著右緣：伸在外側的單手動作改用左手，兩手的只舉左手
+rep("P = armPose() || {}, ex =","P = edgePose(armPose()) || {}, ex =")
+rep("const Q = m.T, J = A.arm[wholeOf(k, Q.use) || Q.use][k],","const Q = m.T, J = A.arm[wholeOf(k, Q.use) || Q.use]?.[k] || A.arm.wave.L,")
+rep("'cheer', 'palms', 'present', 'wait', 'pray', 'clap']), new Set(","'cheer', 'palms', 'present', 'wait', 'pray', 'clap', 'peace', 'ganba']), new Set(")
+rep("w = wholeOf(k, Q.use); return w ? { i, k, w, J: A.arm[w][k], m } : null; };","w = wholeOf(k, Q.use) || (SUIT() ? 'wave' : null); return w ? { i, k, w, J: A.arm[w][k] || A.arm.wave.L, m } : null; };")
+rep("const edge = !PET_ONLY && (S.lk > 0.5 || S.layout === 'news');","const edge = atEdge();")   # 節目自己排版時（好好玩、短片），她貼著畫面右緣就設 LAB.S.edge = true
 # 衣服、手的貼圖比顯示大：每個像素取四點平均，細線和毛邊才不會斷斷續續（臉和頭髮照舊，不動）
 rep("gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 v;uniform sampler2D t;uniform vec4 tint;uniform vec3 add;void main(){vec4 c=texture2D(t,v);gl_FragColor","const SS4 = gl.getExtension('OES_standard_derivatives');\ngl.attachShader(prog, shader(gl.FRAGMENT_SHADER, (SS4 ? '#extension GL_OES_standard_derivatives : enable\\n' : '') + '#ifdef GL_FRAGMENT_PRECISION_HIGH\\nprecision highp float;\\n#else\\nprecision mediump float;\\n#endif\\nvarying vec2 v;uniform sampler2D t;uniform vec4 tint;uniform vec3 add;uniform float ss;void main(){vec4 c;' + (SS4 ? 'if(ss>0.){vec2 a=dFdx(v)*ss,b=dFdy(v)*ss;c=(texture2D(t,v+.125*a+.375*b)+texture2D(t,v-.125*a-.375*b)+texture2D(t,v+.375*a-.125*b)+texture2D(t,v-.375*a+.125*b))*.25;}else ' : '') + 'c=texture2D(t,v);gl_FragColor")
 rep("uA = gl.getUniformLocation(prog, 'add');","uA = gl.getUniformLocation(prog, 'add'), uS = gl.getUniformLocation(prog, 'ss');")

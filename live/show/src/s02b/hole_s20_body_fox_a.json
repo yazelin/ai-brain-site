@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_2f99ea703d5eb641efe2fd95",
+ "prompt": "Edit reference image 1, a design drawing of a snow-white long-fur winter hoodie, into one layer of a 2D puppet: the hoodie body alone. Both raised sleeves with their lavender bands, their cuffs and both hands are on other layers and are gone. The crossbody strap with its buckle, the three glass cubes, the metal hooks and the bag are on another layer and are gone as well; under them there is plain soft white fur, and the front pocket is complete with its stitched top edge. At each side the outline of the furry hoodie body, which image 1 shows below the elbow, simply runs on upward in the same smooth, nearly straight line until it goes under the hood at the shoulder, exactly where the sides of the black hoodie in reference image 2 run; both sides are alike, with small soft fur tufts along them. The badge is the same framed screen, dark and empty, without letters. Inside the opening of the hood the girl's neck, her black choker with the small turquoise buckle and the bare skin of her collarbones are painted exactly as in reference image 2, in the same place and size, in front of the violet inner lining and behind the white fluffy front edge of the hood; there is no head. The shape, width and fluffy edge of the hood, the pixel cat print, the pocket, the side outlines and the wide white hem stay the same as in image 1. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading, same colours, crisp clean edges. Flat solid pure green #00FF00 background instead of the grey, no green on the clothes, no green tint in the fur tufts, no shadow on the background, no text. ",
+ "refs": [
+  "ref20_up_fox.png",
+  "ref20_neck_black.png"
+ ]
+}
