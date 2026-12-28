@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_5b1344706701ee2d61c9843e",
+ "prompt": "Edit reference image 1, one layer of a 2D puppet: a raised arm in a black hoodie sleeve. Change only the fingers and thumb. The hand is relaxed: the four fingers held together and softly curled inward, pointing up and slightly to the left of the picture, the thumb loose at the right side of the palm. The palm faces the viewer, with four fingers and one thumb, the thumb at the right side of the picture. Palm, wrist, skin colour, line style and hand size stay as in image 1. The black sleeve, its folds, its outline, both white fleece parts, their fur texture and colour stay exactly the same, in the same place and size as in image 1. The background is one flat solid pure blue #0000FF, with no blue on the clothes, no glow and no shadow on the background, no text. ",
+ "refs": [
+  "hole_fore_open_black_a.png"
+ ]
+}

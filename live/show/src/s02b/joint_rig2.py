@@ -17,7 +17,8 @@ tw=cv2.warpAffine(pm(tz),(full(M)@full(Mt_))[:2].astype(np.float32),(body.shape[
 save_=[]
 def save(nm,z,Z=1):
     ys,xs=np.nonzero(z[...,3]>4);x0,y0=max(0,xs.min()-2),max(0,ys.min()-2);q=bleed(z[y0:ys.max()+3,x0:xs.max()+3]);cv2.imwrite(f'{OUT}/{nm}.webp',q,[cv2.IMWRITE_WEBP_QUALITY,101]);A6['img'][nm]=nm+'.webp';A6['at'][nm]=[round(v/Z,3) for v in (int(x0),int(y0),q.shape[1],q.shape[0])]
-save('wh_wave_black',un(pm(body)*(1-m)+tw*m));save('ahL_waveC_black',un(pm(body)*(1-m)));save('ahL_waveS_black',un(pm(body)*m))
+save('wh_wave_black',un(pm(body)*(1-m)+tw*m));tip=np.zeros(body.shape[:2],np.uint8);cv2.fillPoly(tip,[(np.float32([[800,540],[846,543],[866,548],[891,549],[891,620],[800,620]])*8).astype(np.int32)],255,cv2.LINE_AA,3);tip=cv2.GaussianBlur(tip.astype(np.float32)/255,(0,0),.7)[...,None]   # 帽角：抬起的手臂蓋在它前面
+save('ahL_waveC_black',un(pm(body)*(1-m)*(1-tip)));save('ahL_waveS_black',un(pm(body)*m))
 cloth=np.median(body[640:700,930:960,:3].reshape(-1,3),0);ref=cv2.imread(R+'joint/ref_arm_wave_black.png')[700:1300].reshape(-1,3).astype(np.float32);dark=np.median(ref[ref.max(1)<75],0)
 def part(f,Mp,Z=1.25):
     g=keyblue(cv2.imread(R+f));q=g[...,:3].astype(np.float32);l=q.max(2);dk=np.clip((95-l)/35,0,1)[...,None];p=q[(g[...,3]>250)&(l<75)];s=dark-np.median(p,0);print(f,'黑布調',s.round(1));q=q+s*dk*np.clip(l/50,0,1)[...,None]
@@ -28,10 +29,7 @@ def part(f,Mp,Z=1.25):
 k=240/1024;Mu=np.float64([[k,0,740],[0,k,540],[0,0,1]]);up,Z=part('hole_upper_black_b.png',Mu)
 save('ahL_waveU_black',up,Z)
 Mg=np.float64([[383/1024,0,275],[0,574/1536,500],[0,0,1]]);Mf=full(cv2.invertAffineTransform(cv2.invertAffineTransform(M[:2])))@Mg if 0 else np.float64([[0.647,-0.002,530.03],[0.002,0.647,58.496],[0,0,1]])@Mg
-def cuff(f):
-    z=cv2.imread(R+f).astype(int);w=(z.min(2)>215)&(abs(z[...,0]-z[...,2])<34);w[:480]=0;w[780:]=0;ys,xs=np.nonzero(w);return np.float64([xs.mean(),ys.mean()])
-FO,FR='hole_fore_open_black_a.png','hole_fore_relax_black_b.png';co,cr=cuff(FO),cuff(FR);print('袖口中心',co.round(),cr.round());D=np.eye(3);D[:2,2]=co-cr
-a,Z=part(FO,Mf);save('ahL_wave_black',a,Z);a,Z=part(FR,Mf@D);save('ahL_waveB_black',a,Z)
+for nm,f in (('wave','hole_fore_open_black_a.png'),('waveB','hole_fore_h0_black_b.png'),('waveD','hole_fore_h1_black_b.png'),('waveE','hole_fore_h1_black_a.png')): a,Z=part(f,Mf);save(f'ahL_{nm}_black',a,Z)
 t=np.zeros((720,1440,4),np.uint8);t[500:504,900:904,3]=5;save('afL_wave_black',t)
 pt=lambda x,y:(Mf@[x,y,1])[:2].round(1).tolist();E,W,T=pt(384,1170),pt(500,600),pt(450,330);print('小手臂手肘',E,'手腕',W)
 json.dump(A6,open(OUT+'/assets.json','w'),ensure_ascii=False)
@@ -51,11 +49,11 @@ function waveNow(m) {
     if (d >= 0) { const y = d * 28, w = smooth(y / 5); u = u * (1 - w) + track(G.du, y) * w; f = f * (1 - w) + track(G.df, y) * w; }
     return [u, f]; };
   const t = Math.max(0, S.t - m.t0), d = m.want ? -1 : Math.max(0, S.t - m.d0), [u, f] = at(t, d), g = at(Math.max(0, t - 0.06), d < 0 ? -1 : Math.max(0, d - 0.06))[1];
-  return { u, f: S.armDeg ?? f, h: S.armDeg != null ? 0 : Math.max(-20, Math.min(18, (g - f) * 0.55)), open: t > 0.43 && d < 0.13 };
+  return { u, f: S.armDeg ?? f, h: S.armDeg != null ? 0 : Math.max(-20, Math.min(18, (g - f) * 0.55)), hand: d < 0 ? (t < 0.33 ? 'B' : t < 0.4 ? 'D' : t < 0.47 ? 'E' : '') : d < 0.07 ? '' : d < 0.135 ? 'E' : d < 0.2 ? 'D' : 'B' };
 }
 const armTurn = (x, y, c, a) => { const s = Math.sin(a), k = Math.cos(a), dx = x - c[0], dy = y - c[1]; return [c[0] + dx * k - dy * s, c[1] + dx * s + dy * k]; };
 function upperMove(w) {                                            // 上臂：繞肩轉、朝鏡頭收短一點；垂著時跟身體完全重合
-  const G = WAVE, q = clamp(w.u / 26), a = (w.u * Math.PI) / 180, el = [794, 840], ux = (el[0] - G.P[0]) / G.L, uy = (el[1] - G.P[1]) / G.L, P = [G.P[0] + 4 * q, G.P[1] - 20 * q], len = (s) => s - q * (0.2 * clamp(s, -60, 150) + 0.54 * Math.max(0, s - 150)), o = bodyMove(G.P[0], G.P[1]);
+  const G = WAVE, q = clamp(w.u / 26), a = (w.u * Math.PI) / 180, el = [794, 840], ux = (el[0] - G.P[0]) / G.L, uy = (el[1] - G.P[1]) / G.L, P = [G.P[0] + 4 * q, G.P[1] - 11 * q], len = (s) => s - q * (0.2 * clamp(s, -60, 150) + 0.54 * Math.max(0, s - 150)), o = bodyMove(G.P[0], G.P[1]);
   return (x, y) => { const dx = x - G.P[0], dy = y - G.P[1], s = dx * ux + dy * uy, e = len(s) - s, r = armTurn(P[0] + dx + ux * e, P[1] + dy + uy * e, P, a), b = bodyMove(x, y); return [r[0] + (b[0] - x) * (1 - q) + (o[0] - G.P[0]) * q, r[1] + (b[1] - y) * (1 - q) + (o[1] - G.P[1]) * q]; };
 }
 function foreMove(w) {
@@ -66,8 +64,8 @@ const jointWave = (q) => q && q.w === 'wave' && (S.outfit || '') === 'black' && 
 function handMove(q) {
   if (jointWave(q)) return foreMove(waveNow(q.m));
 """%(E,W,T))
-rep("{ move: bodyMove, n: 44, m: 36, ...look });\n}\nfunction rigArms","{ move: bodyMove, n: 44, m: 36, ...look });\n  if (jointWave(a[0])) { const o = { n: 44, m: 36, ...look }; draw(TEX.ahL_waveU_black, A.at.ahL_waveU_black, { move: upperMove(waveNow(a[0].m)), ...o }); const su = 1 - smooth(waveNow(a[0].m).u / 6); if (su > 0) draw(TEX.ahL_waveS_black, A.at.ahL_waveS_black, { move: upperMove(waveNow(a[0].m)), ...o, alpha: su * (look.alpha ?? 1) }); draw(TEX.ahL_waveC_black, A.at.ahL_waveC_black, { move: bodyMove, ...o }); }\n}\nfunction rigArms")
-rep("const hn = 'ah' + q.k + '_' + q.w + R.s, o =","const hn = jointWave(q) && !waveNow(q.m).open ? 'ahL_waveB_black' : 'ah' + q.k + '_' + q.w + R.s, o =")
+rep("{ move: bodyMove, n: 44, m: 36, ...look });\n}\nfunction rigArms","{ move: bodyMove, n: 44, m: 36, ...look });\n  if (jointWave(a[0])) { const o = { n: 44, m: 36, ...look }; draw(TEX.ahL_waveU_black, A.at.ahL_waveU_black, { move: upperMove(waveNow(a[0].m)), ...o }); const su = 1 - smooth(waveNow(a[0].m).u / 2); if (su > 0) draw(TEX.ahL_waveS_black, A.at.ahL_waveS_black, { move: upperMove(waveNow(a[0].m)), ...o, alpha: su * (look.alpha ?? 1) }); draw(TEX.ahL_waveC_black, A.at.ahL_waveC_black, { move: bodyMove, ...o }); }\n}\nfunction rigArms")
+rep("const hn = 'ah' + q.k + '_' + q.w + R.s, o =","const hn = jointWave(q) ? 'ahL_wave' + waveNow(q.m).hand + '_black' : 'ah' + q.k + '_' + q.w + R.s, o =")
 rep("sl = smooth((out - 125) / 70) * smooth((y - 575) / 130)","sl = (!i && S.outfit === 'black' && RB.arm[0]?.T?.use === 'wave' && raised(0) ? 1 - smooth(RB.arm[0].up / 0.35) : 1) * smooth((out - 125) / 70) * smooth((y - 575) / 130)")
 rep("m.up > (m.want ? 0.28 : 0.62) ? 1 : 0","m.up > (m.T.use === 'wave' && S.outfit === 'black' ? 0 : m.want ? 0.28 : 0.62) ? 1 : 0")
 rep("const up = Math.max(0, Math.sin((S.t * 6.283) / 5.2 + ph)) ** 6","const up = (1 - clamp(Math.max(RB.arm[0]?.up || 0, RB.arm[1]?.up || 0))) * Math.max(0, Math.sin((S.t * 6.283) / 5.2 + ph)) ** 6")
