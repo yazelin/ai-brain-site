@@ -46,6 +46,16 @@ export async function mountLabPet(canvas, { doc = document, pet = false, byDate 
     canvas.width = width; canvas.height = height;     // lab.js 照 1280×720 畫，她在 x 1031；加寬的部分都在右邊、加高的都在下面
     if (!doc.getElementById('bubble')) { const b = doc.createElement('div'); b.id = 'bubble'; b.hidden = true; b.style.display = 'none'; doc.body.append(b); }
   }
+  // 顯示卡程序重開後畫面救不回來（lab.js 發 lab-broken）：直播頁整頁重開，中繼會送快照，節目接著走。
+  // 一直試到好為止：短時間內第二次出事，Chrome 會封鎖這個網頁的 WebGL 約兩分鐘，只試幾次就放棄會黑到收播。前幾次很快重試，之後每 20 秒一次；撐過十分鐘沒事就重新算
+  if (!pet && new URLSearchParams(location.search).get('broadcast') === '1') {
+    let going = false;
+    window.addEventListener('lab-broken', () => {
+      if (going) return; going = true;
+      const [n = 0, last = 0] = JSON.parse(sessionStorage.getItem('lab-reload') || '[]'), tries = Date.now() - last < 600e3 ? n : 0;
+      setTimeout(() => { sessionStorage.setItem('lab-reload', JSON.stringify([tries + 1, Date.now()])); location.reload(); }, [0, 2000, 5000, 10000][tries] ?? 20000);
+    });
+  }
   const LAB = await loadLab(pet ? canvas : null);
   if (byDate) LAB.S.edge = true;     // 首頁她貼著右緣，往左移會蓋到工具列：兩手的動作只舉左手
   const L = LAB.live;

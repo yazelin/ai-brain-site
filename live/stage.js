@@ -493,6 +493,9 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
   // ── 播放器的真實畫面：先在畫面外解碼，再一次畫到 canvas，換幀不會閃 ──
   const screenCanvas = $('vn-screen');
   const screenCtx = screenCanvas && screenCanvas.getContext('2d');
+  // 顯示卡程序中途重開時，這張畫布的內容會一起不見；遊戲停在同一幕就不會再送新影格，所以自己把最後一格補回去
+  let lastFrame = null;
+  screenCanvas?.addEventListener('contextrestored', () => { if (lastFrame && state.screen) screenCtx.drawImage(lastFrame, 0, 0, screenCanvas.width, screenCanvas.height); });
   const sink = createFrameSink({
     async show(f) {
       if (!state.screen || !screenCtx) return;
@@ -505,6 +508,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
         screenCanvas.height = f.h;
       }
       screenCtx.drawImage(img, 0, 0, f.w, f.h);
+      lastFrame = img;
       if (!hasFrame) { hasFrame = true; render(); }
     },
     ack: (id) => ackFrame(id),
@@ -515,6 +519,7 @@ export function startStage({ doc = document, href = location.href, mountPet } = 
   const dropScreen = () => {
     sink.reset();
     hasFrame = false;
+    lastFrame = null;
   };
 
   // ── 畫面 ──

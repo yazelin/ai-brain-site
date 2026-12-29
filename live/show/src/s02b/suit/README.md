@@ -37,6 +37,17 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 - 要換回 12-29 以前的身體：`git checkout 674e2eb -- live/show/lab`（在 repo 最上層下）。`KITV=old` 是當時比對用的，缺中間產物，現在跑不起來。
 - 新聞要更新 .11 才會換：`~/glitch-growth/studio/variants/news/gnn/deploy11/sync.sh`，每次都要亞澤同意。
 
+## 直播中顯示卡程序被砍掉
+
+電腦太忙、顯示卡約 15 秒沒回應時，Chrome 會把顯示卡程序砍掉重開，網頁上所有貼圖和小畫布一起消失。12-29 的彩排因此從 41 分 45 秒黑到最後。現在的做法：
+
+1. `lab.base.js` 收到「畫布失聯」就停畫，瀏覽器還回畫布後照開頁的順序全部重建（`glSetup`、`glForget`、`glRestore`），動作、講話接著走，實測黑約 2.4 秒。
+2. 重建不了，或 8 秒沒還回來，就發 `lab-broken`；直播頁（`live/lab-pet.js`）整頁重開，一直試到好為止。
+3. 遊戲畫面那張畫布在 `live/stage.js` 自己補回最後一格。
+4. 推流腳本（glitch-vtuber 的 `bin/stream.sh`）要帶 `--disable-domain-blocking-for-3d-apis`。少了它，短時間內第二次出事時，Chrome 會封鎖這個網頁的 3D 繪圖，實測 20 秒內連砍兩次要黑 108 秒；加了之後連砍三次，每次都在 3 秒內回來。
+
+**新增「畫一次就留著用」的貼圖或小畫布時，要加進清單**：身體的放 `suit20.js` 的 `suitForget`，其他放 `lab.base.js` 的 `glForget`。用 `layer()` 開的會自動登記。漏了會貼錯圖，跑 `check/redo20.cjs` 會印出是哪一行畫的。
+
 ## 座標
 
 畫布上 V 領尖端是 (1031, 597)，她的中線是 x=1030。設定圖換到畫布：
@@ -105,6 +116,8 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 | 新舊兩版每格花多久 | `node check/perf20.cjs 舊lab夾 新lab夾 fox` |
 | 沒有顯示卡時每格花多久（GNN 出片用） | `node check/soft20.cjs 日期夾 舊lab夾 新lab夾 5 25`，只讀日期夾、不寫檔 |
 | 直播頁整頁實跑，看有沒有錯誤、每秒幾格 | `node check/stage20.cjs 輸出.jpg fox` |
+| 顯示卡程序中途被 Chrome 砍掉重開，畫面會不會自己回來（照推流的開法另開一個瀏覽器真的砍一次） | `node check/lost20.cjs 輸出.jpg black kill`；`hang` 是看門狗出手（約 35 秒），`kill3` 連砍三次，`BREAK=1` 驗整頁重開那條 |
+| 畫布重建前後每個畫面一不一樣；漏掉的貼圖會印出在哪一行 | `node check/redo20.cjs black`（`LAB=work/rel` 測測試版） |
 | 難過的臉、餘韻、抬手次數 | `moodlive20.cjs`、`gestsim20.cjs` |
 | 整條臉緣順不順（連頭髮蓋住的部分），所有表情和頭部動作 | `SUITN=fox node check/faceout20.cjs 輸出.jpg`，凹超過 2 點就不合格 |
 | 臉的近拍，表情和說話的嘴形 | `SUITN=fox node check/face20.cjs 輸出.png "cry,cry+a,sad"` |

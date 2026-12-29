@@ -9,6 +9,9 @@ const SUIT = () => {
 };
 const SU = { t: -9, side: [0, 0], arm: [0, 1].map((i) => ({ i, u: 0, f: -167, k: 0, b: 0, h: 0, tip: 0, len: 0, out: 0, big: 1, on: 0, up: 0, w: 0, hand: 'rest', q: null })) };
 const TB = {};
+function suitForget() {                                            // 畫布重建時（lab.js 的 glForget）叫：留著用的貼圖、格子、小畫布都丟掉，下一格重做
+  TB.Q = SU.Q = null; SOFTSQ = GLOWSQ = HALOSQ = null; HEARTT.length = 0; CORD.c = CORD.t = undefined; for (const k of ['wc', 'wt', 'wk', 'cc', 'ct', 'ck', 'lc', 'lx', 'lk', 'lt']) SU[k] = undefined;
+}
 function tubeInit(Q) {                                             // 兩種姿勢換成「中心線角度＋每條橫線的方向＋橫線上的位置」，才能轉而不是平移
   if (TB.Q === Q) return TB; TB.G = null; const { R, C } = Q, near = (a, b) => a + Math.round((b - a) / 6.283185) * 6.283185; TB.Q = Q;
   const frame = (P) => {

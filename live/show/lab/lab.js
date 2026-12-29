@@ -6,6 +6,7 @@ const LIVE = { screen: null, tex: null, idle: null, level: 0, upAt: 0, lastMove:
 const CW = window.LAB_PET ? Math.max(W, $(window.LAB_CANVAS || 'c').width) : W;   // 只畫角色時畫布可以比 1280 寬（1450＝她在正中間、兩手伸開都放得下，右手的袖子才不會被切掉）
 const CHT = window.LAB_PET ? Math.max(H, $(window.LAB_CANVAS || 'c').height) : H; const PET_ONLY = !!window.LAB_PET;   // 首頁桌寵：只畫角色、背景透明（live/lab-pet.js 設定 window.LAB_PET）
 const gl = $(window.LAB_CANVAS || 'c').getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true });
+if (!gl) { window.dispatchEvent(new Event('lab-broken')); throw Error('試玩台：瀏覽器不給 WebGL 畫布'); }
 const A = ASSETS, IMG = {}, TEX = {};
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
@@ -14,16 +15,20 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 
 /* ---------- WebGL ---------- */
 function shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
-const prog = gl.createProgram();
-gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p,uv;varying vec2 v;void main(){v=uv;gl_Position=vec4(p.x/' + (CW / 2).toFixed(1) + '-1.,1.-p.y/' + (CHT / 2).toFixed(1) + ',0,1);}'));
-const SS4 = gl.getExtension('OES_standard_derivatives');
+let aP, aU, uT, uA, uS, buf, ibuf;
+function glSetup() {                                            // 開頁做一次；顯示卡程序中途重開、畫布還回來時再做一次（glRestore）
+  const prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p,uv;varying vec2 v;void main(){v=uv;gl_Position=vec4(p.x/' + (CW / 2).toFixed(1) + '-1.,1.-p.y/' + (CHT / 2).toFixed(1) + ',0,1);}'));
+  const SS4 = gl.getExtension('OES_standard_derivatives');
 gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, (SS4 ? '#extension GL_OES_standard_derivatives : enable\n' : '') + '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;uniform sampler2D t;uniform vec4 tint;uniform vec3 add;uniform float ss;void main(){vec4 c;' + (SS4 ? 'if(ss>0.){vec2 a=dFdx(v)*ss,b=dFdy(v)*ss;c=(texture2D(t,v+.125*a+.375*b)+texture2D(t,v-.125*a-.375*b)+texture2D(t,v+.375*a-.125*b)+texture2D(t,v-.375*a+.125*b))*.25;}else ' : '') + 'c=texture2D(t,v);gl_FragColor=vec4(c.rgb*tint.rgb+add*c.a,c.a)*tint.a;}'));
-gl.linkProgram(prog); gl.useProgram(prog);
-const aP = gl.getAttribLocation(prog, 'p'), aU = gl.getAttribLocation(prog, 'uv'), uT = gl.getUniformLocation(prog, 'tint'), uA = gl.getUniformLocation(prog, 'add'), uS = gl.getUniformLocation(prog, 'ss');
-gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aU);
-const buf = gl.createBuffer(), ibuf = gl.createBuffer();
-gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf);
-gl.enable(gl.BLEND);
+  gl.linkProgram(prog); gl.useProgram(prog);
+  aP = gl.getAttribLocation(prog, 'p'); aU = gl.getAttribLocation(prog, 'uv'); uT = gl.getUniformLocation(prog, 'tint'); uA = gl.getUniformLocation(prog, 'add'), uS = gl.getUniformLocation(prog, 'ss');
+  gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aU);
+  buf = gl.createBuffer(); ibuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf);
+  gl.enable(gl.BLEND);
+}
+glSetup();
 function texture(src, t = gl.createTexture()) {
   gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
@@ -66,7 +71,7 @@ function draw(tex, rect, { move, n = 1, m = n, tint = [1, 1, 1], alpha = 1, add 
   gl.uniform4f(uT, tint[0], tint[1], tint[2], alpha); gl.uniform3f(uA, add[0], add[1], add[2]); gl.uniform1f(uS, fine ? 1 : 0);
   gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0);
 }
-const layer = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return { c, g: c.getContext('2d'), t: gl.createTexture() }; };
+const LAYERS = [], layer = (L = {}) => { const c = document.createElement('canvas'); c.width = W; c.height = H; if (!LAYERS.includes(L)) LAYERS.push(L); return Object.assign(L, { c, g: c.getContext('2d'), t: gl.createTexture() }); };   // 每一層都登記，畫布重建時整批換新
 const BACK = layer(), BODYFX = layer(), FRONT = layer();
 const flush = (L) => { texture(L.c, L.t); draw(L.t, [0, 0, W, H]); };
 
@@ -1072,7 +1077,7 @@ function chat(name, msg) {
 }
 
 /* ---------- 房間燈光與立體投影螢幕 ---------- */
-const DOT = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.42)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return c; })();
+const DOT = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.42)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return c; };
 let dotTex;
 const glow = (x, y, w, h, col, a) => draw(dotTex, [x - w / 2, y - h / 2, w, h], { tint: col, alpha: clamp(a * LIGHT.lamps), additive: true });
 // 每種光線：房間圖、房間亮度、燈的強度、打在她身上的顏色
@@ -1593,6 +1598,9 @@ const SUIT = () => {
 };
 const SU = { t: -9, side: [0, 0], arm: [0, 1].map((i) => ({ i, u: 0, f: -167, k: 0, b: 0, h: 0, tip: 0, len: 0, out: 0, big: 1, on: 0, up: 0, w: 0, hand: 'rest', q: null })) };
 const TB = {};
+function suitForget() {                                            // 畫布重建時（lab.js 的 glForget）叫：留著用的貼圖、格子、小畫布都丟掉，下一格重做
+  TB.Q = SU.Q = null; SOFTSQ = GLOWSQ = HALOSQ = null; HEARTT.length = 0; CORD.c = CORD.t = undefined; for (const k of ['wc', 'wt', 'wk', 'cc', 'ct', 'ck', 'lc', 'lx', 'lk', 'lt']) SU[k] = undefined;
+}
 function tubeInit(Q) {                                             // 兩種姿勢換成「中心線角度＋每條橫線的方向＋橫線上的位置」，才能轉而不是平移
   if (TB.Q === Q) return TB; TB.G = null; const { R, C } = Q, near = (a, b) => a + Math.round((b - a) / 6.283185) * 6.283185; TB.Q = Q;
   const frame = (P) => {
@@ -2417,7 +2425,7 @@ if (!LIVE_MODE) {
 }
 
 /* ---------- 直播接線（lab-pet.js 呼叫） ---------- */
-const liveCard = (() => {
+const liveCard = () => {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#12204a'); bg.addColorStop(1, '#2a1458'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   g.fillStyle = 'rgba(160,240,255,.08)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
@@ -2425,7 +2433,7 @@ const liveCard = (() => {
   g.font = '700 84px "Noto Sans TC",sans-serif'; g.fillText('格莉奇直播台', W / 2, H / 2 - 30);
   g.shadowBlur = 0; g.fillStyle = '#bdf6ff'; g.font = '500 38px "Noto Sans TC",sans-serif'; g.fillText('陪你看視覺小說', W / 2, H / 2 + 56);
   return c;
-})();
+};
 // 報票時的票數表：資料來自茶館投票（大腦讀票後跟著台詞送來）
 function voteCard(rows) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), font = (n, w = 800) => { g.font = `${w} ${n}px "Noto Sans TC",sans-serif`; };
@@ -2476,7 +2484,7 @@ function liveContent() {
     if (inWork && performance.now() - LIVE.workAt > (S.xmasRoom ? 3000 : 20000)) LIVE.opened = S.xmasRoom = true;   // 進了作品一定是聖誕房間（直播頁中途重開也一樣）
     else return LIVE.board || (LIVE.xmas ||= texture(xmasCard()));
   }
-  if (!real) { if (!LIVE.idle) LIVE.idle = texture(liveCard); return LIVE.idle; }
+  if (!real) { if (!LIVE.idle) LIVE.idle = texture(liveCard()); return LIVE.idle; }
   if (!LIVE.tex) LIVE.tex = gl.createTexture();
   const now = performance.now();
   if (now - LIVE.upAt > 50) { texture(LIVE.screen, LIVE.tex); LIVE.upAt = now; }
@@ -2667,7 +2675,7 @@ const CUES = {
 };
 function cue(name, who, board) {
   if (!Object.hasOwn(CUES, name)) return false;
-  if (name === 'captcha') LIVE.board = null; else if (Array.isArray(board) && board.length) LIVE.board = texture(voteCard(board));
+  if (name === 'captcha') LIVE.board = null; else if (Array.isArray(board) && board.length) { LIVE.rows = board; LIVE.board = texture(voteCard(board)); }
   if (name === 'captcha') CAP.who = ''; else if (who) CAP.who = who;
   if (waitingMove || playingMove) cancelMoves();
   LIVE.cueAt = S.t; S.closeUntil = 0;
@@ -2881,11 +2889,36 @@ const needed = (n) => {
 };
 const names = Object.keys(A.img).filter(needed);
 let pending = names.length;
+// ---------- 顯示卡程序中途重開：電腦太忙、顯示卡十幾秒沒回應時，Chrome 會把它砍掉重開（12-29 彩排因此黑到收播） ----------
+// 失聯時停畫，瀏覽器還回畫布後照開頁的順序重建，她的動作和講話都接著走；救不回來就發 lab-broken，直播頁由 lab-pet.js 整頁重開。
+// 以後新增「畫一次就留著用」的貼圖或小畫布，要加進 glForget（身體的加在 suitForget）。check/lost20.cjs、check/redo20.cjs 會檢查
+const GLN = { timer: 0, next: Infinity };
+const glBroken = (why) => { console.warn('試玩台：畫布救不回來', why); window.dispatchEvent(new Event('lab-broken')); };
+function glForget() {                                            // 2D 畫布的內容也跟著顯示卡程序一起沒了，所以一律重畫，不沿用
+  for (const L of LAYERS) layer(L);
+  for (const k in LEDTEX) delete LEDTEX[k];
+  GNN_ART = GNN_TEX = WHITE = HALO = null; FUR.length = 0; Object.assign(NEWS, { canvas: null, tex: null, drawn: null }); Object.assign(BROW, { c: null, tex: null, last: '' });
+  if (LIVE.board) LIVE.board = texture(voteCard(LIVE.rows)); Object.assign(LIVE, { idle: null, xmas: null, tex: null, mv: null, mvTime: -1, upAt: 0 }); suitForget();
+}
+function glRestore() {
+  glSetup(); glForget(); if (dotTex) dotTex = texture(DOT());
+  for (const n in TEX) TEX[n] = texture(IMG[n]?.naturalWidth ? IMG[n] : liveCardMissing());
+  for (let i = 0; i < 9 && gl.getError(); i++);
+}
+gl.canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); GLN.next = Infinity; clearTimeout(GLN.timer); GLN.timer = setTimeout(glBroken, 8000, '等了 8 秒'); console.warn('試玩台：畫布失聯，等瀏覽器還回來');
+});
+gl.canvas.addEventListener('webglcontextrestored', () => {
+  clearTimeout(GLN.timer); const t = performance.now(); try { glRestore(); } catch (e) { return glBroken(e); }
+  GLN.next = performance.now() + 2000; console.warn('試玩台：畫布重建好了，' + Math.round(performance.now() - t) + ' 毫秒');
+});
 function start() {
-  dotTex = texture(DOT);
+  dotTex = texture(DOT());
   let last = performance.now();
-  window.LAB = { sit: (sec = 10) => { SEAT.until = S.t + sec; }, seat: SEAT, suit: { state: suitState, at: tubeAt, on: suitOn, hand: handAt }, live: liveApi, brow, pose, arms: Object.keys(ARMS), rb: RB, hair: HAIR, locks: LOCKS, cheek: (n, sec = 3) => { CHEEK.want = PIX[n] ? n : null; CHEEK.until = S.t + sec; }, outfit: (name = '', inNews = !!S.newsOwn) => { S.outfit = name; S.newsOwn = inNews; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30); }, freeze: false, ready: true };
-  const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze) frame(dt); requestAnimationFrame(loop); };
+  window.LAB = { sit: (sec = 10) => { SEAT.until = S.t + sec; }, seat: SEAT, suit: { state: suitState, at: tubeAt, on: suitOn, hand: handAt }, live: liveApi, brow, pose, arms: Object.keys(ARMS), rb: RB, hair: HAIR, locks: LOCKS, cheek: (n, sec = 3) => { CHEEK.want = PIX[n] ? n : null; CHEEK.until = S.t + sec; }, outfit: (name = '', inNews = !!S.newsOwn) => { S.outfit = name; S.newsOwn = inNews; }, hat: setHat, cue, cueFollow, S, MOVES, chat, reset, viewerFx, news: setNews, hole: { say: holeSay }, larchCard, step: (sec) => { for (let i = 0; i < sec * 30; i++) { if (gl.isContextLost()) throw Error('試玩台：畫布失聯，這一段不能用'); frame(1 / 30); } }, freeze: false, ready: true };
+  const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.LAB.freeze && !gl.isContextLost()) frame(dt);
+    if (now > GLN.next) { GLN.next = now + 5000; if (gl.getError() === gl.INVALID_OPERATION) glBroken('有貼圖沒重建到'); }      // 重建過才查：漏掉的貼圖會畫錯，寧可整頁重開
+    requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   window.dispatchEvent(new Event('lab-ready'));
 }
