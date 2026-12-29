@@ -70,7 +70,7 @@ function armRows(s, T, Q) {                                       // 照上臂�
   if (H > 0) for (const [r, q, q2, h] of [['sh2', 'w3', 'cp', 0.7], ['b1p', 'w2', 'w2', 0], ['g1', 'w1', 'w2', 0.45], ['g2', 'w1', 'w1', 0], ['b1d', 'b3d', 'b3d', 0], ['e1', 'b3p', 'b3d', 0.6], ['e2', 'b2m', 'b3p', 0.35], ['e3', 'b2d', 'b2m', 0.25]]) { const at = (n) => (T.row[n] * C + C - 2) * 2, o = at(r), m = at(q), m2 = at(q2), d_ = (j) => (P[m + j] - D_P[m + j]) * (1 - h) + (P[m2 + j] - D_P[m2 + j]) * h - P[o + j] + D_P[o + j], gap = d_(0) * 0.7 + d_(1) * 0.714; if (gap > 0) [1, 1, 0.8, 0.58, 0.36, 0.17].forEach((k, c) => { P[o + 2 - c * 2] += gap * 0.7 * k * H; P[o + 3 - c * 2] += gap * 0.714 * k * H; }); }   // 只補垂直折縫的距離：小手臂伸長是順著折縫滑，不用跟
 }
 // 指尖要碰到的地方：at 手圖上的點、to 臉上的點（跟著頭走）；mid＝兩手的手掌在正中間相碰；lean＝頭往那隻手歪幾度（手伸不到的高處，用頭去靠，不拉長手臂）
-const TOUCH = { think: { at: [435, 90], to: [1074, 480] }, whisper: { at: [491, 92], to: [1062, 448] }, wipe: { at: [704, 156], to: [1108, 434], lean: 6 }, pray: { at: [245, 158], mid: 528 }, clap: { at: [252, 166], mid: 531, gap: 1 } };
+const TOUCH = { think: { at: [435, 90], to: [1074, 480] }, whisper: { at: [491, 92], to: [1067, 462], lean: 6 }, wipe: { at: [704, 156], to: [1105, 445], lean: 8 }, pray: { at: [245, 158], mid: 528 }, clap: { at: [252, 166], mid: 531, gap: 1 } };
 const CUFF = { pray: -6, clap: -6 }, PALM = { pray: 52, clap: 50 };   // 袖口往回彎幾度；袖口轉到幾度時兩掌剛好貼齊
 const clapGap = (s) => (s.q ? 24 * Math.abs(Math.sin((S.t - s.q.m.t0) * 9)) ** 0.8 : 0);
 function armReach(s, T, Q, t, k) {                                 // 量差多少：轉小手臂補一部分、伸長補一部分。合掌的手掌角度固定，力臂只到手腕

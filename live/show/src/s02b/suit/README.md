@@ -73,7 +73,7 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 | `stdmap.py` | 設定圖 → 畫布座標，去掉灰底 |
 | `suit20.js` | 動作程式 |
 | `lab.base.js` | 還沒接上身體之前的 `lab.js` |
-| `patch20.py` | 把 `suit20.js` 接進 `lab.base.js`；抬手節奏、難過的臉、臉轉正、下顎和脖子影子也在這裡 |
+| `patch20.py` | 把 `suit20.js` 接進 `lab.base.js`；抬手節奏、難過的臉、臉轉正也在這裡 |
 | `install20.py` | 裝進正式版，或先組一份實測用的 `work/rel` |
 | `ref20.py`、`short20.py`、`winter20.py` | 做底稿用的舊工具：裁設定圖、縮短衣長、冬裝全身 |
 | `paths.py` | 路徑；本機有 PNG 原圖就用原圖，沒有就用 WebP |
@@ -96,6 +96,7 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 | 沒有顯示卡時每格花多久（GNN 出片用） | `node check/soft20.cjs 日期夾 舊lab夾 新lab夾 5 25`，只讀日期夾、不寫檔 |
 | 直播頁整頁實跑，看有沒有錯誤、每秒幾格 | `node check/stage20.cjs 輸出.jpg fox` |
 | 難過的臉、餘韻、抬手次數 | `moodlive20.cjs`、`gestsim20.cjs` |
+| 整條臉緣順不順（連頭髮蓋住的部分），所有表情和頭部動作 | `SUITN=fox node check/faceout20.cjs 輸出.jpg`，凹超過 2 點就不合格 |
 | 臉的近拍，表情和說話的嘴形 | `SUITN=fox node check/face20.cjs 輸出.png "cry,cry+a,sad"` |
 | 每個手勢從抬到放的接觸表 | `rows.sh 輸出名 "wave cheer …"` |
 | 停住那一格放大 | `hold.sh 輸出名 "wave …"` |
