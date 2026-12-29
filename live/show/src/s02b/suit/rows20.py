@@ -79,14 +79,15 @@ def build():
         for g,r in((ga,ra),(gb,rb)): g[k][0]=r[k][0]+(g[k][1]-r[k][1]);g[k][-1]=r[k][-1]+(g[k][-2]-r[k][-2])
     print('設定圖與重畫圖的毛圈差',{k:(round(float((ga[k]-ra[k])[1:-1,1].mean()),1),round(float((gb[k]-rb[k])[1:-1,1].mean()),1)) for k in FUR})
     return st(ra),st(ga),st(rb),st(gb)      # 垂手貼圖、垂手目標、舉手貼圖、舉手目標
-def opened(Bt,Bg):   # 手臂往外打開：貼圖格點（底圖上的位置）、目標格點（上臂照這張，手肘以下同舉手那組）
-    f=f'hole_s25_openfit_{SUITN}';ie,ae=load(f,'g');le=lum(ie,ae);E={k:curve(v,N) for k,v in KIT['rowsE'].items()};cr=np.array(KIT['E_CR'],float)
+def opened(Bt,Bg):   # 手臂往外打開：貼圖格點（底圖上的位置）、目標格點。rowsE 寫到袖口（有 rim、lin）的衣服：整隻袖子都照這張；只寫到手肘的：上臂照這張，手肘以下同舉手那組
+    f=f'hole_s25_openfit_{SUITN}';OE=KIT.get('OE',OB);full='rim' in KIT['rowsE'];ie,ae=load(f,'g');le=lum(ie,ae);E={k:curve(v,N) for k,v in KIT['rowsE'].items()};cr=np.array(KIT['E_CR'],float)
     for k,s in FUR.items():
-        if k in UP: n=E[k];q=snap(n,le,OB,s);hid=n[:,0]<np.interp(n[:,1],cr[:,1],cr[:,0],left=0)+3;n[1:-1]=np.where(hid[1:-1,None],n[1:-1],q[1:-1])
-    Et,Eg=Bt.copy(),Bg.copy()
+        if k in E and(k in UP or full): n=E[k];q=snap(n,le,OE,s);hid=n[:,0]<np.interp(n[:,1],cr[:,1],cr[:,0],left=0)+3 if k in UP else np.zeros(len(n),bool);n[1:-1]=np.where(hid[1:-1,None],n[1:-1],q[1:-1])
+    if full: E['b2m']=(E['b2d']+E['b3p'])/2;E['lin']=out_(E['rim'],E['lin'])
+    Et,Eg=Bt.copy(),Bg.copy();I={k:i for i,k in enumerate(KEYS)}
     for k,v in E.items():
-        i=KEYS.index(k);Et[i]=v
-        if i<=KEYS.index('b1d'): Eg[i]=v
+        Et[I[k]]=v
+        if full or I[k]<=I['b1d']: Eg[I[k]]=v
     return Et,Eg
 if __name__=='__main__':
     from zoom2 import z2

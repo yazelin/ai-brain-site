@@ -37,6 +37,7 @@ else: bg=bag20.bag(cv2.warpAffine(body[...,3],T,(SH[1],SH[0]))/255)
 q,at=crop(bg,750.,VU);at=mv(at[:2])+[at[2]*kz,at[3]*kz];save('bag',q,at)
 # ---- 袖子：貼圖、格點
 sl=arm20.sleeves();At,Ag,Bt,Bg=rows20.build();MG=14.
+Et,Eg=rows20.opened(Bt,Bg) if 'be' in sl else (None,None)      # 小手臂往外打開的樣子
 if STAND and not FOLD and 'at' in sl:   # 垂手時下襬跟袖子之間：設定圖是貼著的，縫裡補上袖子完整那張的布（下襬仍在前面）
     w_,c_,ox_=sl['a'];h_,k_=w_.shape[:2];yy_,xx_=np.mgrid[0:h_,0:k_];oy=(yy_+c_[1]-85)/Z;gap=sl['at'][0]*(1-w_[...,3:]/255)*(1-body[c_[1]:c_[1]+h_,c_[0]:c_[0]+k_,3:]/255);xm_=np.interp(oy,[640,712],[190,170]);gap*=(np.clip((oy-640)/8,0,1)*np.clip((712-oy)/6,0,1)*((xx_+c_[0])/Z+ox_>xm_))[...,None];sl['a']=(w_+gap,c_,ox_);print('下襬旁補縫 %d 點'%(gap[...,3]>60).sum())
 # ---- 影子與折痕
@@ -46,9 +47,9 @@ def margin(P):   # 兩側各多一欄，白毛伸出輪廓的部分也畫得到
     a,b=P[:,0]-P[:,1],P[:,-1]-P[:,-2];a/=np.hypot(*a.T)[:,None]+1e-6;b/=np.hypot(*b.T)[:,None]+1e-6;return np.concatenate([(P[:,0]+a*MG)[:,None],P,(P[:,-1]+b*MG)[:,None]],1)
 def uv(P,n): w,c,ox=sl[n];p=arm20.P(margin(P),ox)-c;return r5(np.stack([p[...,0]/w.shape[1],p[...,1]/w.shape[0]],-1).reshape(-1))
 rim={}
-for n,ref,ox,v in((('at',At,OD,VD),) if 'at' in sl else ())+(('a',At,OD,VD),('au',At,OD,VD),*((('bh',Bt,OU,VU),('bx',Bt,OU,VU)) if FOLD else (('bu',Bt,OU,VU),)),('bs',Bt,OU,VU),('bf',Bt,OU,VU),('bt',Bt,OU,VU),('bq',Bt,OU,VU))+(tuple((k_,Bt,OU,VU) for k_ in('be','bg') if k_ in sl)):
+for n,ref,ox,v in((('at',At,OD,VD),) if 'at' in sl else ())+(('a',At,OD,VD),('au',At,OD,VD),*((('bh',Bt,OU,VU),('bx',Bt,OU,VU)) if FOLD else (('bu',Bt,OU,VU),)),('bs',Bt,OU,VU),('bf',Bt,OU,VU),('bt',Bt,OU,VU),('bq',Bt,OU,VU))+(tuple((k_,*((Et,KIT.get('OE',OU)) if k_=='bo' else (Bt,OU)),VU) for k_ in('be','bg','bo') if k_ in sl)):
     w,c,_=sl[n];save(n,w,[0,0,1,1])
-    if n in('a','bf'):   # 袖口前緣：手畫好以後再疊一次，手腕才會在袖口裡面
+    if n in('a','bf','bo'):   # 袖口前緣：手畫好以後再疊一次，手腕才會在袖口裡面
         I={k:i for i,k in enumerate(rows20.KEYS)};cp,rm=ref[I['cp']],ref[I['rim']];e=lambda p,d:p+np.array(d)
         up=n=='a';far=[e(cp[0],(-16 if up else 16,0)),e(cp[-1],(16 if up else -16,0))];pts=np.concatenate([rm,[e(rm[-1],(14 if up else -14,0)),e(cp[-1],(14 if up else -14,-22 if up else 22)),e(cp[0],(-14 if up else 14,-22 if up else 22)),e(rm[0],(-14 if up else 14,0))]])
         if STAND: s_=1 if up else -1;pts=np.concatenate([rm,[e(rm[-1],(14*s_,0)),e(cp[-1],(14*s_,0))],cp[::-1]-[0,.6*s_],[e(cp[0],(-14*s_,0)),e(rm[0],(-14*s_,0))]])      # 只蓋袖口本身：多蓋到上面的布，換圖時會留一條線
@@ -59,9 +60,10 @@ for n,ref,ox,v in((('at',At,OD,VD),) if 'at' in sl else ())+(('a',At,OD,VD),('au
         else: m=cut_(poly(SH,P(pts,ox),.6,.7));z=w*m[...,None]
         if FOLD:   # 袖口前緣壓在手腕上的那條線（設定圖有，單獨畫的袖子沒有手、所以沒畫）
             pl=P(rm,ox)-c[:2];g_=np.zeros((w.shape[0]*4,w.shape[1]*4),np.uint8);cv2.polylines(g_,[((pl+.5)*4*16-8).round().astype(np.int32)],False,255,11,cv2.LINE_AA,4);ln_=cv2.resize(g_,(w.shape[1],w.shape[0]),interpolation=cv2.INTER_AREA)/255.*np.minimum(1,w[...,3]/255);ln_=ln_[...,None];z=z*(1-ln_)+np.float32([62,26,40,255])*ln_
-        save('r'+n[0],z,[0,0,1,1])
+        save({'a':'ra','bf':'rb','bo':'re'}[n],z,[0,0,1,1])
 S.update(R=len(rows20.KEYS),C=At.shape[1]+2,keys=rows20.KEYS,mx=KIT.get('mx',r3(VX-6*K)),uvA=uv(At,'a'),uvU=uv(Bt,'bu'),uvF=uv(Bt,'bf'),PA=r3(cv_(margin(Ag),VD).reshape(-1)),PB=r3(cv_(margin(Bg),VU).reshape(-1)))
-if 'be' in sl: Et,Eg=rows20.opened(Bt,Bg);S['PE']=r3(cv_(margin(Eg),VU).reshape(-1));S['uvE']=uv(Et,'be')      # 小手臂往外打開時的上臂
+if 'be' in sl: S['PE']=r3(cv_(margin(Eg),VU).reshape(-1));S['uvE']=uv(Et,'be')      # 小手臂往外打開時的上臂
+if 'bo' in sl: S['uvO']=uv(Et,'bo')      # 同一張的小手臂連袖口（有這片的衣服，打開時整隻袖子都照設定圖）
 # ---- 袖子上的像素與白方框：設定圖位置 → 格點上的 [列, 欄, 相對角度]
 def find(Pm,pt):   # 在格點上找最接近的參數位置
     R,C=Pm.shape[:2];f=np.array([[(1-a)*((1-b)*Pm[r,c]+b*Pm[r,c+1])+a*((1-b)*Pm[r+1,c]+b*Pm[r+1,c+1]) for b in np.linspace(0,1,21) for a in np.linspace(0,1,21)] for r in range(R-1) for c in range(C-1)]);d=np.hypot(*(f-pt).transpose(2,0,1));i=np.unravel_index(d.argmin(),d.shape);r,c=divmod(i[0],C-1);b,a=divmod(i[1],21);return [round(r+a/20,3),round(c+b/20,3)]

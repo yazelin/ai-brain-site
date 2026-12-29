@@ -1,4 +1,4 @@
-"""只重算舉手、打開兩組格點，不重匯出素材（調 kit.py 的 rowsB、rowsE 時用）：python3 open20.py → 寫進 work/lab/assets/assets.json 的 PB、PE、uvU"""
+"""只重算舉手、打開兩組格點，不重匯出素材（調 kit.py 的 rowsB、rowsE 時用）：python3 open20.py → 寫進 work/lab/assets/assets.json 的 PB、PE、uvU、uvE、uvO"""
 import json,os,subprocess,sys
 import numpy as np
 F='work/lab/assets/assets.json'
@@ -14,5 +14,7 @@ fit=[np.polyfit(q[:,i],u[:,i],1) for i in(0,1)];print(o,'貼圖座標換算誤�
 At,Ag,Bt,Bg=rows20.build();f=lambda P:cv_(margin(P),VU).reshape(-1);p=f(Bt).reshape(-1,2)
 Et,Eg=rows20.opened(Bt,Bg);S['PB']=np.round(f(Bg),3).tolist();S['PE']=np.round(f(Eg),3).tolist()
 if 'uvE' in S:   # 貼圖左上角、大小照 KIT['boxE']
-    b=P([KIT.get('boxE',(800,288,1016,552))[:2],KIT.get('boxE',(800,288,1016,552))[2:]],OU).round();e=P(margin(Et),OU);S['uvE']=np.round(((e-b[0])/(b[1]-b[0])).reshape(-1),5).tolist()
+    OE=KIT.get('OE',OU);e=P(margin(Et),OE)
+    for k,x in(('uvE',KIT.get('boxE',(800,288,1016,552))),('uvO',KIT.get('boxO'))):
+        if k in S: b=P([x[:2],x[2:]],OE).round();S[k]=np.round(((e-b[0])/(b[1]-b[0])).reshape(-1),5).tolist()
 S['uvU']=np.round(np.stack([np.polyval(fit[i],p[:,i]) for i in(0,1)],1).reshape(-1),5).tolist();json.dump(A,open(F,'w'),ensure_ascii=False,separators=(',',':'))

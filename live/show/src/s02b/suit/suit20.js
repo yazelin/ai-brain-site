@@ -17,14 +17,19 @@ function tubeInit(Q) {                                             // 兩種姿�
     for (let r = 0; r < R - 1; r++) { const dx = F.S[r + 1][0] - F.S[r][0], dy = F.S[r + 1][1] - F.S[r][1], q = Math.atan2(dy, dx); F.phi.push(r ? near(q, F.phi[r - 1]) : q); F.L.push(Math.hypot(dx, dy)); }
     for (let r = 0; r < R; r++) { const c = Math.cos(F.psi[r]), s = Math.sin(F.psi[r]); for (let k = 0; k < C; k++) { const p = at(r, k), x = p[0] - F.S[r][0], y = p[1] - F.S[r][1]; F.o[(r * C + k) * 2] = x * c + y * s; F.o[(r * C + k) * 2 + 1] = -x * s + y * c; } }
     return F; };
-  TB.A = frame(Q.PA); TB.B = frame(Q.PB); TB.C = frame(Q.PC || Q.PB); TB.E = Q.PE ? frame(Q.PE) : TB.B; TB.row = Object.fromEntries(Q.keys.map((k, i) => [k, i])); TB.nr = (R - 1) * 4 + 1; TB.nc = (C - 1) * 2 + 1;
+  TB.A = frame(Q.PA); TB.B = frame(Q.PB); TB.C = frame(Q.PC || Q.PB); TB.E = Q.PE ? frame(Q.PE) : TB.B; TB.row = Object.fromEntries(Q.keys.map((k, i) => [k, i])); TB.D = Q.uvO ? openGap(TB, R, C) : null; TB.nr = (R - 1) * 4 + 1; TB.nc = (C - 1) * 2 + 1;
   const cr = (t) => [(-t + 2 * t * t - t * t * t) / 2, (2 - 5 * t * t + 3 * t * t * t) / 2, (t + 4 * t * t - 3 * t * t * t) / 2, (-t * t + t * t * t) / 2];
   const ws = (n, s) => Array.from({ length: (n - 1) * s + 1 }, (_, i) => { const q = Math.min(n - 2, Math.floor(i / s)); return [q, cr(i / s - q)]; }); TB.wr = ws(R, 4); TB.wc = ws(C, 2); TB.tmp = new Float32Array(TB.nr * C * 2);
   const ix = []; for (let j = 0; j < TB.nr - 1; j++) for (let i = 0; i < TB.nc - 1; i++) { const a = j * TB.nc + i, b = a + TB.nc; ix.push(a, a + 1, b, a + 1, b + 1, b); }
   TB.idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, TB.idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf); TB.pos = gl.createBuffer();
-  for (const k of ['uvA', 'uvU', 'uvF', 'uvE']) if (Q[k]) { TB[k] = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, TB[k]); gl.bufferData(gl.ARRAY_BUFFER, tubeSub(Float32Array.from(Q[k])), gl.STATIC_DRAW); }
+  for (const k of ['uvA', 'uvU', 'uvF', 'uvE', 'uvO']) if (Q[k]) { TB[k] = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, TB[k]); gl.bufferData(gl.ARRAY_BUFFER, tubeSub(Float32Array.from(Q[k])), gl.STATIC_DRAW); }
   if (Q.vc) { const u = new Float32Array(TB.nr * TB.nc * 2); Q.vc.forEach((v, i) => Q.uc.forEach((x, j) => { u[(i * TB.nc + j) * 2] = x; u[(i * TB.nc + j) * 2 + 1] = v; })); TB.uvC = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, TB.uvC); gl.bufferData(gl.ARRAY_BUFFER, u, gl.STATIC_DRAW); }   // 拍手那張：攤平的格子（clapart.py）
   gl.bindBuffer(gl.ARRAY_BUFFER, buf); const m = Q.hand.MA, d = m[0][0] * m[1][1] - m[0][1] * m[1][0], o = TB.A.S[TB.row.rim], x = o[0] - m[0][2], y = o[1] - m[1][2]; TB.restW = [(x * m[1][1] - y * m[0][1]) / d, (y * m[0][0] - x * m[1][0]) / d]; return TB;
+}
+const F_OPEN = -31;                                                // 小手臂往外打開（介紹）停在幾度：這時整隻袖子剛好是打開那張設定圖
+function openGap(T, R, C) {                                        // 整隻袖子都照打開那張的衣服（冬裝）：b1d 以下每條橫線，設定圖的方向、間距、寬度，比「垂手到舉手照比例排」多了多少
+  const i1 = T.row.b1d, i2 = T.row.b2p, w0 = (F_OPEN + 167) / 175, G = (r) => 1 + (w0 - 1) * clamp((r - i1) / (i2 - i1)), d = (k, i, w) => T.E[k][i] - T.A[k][i] - (T.B[k][i] - T.A[k][i]) * w, near = (v) => v - Math.round(v / 6.283185) * 6.283185, D = { psi: [], phi: [], L: [], o: new Float32Array(R * C * 2) };
+  for (let r = 0; r < R; r++) { D.psi.push(near(d('psi', r, G(r)))); if (r < R - 1) { D.phi.push(near(d('phi', r, G(r + 0.5)))); D.L.push(d('L', r, G(r + 0.5))); } for (let k = r * C * 2; k < (r + 1) * C * 2; k++) D.o[k] = d('o', k, G(r)); } return D;
 }
 function tubeSub(P, out = new Float32Array(TB.nr * TB.nc * 2)) {   // 格點細分成平滑的曲面
   const { R, C } = TB.Q, T = TB.tmp, w2 = C * 2, n2 = TB.nc * 2;
@@ -55,14 +60,14 @@ function suitLocal(x, y) {
 // k＝往胸前彎：拍手、拜託時手肘直接往內彎到設定圖拍手的樣子（第三組格點 PC），布從頭到尾是垂手那張圖。照往外舉的路繞過去，手肘會捲成一團（12-28 亞澤退過）
 const ELB = ['b1d', 'b2p'];                                       // b＝為了讓兩掌碰到，手肘再多彎幾度；從第幾條橫線彎到第幾條
 function armRows(s, T, Q) {                                       // 照上臂角度 u、小手臂角度 f、往胸前 k 排出每一條橫線
-  const { R, C } = Q, i1 = T.row.b1d, i2 = T.row.b2p, mix = (x, y, w) => x + (y - x) * w, A_ = T.A, B_ = T.B, C_ = T.C, P = s.P || (s.P = new Float32Array(R * C * 2)), slv = SUT.still ? 0 : cap6(RB.slv[s.i], 8) + 1.2 * Math.sin(S.t * 1.6 + s.i * 1.3); s.w = clamp((s.f + 167) / 175); const kk = (s.k = clamp(s.k || 0)), E_ = T.E, ev = 1 - smooth((s.f + 31) / 37), eb = (b, e, on) => (on && ev ? b + (e - b) * ev : b), m3 = (a, b, c, w) => { const v = a + (b - a) * w; return kk ? v + (c - v) * kk : v; };
+  const { R, C } = Q, i1 = T.row.b1d, i2 = T.row.b2p, mix = (x, y, w) => x + (y - x) * w, A_ = T.A, B_ = T.B, C_ = T.C, P = s.P || (s.P = new Float32Array(R * C * 2)), slv = SUT.still ? 0 : cap6(RB.slv[s.i], 8) + 1.2 * Math.sin(S.t * 1.6 + s.i * 1.3); s.w = clamp((s.f + 167) / 175); const kk = (s.k = clamp(s.k || 0)), E_ = T.E, ev = 1 - smooth((s.f + 31) / 37), eb = (b, e, on) => (on && ev ? b + (e - b) * ev : b), D_ = T.D, ek = D_ ? ev * smooth((s.f + 150) / 100) * (1 - kk) : 0, len = D_ ? s.len * (1 - ek) : s.len, m3 = (a, b, c, w) => { const v = a + (b - a) * w; return kk ? v + (c - v) * kk : v; };
   const be = ((s.b || 0) * Math.PI) / 180, gi = (r) => clamp((r - T.row[ELB[0]]) / (T.row[ELB[1]] - T.row[ELB[0]])), mid = 0.24 * Math.sin(Math.PI * clamp(s.w / 0.78)) ** 1.5 + 0.52 * Math.sin(Math.PI * kk) ** 1.3;   // 半路上小手臂朝著鏡頭，看起來比較短；往胸前轉的時候兩手才不會在肚子前面交叉
   const over = Math.max(0, s.f - 8) * 0.0159, lift = (Math.max(0, s.u / 24 - 1) + Math.min(0, s.u / 24)) * 0.42, sw = (s.i ? 1 : -1) * slv * 0.0021 * (1 - 0.7 * Math.max(s.up, kk)), th = (r, g) => (lift + sw) * smooth(r / 4) + over * g - be * gi(r); let x = m3(A_.S[0][0], eb(B_.S[0][0], E_.S[0][0], 1), C_.S[0][0], s.up), y = m3(A_.S[0][1], eb(B_.S[0][1], E_.S[0][1], 1), C_.S[0][1], s.up); s.fr = [];
   const cb = s.cb || 0, i3 = T.row.b2m, i4 = T.row.cp, cw = (r) => cb * smooth((r - i3) / (i4 - i3));   // 袖口往回彎：合掌時小手臂斜著、手直立，布在手腕前彎過去
   for (let r = 0; r < R; r++) {
-    const g = clamp((r - i1) / (i2 - i1)), w = mix(s.up, s.w, g), up = r <= i1, psi = m3(A_.psi[r], eb(B_.psi[r], E_.psi[r], up), C_.psi[r], w) + th(r, g) - cw(r), c = Math.cos(psi), n = Math.sin(psi); s.fr.push([x, y, psi]);
-    for (let k = r * C * 2; k < (r + 1) * C * 2; k += 2) { const ox = m3(A_.o[k], eb(B_.o[k], E_.o[k], up), C_.o[k], w), oy = m3(A_.o[k + 1], eb(B_.o[k + 1], E_.o[k + 1], up), C_.o[k + 1], w); P[k] = x + ox * c - oy * n; P[k + 1] = y + ox * n + oy * c; }
-    if (r < R - 1) { const g2 = clamp((r + 0.5 - i1) / (i2 - i1)), v = mix(s.up, s.w, g2), Lb = eb(B_.L[r], E_.L[r], r < i1), phi = m3(A_.phi[r], eb(B_.phi[r], E_.phi[r], r < i1), C_.phi[r], v) + th(r + 0.5, g2) - cw(r + 0.5), L = mix(Q.stand ? mix(A_.L[r], Lb, mix(Math.max(s.up, s.w * 0.92), s.w, g2)) * (1 + 0.42 * s.len * g2 * (r < i4 ? 1 : 0)) : mix(A_.L[r], B_.L[r], v * (1 - s.len * g2)), C_.L[r] * (1 + 0.4 * s.len * g2), kk) * (1 - g2 * mid); x += L * Math.cos(phi); y += L * Math.sin(phi); }
+    const g = clamp((r - i1) / (i2 - i1)), w = mix(s.up, s.w, g), up = r <= i1, dk = ek && !up ? ek * mix(s.up, 1, g) : 0, psi = m3(A_.psi[r], eb(B_.psi[r], E_.psi[r], up), C_.psi[r], w) + (dk ? dk * D_.psi[r] : 0) + th(r, g) - cw(r), c = Math.cos(psi), n = Math.sin(psi); s.fr.push([x, y, psi]);
+    for (let k = r * C * 2; k < (r + 1) * C * 2; k += 2) { let ox = m3(A_.o[k], eb(B_.o[k], E_.o[k], up), C_.o[k], w), oy = m3(A_.o[k + 1], eb(B_.o[k + 1], E_.o[k + 1], up), C_.o[k + 1], w); if (dk) { ox += dk * D_.o[k]; oy += dk * D_.o[k + 1]; } P[k] = x + ox * c - oy * n; P[k + 1] = y + ox * n + oy * c; }
+    if (r < R - 1) { const g2 = clamp((r + 0.5 - i1) / (i2 - i1)), v = mix(s.up, s.w, g2), d2 = ek && r >= i1 ? ek * mix(s.up, 1, g2) : 0, Lb = eb(B_.L[r], E_.L[r], r < i1), phi = m3(A_.phi[r], eb(B_.phi[r], E_.phi[r], r < i1), C_.phi[r], v) + (d2 ? d2 * D_.phi[r] : 0) + th(r + 0.5, g2) - cw(r + 0.5), L = mix(Q.stand ? (mix(A_.L[r], Lb, mix(Math.max(s.up, s.w * 0.92), s.w, g2)) + (d2 ? d2 * D_.L[r] : 0)) * (1 + 0.42 * len * g2 * (r < i4 ? 1 : 0)) : mix(A_.L[r], B_.L[r], v * (1 - s.len * g2)), C_.L[r] * (1 + 0.4 * s.len * g2), kk) * (1 - g2 * mid); x += L * Math.cos(phi); y += L * Math.sin(phi); }
   }
   const H = Q.fold && Q.PC ? smooth((kk - 0.6) / 0.3) : 0, D_P = Q.PC;             // 拍手、合掌：小手臂伸過去碰另一隻手時，上臂靠身體那緣一樣貼著它，折縫不裂開
   if (H > 0) for (const [r, q, q2, h] of [['sh2', 'w3', 'cp', 0.7], ['b1p', 'w2', 'w2', 0], ['g1', 'w1', 'w2', 0.45], ['g2', 'w1', 'w1', 0], ['b1d', 'b3d', 'b3d', 0], ['e1', 'b3p', 'b3d', 0.6], ['e2', 'b2m', 'b3p', 0.35], ['e3', 'b2d', 'b2m', 0.25]]) { const at = (n) => (T.row[n] * C + C - 2) * 2, o = at(r), m = at(q), m2 = at(q2), d_ = (j) => (P[m + j] - D_P[m + j]) * (1 - h) + (P[m2 + j] - D_P[m2 + j]) * h - P[o + j] + D_P[o + j], gap = d_(0) * 0.7 + d_(1) * 0.714; if (gap > 0) [1, 1, 0.8, 0.58, 0.36, 0.17].forEach((k, c) => { P[o + 2 - c * 2] += gap * 0.7 * k * H; P[o + 3 - c * 2] += gap * 0.714 * k * H; }); }   // 只補垂直折縫的距離：小手臂伸長是順著折縫滑，不用跟
@@ -103,39 +108,45 @@ function suitState() {                                             // 每格算�
 }
 const FOLD = [0.55, 0.82], INHAND = 0.55, HCODE = { B: 'rise0', D: 'rise1b', E: 'rise1a', F: 'ease', G: 'down1' }, HSHAPE = { wave: 'wave', palms: 'wave', cheer: 'fist', ganba: 'fist' }, HPIC = { clap: 'pray' };
 const fadeA = (w) => 1 - smooth((w - 0.55) / 0.11), fadeB = (w) => smooth((w - 0.35) / 0.3), inFront = (s) => s.w > 0.5 || s.k > 0.03;
+const whole = () => TEX[sx('bo')], upIn = (f) => (whole() ? smooth((f + 20) / 12) : smooth((f + 26) / 20)), opOut = (f) => 1 - smooth((f + 8) / 7), trimA = (s) => (whole() ? 1 - smooth((s.f + 102) / 26) : 1);      // whole：打開時整隻袖子（連袖口）都照設定圖的衣服。舉手那張先蓋上來（upIn），蓋滿了底下打開那張才退掉（opOut），中間不會透；trimA＝垂手那張手肘外側多出來的布，換圖前先收進去（tuck），輪廓線才不會變兩條
 const settle = (w) => smooth((w - 0.9) / 0.05);                  // 折到定位：換成跟設定圖一樣的硬邊
-function tubeDown(s, r0, r1, look, al) {                           // 垂手圖。毛衣服有第二張：手離開身體以後，內側換成毛尖。往胸前彎過一半，漸換成手肘有折痕的那張（同一張網格，只換布上的畫）
+function tuck(s, k) {                                              // 垂手那張的袖子，手肘外側比打開那張多出幾點布（原本貼著身體的那一段）：換圖前往裡面收，k＝0 收到剛好，輪廓才接得上
+  const V = s.V, n = TB.nc, W = s.W || (s.W = new Float32Array(V.length)); W.set(V);
+  for (let j = 0; j < TB.nr; j++) { const o = (j * n + n - 3) * 2; for (let c = 2; c < 6; c++) W[o + c] = V[o + (c & 1)] + (V[o + c] - V[o + (c & 1)]) * k; } return W;
+}
+function tubeDown(s, r0, r1, look, al, over = 1) {                           // 垂手圖。毛衣服有第二張：手離開身體以後，內側換成毛尖。往胸前彎過一半，漸換成手肘有折痕的那張（同一張網格，只換布上的畫）
   const kc = TEX[sx('c')] && s.k > FOLD[0] ? smooth((s.k - FOLD[0]) / (FOLD[1] - FOLD[0])) : 0, al0 = al; al *= 1 - smooth((s.k - FOLD[1]) / 0.1) * (kc > 0 ? 1 : 0);
-  const f = TEX[sx('at')] ? 1 - smooth((Math.max(s.w, s.k) - (SUIT().stand ? 0.008 : 0.012)) / (SUIT().stand ? 0.012 : 0.05)) : 1; if (f < 1) tubeDraw(sx('at'), s, 'uvA', r0, r1, look, al); if (f > 0) tubeDraw(sx('a'), s, 'uvA', r0, r1, look, al * f);
+  const f = TEX[sx('at')] ? 1 - smooth((Math.max(s.w, s.k) - (SUIT().stand ? 0.008 : 0.012)) / (SUIT().stand ? 0.012 : 0.05)) : 1; if (f < 1) { const V = s.V; if (over < 1) s.V = tuck(s, over); tubeDraw(sx('at'), s, 'uvA', r0, r1, look, al); s.V = V; } if (f > 0) tubeDraw(sx('a'), s, 'uvA', r0, r1, look, al * f);
   if (kc > 0) tubeDraw(sx('c'), s, 'uvC', r0, r1, look, al0 * kc);
 }
 function armShut(s) {                                              // 手肘比設定圖多張開幾度時（歡呼、握拳、比一）：上臂靠折縫那一側跟著小手臂多伸幾點，兩截中間才不會裂出一條縫。折縫那裡好幾列擠在一點，所以整段移一樣多，只往身體那側遞減
-  const T = TB.row, g = (SUIT().fold ? 13 : 10) * (s.z || 1) * smooth((s.f + 26) / 20) * clamp((8 - s.f + s.u - 24) / 4) * (s.i ? 1 : -1); if (Math.abs(g) < 0.05) return s.V;
+  const T = TB.row, g = (SUIT().fold ? 13 : 10) * (s.z || 1) * (whole() ? smooth((s.f + 8) / 7) : smooth((s.f + 26) / 20)) * clamp((8 - s.f + s.u - 24) / 4) * (s.i ? 1 : -1); if (Math.abs(g) < 0.05) return s.V;
   const V = s.V, n = TB.nc, L = s.L || (s.L = new Float32Array(V.length)); L.set(V);
   for (let j = Math.round(T.sh * 4); j <= T.b2p * 4; j++) { const w = g * smooth((j / 4 - T.sh) / (T.b1p - T.sh)); for (let c = 0; c < n; c++) L[(j * n + c) * 2] += w * (1 - c / (n - 1)); }
   return L;
 }
 function armUpper(s, look) {                                       // 三張設定圖各管一段：垂手（at）→ 小手臂往外打開（be，上臂整條都露出來）→ 小手臂直立（bs、bu，手肘的折縫）。同一張網格，只有布上的畫漸換；au＝垂手圖的外緣，墊在小手臂底下
-  const T = TB.row, fd = SUIT().fold, be = TEX[sx('be')], o = fadeB(s.w), b = be ? o * smooth((s.f + 26) / 20) : o, k = b * smooth((s.up - 0.7) / 0.2) * smooth((s.f + 1) / 6) * (1 - smooth((s.f - 11) / 6)) * (be ? 1 - smooth((8 - s.f + Math.max(0, s.u - 24) - 1) / 3) : 1), full = be ? o * smooth((s.up - 0.6) / 0.13) : smooth((s.w - 0.62) / 0.12);
+  const T = TB.row, fd = SUIT().fold, be = TEX[sx('be')], o = fadeB(s.w), b = be ? o * upIn(s.f) : o, k = b * smooth((s.up - 0.7) / 0.2) * smooth((s.f + 1) / 6) * (1 - smooth((s.f - 11) / 6)) * (be ? 1 - smooth((8 - s.f + Math.max(0, s.u - 24) - 1) / 3) : 1), full = be ? o * smooth((s.up - 0.6) / 0.13) : smooth((s.w - 0.62) / 0.12);
   if (!fd && SUIT().stand && s.k > 0.5) { const V = s.V, d = s.i ? -3.2 : 3.2; s.V = V.map((v, i) => v + (i & 1 ? 3.2 : d)); tubeDown(s, T.b1p, T.e2, look, smooth((s.k - 0.5) / 0.15)); s.V = V; }      // 拍手時手肘會一張一合：底下先墊一層往折縫裡移三點的上臂，小手臂轉開時不會露出縫
-  tubeDown(s, 0, T.b2d, look, 1 - full); if (o <= 0) return; const ua = smooth((s.w - 0.5) / 0.15); const c0 = T.g1 ?? T.b1d; tubeDraw(sx('au'), s, 'uvA', 0, c0, look, ua * (1 - full)); tubeDraw(sx('au'), s, 'uvA', c0, T.b2p, look, ua);
+  const ov = trimA(s); if (ov < 1) { tubeDown(s, 0, T.b1d, look, 1 - full); tubeDown(s, T.b1d, T.b2d, look, 1 - full, ov); } else tubeDown(s, 0, T.b2d, look, 1 - full); if (o <= 0) return; const ua = smooth((s.w - 0.5) / 0.15); const c0 = T.g1 ?? T.b1d; tubeDraw(sx('au'), s, 'uvA', 0, c0, look, ua * (1 - full)); tubeDraw(sx('au'), s, 'uvA', c0, T.b2p, look, ua);
   const V0 = s.V; if (b > 0) s.V = armShut(s);
   if (be) { const gone = SUIT().tuft ? 0 : fd ? smooth((s.f + 6) / 7) : smooth((s.f + 2) / 6), e = o * (1 - gone * smooth((s.up - 0.45) / 0.25)), eb = fd ? o * (1 - gone) : o;      // fold 的衣服（平常）小手臂折起來以後手肘那段要整張淡掉，不然外緣會多一條線
      tubeDraw(sx('be'), s, 'uvE', T.e3, T.b2p, look, eb); tubeDraw(sx('be'), s, 'uvE', T.b1p, T.e3, look, eb); tubeDraw(sx('be'), s, 'uvE', T.sh2, T.b1p, look, o); tubeDraw(sx('be'), s, 'uvE', 0, T.sh2, look, e); }      // 折縫尾端外側的格子會翻面：先畫那一段，讓上面幾段蓋住
   if (b <= 0) return;
   if (fd) { const e = b * smooth((s.f + 6) / 7); for (const [n, v] of [['bs', b], ['bx', e]]) { tubeDraw(sx(n), s, 'uvU', 0, T.e3, look, v); tubeDraw(sx(n), s, 'uvU', T.e3, T.b2p, look, v, 2); } s.V = V0; return; }      // bx＝往小手臂底下多延伸一段的布，只在小手臂壓著的角度用
-  tubeDraw(sx('bs'), s, 'uvU', 0, T.b2p, look, b); if (k <= 0) { s.V = V0; return; } const V = s.V, d = s.i ? 2.6 : -2.6; s.V = V.map((v, i) => (i & 1 ? v : v + d)); tubeDraw(sx('bu'), s, 'uvU', T.e1, T.b2d, look, k); s.V = V; tubeDraw(sx('bu'), s, 'uvU', 0, T.b2d, look, k); s.V = V0;      // 手肘折縫：上臂的布往小手臂底下多墊兩三點
+  if (whole() && !SUIT().tuft) { tubeDraw(sx('bs'), s, 'uvU', 0, T.e2, look, b); tubeDraw(sx('bs'), s, 'uvU', T.e2, T.b2p, look, b * smooth((s.f + 7) / 7)); } else tubeDraw(sx('bs'), s, 'uvU', 0, T.b2p, look, b);      // 舉手那張的末段畫著毛圈繞到手肘後面露出的一角：小手臂折回來蓋得住了才出現，不然毛圈旁邊會多一小撮毛（毛茸茸的 tuft 布上看不出來，分段反而有一條線）
+  if (k <= 0) { s.V = V0; return; } const V = s.V, d = s.i ? 2.6 : -2.6; s.V = V.map((v, i) => (i & 1 ? v : v + d)); tubeDraw(sx('bu'), s, 'uvU', T.e1, T.b2d, look, k); s.V = V; tubeDraw(sx('bu'), s, 'uvU', 0, T.b2d, look, k); s.V = V0;      // 手肘折縫：上臂的布往小手臂底下多墊兩三點
 }
 function armFore(s, look) {
   const Q = SUIT(), T = TB.row, a = fadeA(s.w), b = fadeB(s.w), r0 = Q.fold ? T.b2p - 0.25 : T.e3;   // fold：布淺、線清楚的衣服，手肘折縫那段輪廓只畫一次
   const back = Q.watch && watchTurn(s) >= 90; if (back) watchDraw(s, look);
   if (Q.fold) tubeDraw(sx('bh'), s, 'uvF', r0, T.lin, look, b * smooth((s.f + 6) / 7) * smooth((s.up - 0.85) / 0.12) * (1 - smooth((Math.abs(s.f - 8) - 6) / 10)));   // 小手臂壓在上臂上的影子，跟著小手臂走
   if (Q.armsh && s.k > 0.1) { const V = s.V, sg = s.i ? -1 : 1, al = Q.armsh[3] * smooth((s.k - 0.1) / 0.5); for (const q of [0.5, 1, 1.6]) { s.V = V.map((v, i) => v + (i & 1 ? 5.5 : 3.2 * sg) * q); tubeDown(s, T.b2p, T.cp, { ...look, atop: 1, tint: [0, 0, 0], add: Q.armsh.slice(0, 3) }, al); } s.V = V; }      // 白毛疊在白毛上：小手臂在身上留一圈淡淡的影子，才分得出前後
-  tubeDown(s, Q.fold ? r0 : T.e3, T.lin, look, a); const op = TEX[sx('be')] ? smooth((s.f + 26) / 20) : 1, F = (n, al) => { tubeDraw(sx(n), s, 'uvF', r0, T.b2p, look, al * op); tubeDraw(sx(n), s, 'uvF', T.b2p, T.lin, look, al); };      // 手肘張開時（op＝0）毛圈以下那一小段的格子會翻面，改由打開那張（be）畫
+  const bo = whole(), op = bo ? smooth((s.f + 10) / 9) : TEX[sx('be')] ? upIn(s.f) : 1, of = bo ? opOut(s.f) : 0, ou = bo ? upIn(s.f) : 1; tubeDown(s, Q.fold ? r0 : bo && !(s.k > 0.03) ? T.b2p : T.e3, T.lin, look, a, trimA(s)); const F = (n, al) => { tubeDraw(sx(n), s, 'uvF', r0, T.b2p, look, al * op); tubeDraw(sx(n), s, 'uvF', T.b2p, T.lin, look, al * ou); }; if (of > 0) tubeDraw(sx('bo'), s, 'uvO', T.b2p, T.lin, look, b * of);      // 手肘張開時（op＝0）毛圈以下那一小段的格子會翻面，改由打開那張（be）畫
   if (s.w < 0.66) F('bq', b); F('bt', 1 - a); F('bf', settle(s.w)); if (op < 1) tubeDraw(sx('bg'), s, 'uvE', T.b2p, T.b2d, look, (1 - op) * b); armPix(s, look);      // bg＝打開那張往小手臂再延伸一小段，越遠越淡
   suitHand(s, look); const kc = TEX[sx('rc')] && s.k > FOLD[0] ? smooth((s.k - FOLD[0]) / (FOLD[1] - FOLD[0])) : 0;
   tubeDraw(sx('ra'), s, 'uvA', T.w2, T.lin, look, a * (kc > 0 ? 1 - smooth((s.k - FOLD[1]) / 0.1) : 1)); if (kc > 0) tubeDraw(sx('rc'), s, 'uvC', T.w2, T.lin, look, a * kc);      // rc：拍手那張自己的袖口前緣
-  tubeDraw(sx('rb'), s, 'uvF', T.w2, T.lin, look, b); if (Q.watch && !back) watchDraw(s, look);
+  if (of > 0) tubeDraw(sx('re'), s, 'uvO', T.w2, T.lin, look, b * of); tubeDraw(sx('rb'), s, 'uvF', T.w2, T.lin, look, b * ou); if (Q.watch && !back) watchDraw(s, look);
 }
 // ----- 手錶（她的左手腕）：正面一張圖；厚度是把側面那格從底座往正面一層層疊出來。抬手時跟著手腕轉到背面，拍手時轉到另一側。螢幕上的愛心、音量條由程式畫
 const HEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
