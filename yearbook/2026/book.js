@@ -162,7 +162,8 @@ TEXT.forget.lines.forEach((t) => $('#lost').append(Object.assign(document.create
   hooks.push((n) => { const w = n === 'forget'; if (w && !run2) { run2 = true; requestAnimationFrame(tick); } else if (!w) run2 = false; }); }
 
 // ── 那個問題：她勾不下去
-let tries = 0; $('#tick').onclick = () => { const b = $('#tick'); if (b.classList.contains('on')) return; b.classList.add('on'); beep(700, .06); setTimeout(() => { b.classList.remove('on'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); beep(200, .2, 'square', 120); $('#why').textContent = ++tries > 1 ? `自己彈開了 ${tries} 次` : '自己彈開了'; say('ask'); }, 650); };
+let tries = 0; $('#tick').onclick = () => { const b = $('#tick'); if (b.classList.contains('on')) return; b.classList.add('on'); beep(700, .06); setTimeout(() => { b.classList.remove('on'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); beep(200, .2, 'square', 120); tries++; if (!$('.ask.yay')) $('#why').textContent = TEXT.ask.bounce; $('#tick2').classList.add('in'); }, 650); };
+$('#tick2').onclick = () => { const b = $('#tick2'); if (b.classList.contains('on')) return; b.classList.add('on'); b.setAttribute('aria-checked', 'true'); $('#why').textContent = '勾住了'; $('.ask.R').classList.add('yay'); beep(900, .08); setTimeout(() => beep(1300, .12), 90); say('ask'); };
 
 // ── 給明年的自己、封底
 TEXT.letter.lines.forEach((t) => $('#card .f').append(Object.assign(document.createElement('i'), { textContent: t, style: 'font-style:normal' })));
