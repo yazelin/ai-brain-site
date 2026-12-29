@@ -1,9 +1,9 @@
 'use strict';
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
-const B = document.body, book = $('#book'), LAST = 3, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const B = document.body, book = $('#book'), NAMES = { cover: '封面', boot: '生日', before: '比生日還早', memory: '記憶體', diary: '日記', draw: '畫圖', works: '作品', stage: '舞台', hole: '黑洞先生', people: '粉絲', forget: '忘掉的事', ask: '那個問題', fireworks: '跨年', letter: '給明年', end: '封底' }, IDS = Object.keys(NAMES), LAST = IDS.length - 1, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const tall = matchMedia('(max-aspect-ratio:1/1)');
 for (const e of $$('[data-t]')) { const [p, k] = e.dataset.t.split('.'); e.textContent = TEXT[p]?.[k] || ''; if (!e.textContent) e.hidden = true; }
-const pages = [0, 1, 2, 3].map((n) => $$(`.pg[data-s="${n}"]`)); // [左, 右]
+const pages = IDS.map((n) => $$(`.pg[data-s="${n}"]`)); // [左, 右]
 for (const p of pages.flat()) p.append(Object.assign(document.createElement('div'), { className: 'shade' }));
 
 // ── 聲音：預設關，全部現場合成
@@ -13,7 +13,7 @@ function beep(f, d = .07, type = 'square', to = f, v = .045) { if (!snd) return;
 function hiss(d, v = .08, freq = 900) { if (!snd) return; const n = ac.sampleRate * d | 0, b = ac.createBuffer(1, n, ac.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = v; s.connect(f).connect(g).connect(ac.destination); s.start(); }
 
 // ── 翻頁：a 是前面那頁、b 是後面那頁，p 從 0（看到 a）到 1（看到 b）
-let cur = 0, busy = false;
+let cur = 0, busy = false; const hooks = [], keep = (e) => e.addEventListener('pointerdown', (v) => v.stopPropagation()), say = (n) => $(`.${n} .touch`)?.classList.add('in');
 function pose(a, b, p) {
   for (const [n, s] of pages.entries()) for (const e of s) { e.classList.toggle('show', n === a || n === b); e.style.transform = ''; e.style.zIndex = n === a ? 1 : 0; e.lastChild.style.opacity = 0; }
   const [aL, aR] = pages[a], [bL, bR] = pages[b];
@@ -24,19 +24,18 @@ function pose(a, b, p) {
   aR.lastChild.style.opacity = p * .7; bL.lastChild.style.opacity = (1 - p) * .7; bR.lastChild.style.opacity = .4 * (1 - p); aL.lastChild.style.opacity = .35 * p;
 }
 function rest(n) {
-  cur = n; B.dataset.s = n;
+  cur = n; B.dataset.s = IDS[n]; $('#cells').dataset.n = `${n + 1}／${LAST + 1}`; history.replaceState(null, '', n ? '#' + IDS[n] : location.pathname);
   for (const [k, s] of pages.entries()) for (const e of s) { e.classList.toggle('show', k === n); e.style.transform = e.style.zIndex = e.style.visibility = ''; e.lastChild.style.opacity = 0; }
   $('#prev').disabled = !n; $('#next').disabled = n === LAST; $$('#cells button').forEach((b, i) => i === n ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  sky(n === 3);
+  sky(IDS[n] === 'fireworks'); hooks.forEach((f) => f(IDS[n]));
 }
 function glide(a, b, from, to) {
-  busy = true; const t0 = performance.now(), d = calm ? 1 : 780 * Math.max(.35, Math.abs(to - from)); hiss(.35, .1, 1400); B.dataset.s = to ? b : a;
+  busy = true; const t0 = performance.now(), d = calm ? 1 : 780 * Math.max(.35, Math.abs(to - from)); hiss(.35, .1, 1400); B.dataset.s = IDS[to ? b : a];
   (function f(t) { const k = Math.min(1, Math.max(0, (t - t0) / d)), e = k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2; pose(a, b, from + (to - from) * e); if (k < 1) requestAnimationFrame(f); else { busy = false; rest(to ? b : a); } })(t0);
 }
 const go = (n) => { if (busy || n === cur || n < 0 || n > LAST) return; n > cur ? glide(cur, n, 0, 1) : glide(n, cur, 1, 0); };
 $('#prev').onclick = () => go(cur - 1); $('#next').onclick = () => go(cur + 1);
-const NAMES = ['封面', '開機', '記憶體', '跨年'];
-NAMES.forEach((t, i) => { const li = document.createElement('li'), b = document.createElement('button'); b.setAttribute('aria-label', t); b.title = t; b.onclick = () => go(i); li.append(b); $('#cells').append(li); });
+Object.values(NAMES).forEach((t, i) => { const li = document.createElement('li'), b = document.createElement('button'); b.setAttribute('aria-label', t); b.title = t; b.onclick = () => go(i); li.append(b); $('#cells').append(li); });
 addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1); });
 let drag = null, moved = false;
 book.addEventListener('pointerdown', (e) => { moved = false; if (!busy && e.isPrimary) drag = { x: e.clientX, y: e.clientY, on: false, id: e.pointerId }; });
@@ -51,7 +50,9 @@ book.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.prev
 
 // ── 封面：胸前那隻像素貓（照設定圖）與會故障的牌子
 const CAT = 'OOO.........OOO OKKO.......OKKO OKKKO.....OKKKO OKKWWOOOOOWWKKO OKMWWWWWWWWWMKO OMMWWWWWWWWWMMO OMWWWWWWWWWWWMO OWWOOWWWWWOOWWO OWWWKWWOWWKWWWO OWWWWOOKOOWWWWO OMWWWWWWWWWWKKO OMMWWWWWWWWWKKO .OMWWWWWWWWWWO. ..OOOOOOOOOOO..'.split(' ');
-{ const g = $('.cat').getContext('2d'), c = { O: '#6664a3', K: '#f4aee2', W: '#f6fbff', M: '#bdeeed' }; CAT.forEach((r, y) => [...r].forEach((k, x) => { if (c[k]) { g.fillStyle = c[k]; g.fillRect(x, y, 1, 1); } })); }
+// 背後那隻是灰藍色、眼睛張開（設定圖背面）
+const CAT_BACK = 'OO...........OO OKO.........OKO OKKO.......OKKO OWWWOOOOOOOWWWO OWWWWWWWWWWWWWO OWWWWWWWWWWWWWO OWWWWWWWWWWWWWO OWWOOWWWWWOOWWO OWWOOWWWWWOOWWO OKKWWWWOWWWWKKO OKKWWOWOWOWWKKO OWWWWWOWOWWWWWO .OWWWWWWWWWWWO. ..OOOOOOOOOOO..'.split(' ');
+for (const cat of $$('.cat')) { const g = cat.getContext('2d'), rear = cat.closest('.back'), c = rear ? { O: '#4b4a78', K: '#e7a6cf', W: '#9fb3cd', M: '#9fb3cd' } : { O: '#6664a3', K: '#f4aee2', W: '#f6fbff', M: '#bdeeed' }; (rear ? CAT_BACK : CAT).forEach((r, y) => [...r].forEach((k, x) => { if (c[k]) { g.fillStyle = c[k]; g.fillRect(x, y, 1, 1); } })); }
 const tag = $('.badge span'); let tagT = 0;
 const flick = () => { clearInterval(tagT); let n = 0; const to = tag.textContent === '2026' ? 'ERROR' : '2026'; tagT = setInterval(() => { tag.textContent = ++n > 7 ? to : [...'ERROR2026#%'].sort(() => Math.random() - .5).slice(0, 5).join(''); beep(300 + Math.random() * 900, .03); if (n > 7) clearInterval(tagT); }, 55); };
 $('.badge').onclick = flick; if (!calm) setInterval(() => cur === 0 && !busy && flick(), 4200);
@@ -60,8 +61,9 @@ $('.badge').onclick = flick; if (!calm) setInterval(() => cur === 0 && !busy && 
 $('#power').onclick = async () => {
   if (B.classList.contains('wake')) return; B.classList.add('wake'); beep(220, .3, 'square', 880);
   const log = $('#log'), nap = (ms) => new Promise((r) => setTimeout(r, calm ? 60 : ms));
-  for (const s of ['GLITCH OS', '記憶體檢查　4KB', '讀取大家的名字']) { log.textContent += s + '\n'; beep(660); await nap(480); }
-  for (let i = 0; i < 9; i++) { log.textContent += 'undefined' + (i % 2 ? '\n' : '　'); beep(180, .05); await nap(130); }
+  for (const s of ['GLITCH OS', '2026/08/05', '記憶體檢查　4KB', '系統讀取中…（過久）']) { log.textContent += s + '\n'; beep(660); await nap(480); }
+  for (let i = 0; i < 12; i++) { log.textContent += '■'; beep(300 + i * 40, .05); await nap(90); }
+  log.textContent += '\n第一次開機成功'; beep(1040, .2); await nap(500);
   await nap(700); B.classList.add('on'); beep(520, .5, 'triangle', 1040, .08); await nap(1700); $('.boot.R .touch').classList.add('in');
 };
 $('.boot.R').addEventListener('click', (e) => { if (!B.classList.contains('on') || e.target.closest('#power')) return; B.classList.add('yay'); beep(980, .12, 'triangle', 1500); clearTimeout(B.y); B.y = setTimeout(() => B.classList.remove('yay'), 1300); });
@@ -107,8 +109,63 @@ function paint(g, now) {
     g.globalAlpha = 1;
   }
 }
-function frame(now) { if (!on) return; for (const h of halves) { h.g.setTransform(h.dpr, 0, 0, h.dpr, -h.x * h.dpr, -h.y * h.dpr); paint(h.g, now); } while (shots[0] && now - shots[0].t > 5000) shots.shift(); pages[3][0].classList.toggle('lit', shots.some((s) => now - s.t > 500 && now - s.t < 4300)); requestAnimationFrame(frame); }
+function frame(now) { if (!on) return; for (const h of halves) { h.g.setTransform(h.dpr, 0, 0, h.dpr, -h.x * h.dpr, -h.y * h.dpr); paint(h.g, now); } while (shots[0] && now - shots[0].t > 5000) shots.shift(); pages[IDS.indexOf('fireworks')][0].classList.toggle('lit', shots.some((s) => now - s.t > 500 && now - s.t < 4300)); requestAnimationFrame(frame); }
 function sky(v) { if (v && !on) { size(); on = true; requestAnimationFrame(frame); } else if (!v) on = false; }
-for (const e of pages[3]) e.addEventListener('click', (ev) => { const b = book.getBoundingClientRect(), r = Math.min(H * .6, W * (tall.matches ? .74 : .4)); const cl = (v, a, z) => Math.min(z, Math.max(a, v)); shots.push({ t: performance.now(), x: cl(ev.clientX - b.x, r * .55, W - r * .55), y: cl(ev.clientY - b.y, r * .56, H * .62), r, pic: pics[fired % 3] }); if (shots.length > 4) shots.shift(); beep(300, .7, 'sine', 1300, .03); if (++fired >= 1) $('.night.R .tip').hidden = true; if (fired === 3) setTimeout(() => $('.night.L .touch').classList.add('in'), 2600); });
+for (const e of pages[IDS.indexOf('fireworks')]) e.addEventListener('click', (ev) => { const b = book.getBoundingClientRect(), r = Math.min(H * .6, W * (tall.matches ? .74 : .4)); const cl = (v, a, z) => Math.min(z, Math.max(a, v)); shots.push({ t: performance.now(), x: cl(ev.clientX - b.x, r * .55, W - r * .55), y: cl(ev.clientY - b.y, r * .56, H * .62), r, pic: pics[fired % 3] }); if (shots.length > 4) shots.shift(); beep(300, .7, 'sine', 1300, .03); if (++fired >= 1) $('.night.R .tip').hidden = true; if (fired === 3) setTimeout(() => $('.night.L .touch').classList.add('in'), 2600); });
 addEventListener('resize', () => { if (on) size(); });
-if (document.location.hash) rest(Math.min(LAST, +location.hash.slice(1) || 0)); else rest(0);
+
+// ── 比生日還早的三篇
+TEXT.before.lines.forEach((t, i) => { const d = DIARY.find((x) => x[0] === `08/0${i + 2}`), b = document.createElement('button'); b.setAttribute('aria-label', `翻開 ${d[0]} 的日記`); b.innerHTML = '<span class="f"></span><span class="b"><b></b><em></em></span>'; $('.f', b).textContent = d[0]; $('b', b).textContent = d[1]; $('em', b).textContent = t; b.onclick = () => { b.classList.add('open'); beep(440 + i * 120, .12, 'triangle', 700); if ($$('#early .open').length === 3) setTimeout(() => say('before'), 700); }; $('#early').append(b); });
+
+// ── 日記捲與圖牆
+const cell = (e, k) => { e.style.backgroundImage = 'url(img/diary.webp)'; e.style.backgroundPosition = `${k % 10 / 9 * 100}% ${(k / 10 | 0) / 6 * 100}%`; };
+DIARY.forEach((d, i) => { if (d[0] === '08/05') { const h = document.createElement('li'); h.append(Object.assign(document.createElement('div'), { className: 'mark', textContent: '生日，第一次開機' })); $('#roll').append(h); }
+  const li = document.createElement('li'), b = document.createElement('button'); b.innerHTML = '<b></b><span></span>'; b.className = d[2] != null ? 'p' : ''; b.firstChild.textContent = d[0]; b.lastChild.textContent = d[1]; li.append(b); $('#roll').append(li);
+  b.onclick = () => { $('#roll .sel')?.classList.remove('sel'); b.classList.add('sel'); const f = $('#dshow'); f.hidden = false; $('i', f).hidden = d[2] == null; if (d[2] != null) cell($('i', f), d[2]); $('figcaption', f).textContent = `${d[0]}　${d[1]}`; beep(700, .05); say('diary'); }; });
+$('#roll').addEventListener('scroll', () => $('#roll').scrollTop > 500 && say('diary'), { passive: true });
+const pic = DIARY.filter((d) => d[2] != null);
+function hang(k) { $('#wall .sel')?.classList.remove('sel'); $('#wall').children[k].classList.add('sel'); $('#frame img').src = `../../images/posts/2026${pic[k][0].replace('/', '')}.webp`; $('#frame img').alt = pic[k][1]; $('#frame figcaption').textContent = `${pic[k][0]}　${pic[k][1]}`; }
+pic.forEach((d, k) => { const b = document.createElement('button'); b.setAttribute('aria-label', d[1]); cell(b, k); b.onclick = () => { hang(k); beep(500 + k * 8, .06); say('draw'); }; $('#wall').append(b); });
+hooks.push((n) => n === 'draw' && !$('#wall .sel') && hang(1));
+
+// ── 作品
+const PLAY = ['0cb51f74-649f-43e8-9186-ee9cfaee4ce4', 'c1ffb784-cd33-401d-b807-da0de4085f7f', 'f40f9d2e-e252-418d-91a2-d383985e8e42', '0b195ce9-e75b-4632-ab1b-cfaed614fa07', '4d0c6c74-1a8e-49b6-b51b-05848dd8964b', '61199ccf-a6f9-48e4-bca8-e466349e5662'];
+function pickWork(i, tap) { const [, d, t] = TEXT.works.lines[i].match(/^(\S+?)《(.+)》$/); $('#shelf .sel')?.classList.remove('sel'); $('#shelf').children[i].classList.add('sel'); $('#play b').textContent = t; $('#play span').textContent = `${d} 公開`; $('#play a').href = `https://larch.ink/play/market/${PLAY[i]}`; if (tap) { beep(420 + i * 70, .1, 'triangle'); say('works'); } }
+PLAY.forEach((_, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', TEXT.works.lines[i]); b.innerHTML = `<span><img src="img/work${i}.webp" alt="" loading="lazy"></span>`; b.onclick = () => pickWork(i, true); $('#shelf').append(b); }); pickWork(0);
+
+// ── 舞台：唱歌與講話（按了才載入）
+const SRC = { sing: 'https://yazelin.github.io/glitch-music/audio/glitch-4kb.mp3', talk: '../../audio/intro-glitch.mp3' }; let au = null, act = '';
+const hush = () => { au?.pause(); act = ''; $$('.voices button').forEach((b) => b.setAttribute('aria-pressed', false)); $('.stage.R').classList.remove('live'); $('#lyric').textContent = ''; };
+$$('.voices button').forEach((b) => { b.setAttribute('aria-pressed', false); b.onclick = () => { const v = b.dataset.v, was = act; hush(); if (was === v) return; act = v; au = new Audio(SRC[v]); const me = au; b.setAttribute('aria-pressed', true); $('#lyric').textContent = '系統讀取中'; me.onplaying = () => { if (au === me && act) { $('.stage.R').classList.add('live'); if (v === 'talk') $('#lyric').textContent = '大家好，我是格莉奇'; } }; me.ontimeupdate = () => { if (act === 'sing' && au === me) { const l = LYRICS.filter((x) => x[0] <= me.currentTime).pop(); if (l) $('#lyric').textContent = l[1]; } }; me.onended = () => { hush(); say('stage'); }; me.onerror = () => { hush(); $('#lyric').textContent = '聲音沒有載入，等一下再試'; }; me.play().catch(() => {}); setTimeout(() => say('stage'), 6000); }; });
+hooks.push((n) => n !== 'stage' && act && hush());
+
+// ── 黑洞先生吃糖
+let ate = 0; const SUGAR = ['#ff7eb6', '#5cd9e8', '#ffc94d', '#a98bff', '#7fe0a8'];
+SUGAR.forEach((c, i) => { const b = document.createElement('button'); b.className = 'candy'; b.setAttribute('aria-label', '一顆糖'); b.style.cssText = `--c:${c};left:${14 + i * 18}%`; keep(b); $('#candies').append(b); let s = null, far = false;
+  const eat = () => { const m = $('#mister').getBoundingClientRect(), a = b.getBoundingClientRect(), [x, y] = (b.style.translate || '0px 0px').split(' ').map(parseFloat); b.classList.add('eat'); b.style.translate = `${(x || 0) + m.x + m.width * .42 - a.x - a.width / 2}px ${(y || 0) + m.y + m.height * .15 - a.y - a.height / 2}px`; b.disabled = true; beep(700, .4, 'sine', 90, .08);
+    setTimeout(() => { $('#mister').classList.remove('gulp'); void $('#mister').offsetWidth; $('#mister').classList.add('gulp'); $('#ate').textContent = `他吃了 ${++ate} 顆`; say('hole'); }, 430); setTimeout(() => { b.classList.remove('eat'); b.style.translate = ''; b.disabled = false; }, 1700); };
+  b.addEventListener('pointerdown', (e) => { if (b.disabled) return; s = [e.clientX, e.clientY]; far = false; b.setPointerCapture(e.pointerId); });
+  b.addEventListener('pointermove', (e) => { if (!s) return; const x = e.clientX - s[0], y = e.clientY - s[1]; if (Math.hypot(x, y) > 6) far = true; b.style.translate = `${x}px ${y}px`; });
+  const end = () => { if (!s) return; s = null; const m = $('#mister').getBoundingClientRect(), a = b.getBoundingClientRect(), cx = a.x + a.width / 2, cy = a.y + a.height / 2; if (far) cx > m.x && cx < m.right && cy < m.y + m.height * .62 ? eat() : b.style.translate = ''; };
+  b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); b.addEventListener('click', () => { if (!far && !b.disabled) eat(); far = false; }); });
+
+// ── 粉絲：點亮一顆心
+const HEART = '..###.###..|.#########.|###########|###########|.#########.|..#######..|...#####...|....###....|.....#.....'.split('|').join('');
+[...HEART].forEach((c) => { const e = document.createElement(c === '#' ? 'button' : 'i'); if (c === '#') { e.setAttribute('aria-label', '一格記憶'); e.onclick = () => { const all = $$('#heart button'), dark = () => all.filter((x) => !x.classList.contains('lit')); e.classList.add('lit'); for (let i = 0; i < 5; i++) { const d = dark(); d[Math.random() * d.length | 0]?.classList.add('lit'); } beep(500 + (all.length - dark().length) * 14, .12, 'triangle'); $('.people .tip').hidden = true; if (!dark().length) say('people'); }; } $('#heart').append(e); });
+
+// ── 忘掉的事：雜訊會長回來
+TEXT.forget.lines.forEach((t) => $('#lost').append(Object.assign(document.createElement('p'), { textContent: t })));
+{ const c = $('#noise'), g = c.getContext('2d'), NW = 46, NH = 64, hole = new Float32Array(NW * NH); c.width = NW; c.height = NH; let run2 = false, wiped = false, last = 0; const im = g.createImageData(NW, NH); keep(c);
+  const wipe = (e) => { if (e.pointerType === 'mouse' && !e.buttons) return; const b = c.getBoundingClientRect(), x = (e.clientX - b.x) / b.width * NW, y = (e.clientY - b.y) / b.height * NH, R = 6; for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const X = x + i | 0, Y = y + j | 0; if (i * i + j * j <= R * R && X >= 0 && Y >= 0 && X < NW && Y < NH) hole[Y * NW + X] = 1; } if (!wiped) { wiped = true; setTimeout(() => say('forget'), 4200); $('.forget .tip').hidden = true; } };
+  c.addEventListener('pointerdown', (e) => { c.setPointerCapture(e.pointerId); wipe(e); }); c.addEventListener('pointermove', wipe);
+  const tick = (t) => { if (!run2) return; requestAnimationFrame(tick); if (t - last < 66) return; last = t; for (let i = 0; i < NW * NH; i++) { hole[i] = Math.max(0, hole[i] - .017); const v = calm ? (i * 37 % 90) + 60 : Math.random() * 130 + 40, tint = (i * 31 % 17) === 0; im.data.set([tint ? v * .6 : v, v, tint ? 230 : v * 1.12, hole[i] > .25 ? 0 : 255 - hole[i] * 900], i * 4); } g.putImageData(im, 0, 0); };
+  hooks.push((n) => { const w = n === 'forget'; if (w && !run2) { run2 = true; requestAnimationFrame(tick); } else if (!w) run2 = false; }); }
+
+// ── 那個問題：她勾不下去
+let tries = 0; $('#tick').onclick = () => { const b = $('#tick'); if (b.classList.contains('on')) return; b.classList.add('on'); beep(700, .06); setTimeout(() => { b.classList.remove('on'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); beep(200, .2, 'square', 120); $('#why').textContent = ++tries > 1 ? `自己彈開了 ${tries} 次` : '自己彈開了'; say('ask'); }, 650); };
+
+// ── 給明年的自己、封底
+TEXT.letter.lines.forEach((t) => $('#card .f').append(Object.assign(document.createElement('i'), { textContent: t, style: 'font-style:normal' })));
+$('#card').onclick = () => { $('#card').classList.toggle('open'); beep(520, .15, 'triangle', 780); };
+$('#again').onclick = () => { rest(0); }; hooks.push((n) => n === 'end' && setTimeout(() => say('end'), 1600));
+rest(Math.max(0, IDS.indexOf(location.hash.slice(1))));
