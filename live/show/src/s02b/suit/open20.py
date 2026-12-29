@@ -4,6 +4,7 @@ import numpy as np
 F='work/lab/assets/assets.json'
 if len(sys.argv)<2:
     for o in('plain','black','fox'): subprocess.run([sys.executable,__file__,o],check=True,env={**os.environ,'SUITN':o})
+    subprocess.run([sys.executable,'edge20.py'],check=True,stdout=subprocess.DEVNULL)      # 格點變了，袖子邊緣的位置要重量
     raise SystemExit
 import rows20;from suit20_art import *
 K=.905;MG=14.;o=sys.argv[1]

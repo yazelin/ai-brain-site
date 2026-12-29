@@ -47,7 +47,7 @@ def margin(P):   # 兩側各多一欄，白毛伸出輪廓的部分也畫得到
     a,b=P[:,0]-P[:,1],P[:,-1]-P[:,-2];a/=np.hypot(*a.T)[:,None]+1e-6;b/=np.hypot(*b.T)[:,None]+1e-6;return np.concatenate([(P[:,0]+a*MG)[:,None],P,(P[:,-1]+b*MG)[:,None]],1)
 def uv(P,n): w,c,ox=sl[n];p=arm20.P(margin(P),ox)-c;return r5(np.stack([p[...,0]/w.shape[1],p[...,1]/w.shape[0]],-1).reshape(-1))
 rim={}
-for n,ref,ox,v in((('at',At,OD,VD),) if 'at' in sl else ())+(('a',At,OD,VD),('au',At,OD,VD),*((('bh',Bt,OU,VU),('bx',Bt,OU,VU)) if FOLD else (('bu',Bt,OU,VU),)),('bs',Bt,OU,VU),('bf',Bt,OU,VU),('bt',Bt,OU,VU),('bq',Bt,OU,VU))+(tuple((k_,*((Et,KIT.get('OE',OU)) if k_=='bo' else (Bt,OU)),VU) for k_ in('be','bg','bo') if k_ in sl)):
+for n,ref,ox,v in((('at',At,OD,VD),) if 'at' in sl else ())+(('a',At,OD,VD),('au',At,OD,VD),*((('bh',Bt,OU,VU),('bx',Bt,OU,VU)) if FOLD else ()),('bs',Bt,OU,VU),('bf',Bt,OU,VU),('bt',Bt,OU,VU),('bq',Bt,OU,VU))+(tuple((k_,*((Et,KIT.get('OE',OU)) if k_=='bo' else (Bt,OU)),VU) for k_ in('be','bg','bo') if k_ in sl)):
     w,c,_=sl[n];save(n,w,[0,0,1,1])
     if n in('a','bf','bo'):   # 袖口前緣：手畫好以後再疊一次，手腕才會在袖口裡面
         I={k:i for i,k in enumerate(rows20.KEYS)};cp,rm=ref[I['cp']],ref[I['rim']];e=lambda p,d:p+np.array(d)
@@ -61,7 +61,7 @@ for n,ref,ox,v in((('at',At,OD,VD),) if 'at' in sl else ())+(('a',At,OD,VD),('au
         if FOLD:   # 袖口前緣壓在手腕上的那條線（設定圖有，單獨畫的袖子沒有手、所以沒畫）
             pl=P(rm,ox)-c[:2];g_=np.zeros((w.shape[0]*4,w.shape[1]*4),np.uint8);cv2.polylines(g_,[((pl+.5)*4*16-8).round().astype(np.int32)],False,255,11,cv2.LINE_AA,4);ln_=cv2.resize(g_,(w.shape[1],w.shape[0]),interpolation=cv2.INTER_AREA)/255.*np.minimum(1,w[...,3]/255);ln_=ln_[...,None];z=z*(1-ln_)+np.float32([62,26,40,255])*ln_
         save({'a':'ra','bf':'rb','bo':'re'}[n],z,[0,0,1,1])
-S.update(R=len(rows20.KEYS),C=At.shape[1]+2,keys=rows20.KEYS,mx=KIT.get('mx',r3(VX-6*K)),uvA=uv(At,'a'),uvU=uv(Bt,'bu'),uvF=uv(Bt,'bf'),PA=r3(cv_(margin(Ag),VD).reshape(-1)),PB=r3(cv_(margin(Bg),VU).reshape(-1)))
+S.update(R=len(rows20.KEYS),C=At.shape[1]+2,keys=rows20.KEYS,mx=KIT.get('mx',r3(VX-6*K)),uvA=uv(At,'a'),uvU=uv(Bt,'bs'),uvF=uv(Bt,'bf'),PA=r3(cv_(margin(Ag),VD).reshape(-1)),PB=r3(cv_(margin(Bg),VU).reshape(-1)))
 if 'be' in sl: S['PE']=r3(cv_(margin(Eg),VU).reshape(-1));S['uvE']=uv(Et,'be')      # 小手臂往外打開時的上臂
 if 'bo' in sl: S['uvO']=uv(Et,'bo')      # 同一張的小手臂連袖口（有這片的衣服，打開時整隻袖子都照設定圖）
 # ---- 袖子上的像素與白方框：設定圖位置 → 格點上的 [列, 欄, 相對角度]

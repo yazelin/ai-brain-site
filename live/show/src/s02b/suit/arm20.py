@@ -54,7 +54,7 @@ def sleeves():
         yy=((np.arange(SH[0])-85)/Z)[:,None]
         for M_,L_,f_,(s0,s1) in((A,A_IN,p,KIT['soft'][:2]),(up,B_IN,r,KIT['soft'][2:])): ed_=cv2.distanceTransform((poly(SH,f_(L_+[(x+70,y) for x,y in L_[::-1]]),0,0)<.5).astype(np.uint8),cv2.DIST_L2,5);t_=np.clip((s1-yy)/(s1-s0),0,1);M_*=(1-t_)+t_*np.clip((ed_-.5)/10,0,1)
     # 柔邊版：上臂貼著小手臂那條切邊往裡面漸淡，跟底下那層接起來；折好（舉到定位）才換成硬邊
-    ed=cv2.distanceTransform((poly(SH,r([(x-60,y) for x,y in F_R[::-1]]+[(x-.6,y) for x,y in F_R]),0,0)<.5).astype(np.uint8),cv2.DIST_L2,5);us=up*np.maximum(np.clip((ed-2.5)/9.5,0,1),np.clip((KIT.get('ctop',0)+6-((np.arange(SH[0])-85)/Z)[:,None])/10,0,1))      # ctop：上臂輪廓線碰到小手臂的高度，以上保持實邊，線才不會斷
+    ed=cv2.distanceTransform((poly(SH,r([(x-60,y) for x,y in F_R[::-1]]+[(x-.6,y) for x,y in F_R]),0,0)<.5).astype(np.uint8),cv2.DIST_L2,5);us=up*np.clip((ed-2.5)/9.5,0,1)      # 整條都淡，不留硬邊：硬邊在小手臂還沒蓋過來時會露出一根小刺。輪廓線由墊在底下的垂手那張接上（suit20.js 的 armUpper）
     if FOLD:   # 小手臂壓在上臂上的影子（折縫旁約 10 點）拿掉、另存一層 bh 跟著小手臂走；上臂的布順著條紋方向（KIT['ext']：高度、斜率）往小手臂底下延伸，小手臂轉開時底下仍是完整的布
         from scipy.ndimage import distance_transform_edt as edt
         bo=cv2.distanceTransform((b>.5).astype(np.uint8),cv2.DIST_L2,5);in_=(up>.98)&(ed>13)&(bo>6);d_,ix=edt(~in_,return_indices=True);ex=(d_>0)&(bo>6);E=u[ix[0],ix[1]].astype(np.float32);gy,gx=np.mgrid[0:SH[0],0:SH[1]].astype(np.float32);ys=(gy-85)/Z;xt=KIT['ext'];sp=np.interp(ys,[v[0] for v in xt],[v[1] for v in xt]);rem=ex&(ys>xt[0][0])&(ys<xt[-1][0])&(d_<70);tt=np.zeros(SH,np.float32)
@@ -84,6 +84,7 @@ def sleeves():
             def lg(k): v=np.array(r(KIT['rowsE'][k]),np.float32);n0,n1=v[0]-v[1],v[-1]-v[-2];return np.concatenate([[v[0]+n0/np.hypot(*n0)*40],v,[v[-1]+n1/np.hypot(*n1)*40]]).round().astype(np.int32)      # 兩端往外延長，漸變才會一路到布的邊緣
             dl=lambda k:cv2.distanceTransform(1-cv2.polylines(np.zeros(SH,np.uint8),[lg(k)],False,1,2),cv2.DIST_L2,5);d0,d1=dl('b2p'),dl('b2d');t_=np.clip(d0/np.maximum(d0+d1,1e-3)/.92,0,1);t_=1-t_*t_*(3-2*t_);bn=cv2.dilate(cv2.fillPoly(np.zeros(SH,np.uint8),[np.concatenate([lg('b2p'),lg('b2d')[::-1]])],1),np.ones((9,9),np.uint8));t_=t_*bn;ei=cv2.distanceTransform((ea>.5).astype(np.uint8),cv2.DIST_L2,5);OPEN+=(('bg',e_,(ea*t_*np.clip((ei-5)/12,0,1)).astype(np.float32),OU,BE),)
     else: OPEN=()
+    if 'A_CUT' in KIT: ec=p(KIT['A_CUT']);AT=AT*(1-poly(SH,np.concatenate([ec,[[ec[-1][0],-9],[-9,-9],[-9,ec[0][1]]]]),0,.45))      # 肩膀外緣多帶到的帽緣：垂手時帽子蓋著看不到，抬起來會露出一小片
     for n,z,m,ox,box in((('at',QT,AT,OD,bA),) if KIT.get('sleeve') else (('at',q,AT,OD,bA),) if KIT.get('tuft') else ())+(('a',q,A,OD,bA),('au',q,AU,OD,bA),('bu',u,up,OU,bU),('bs',u,us,OU,bU),('bf',u,fo,OU,bF),('bt',u,ft,OU,bF),('bq',u,fq,OU,bF))+((('bx',UB,ux,OU,bU),('bh',hc,hs,OU,bF),) if FOLD else ())+OPEN:
         c=P([(box[0],box[1]),(box[2],box[3])],ox).round().astype(int);w=np.dstack([z*m[...,None],m*255])[c[0,1]:c[1,1],c[0,0]:c[1,0]].clip(0,255);w=dust(w) if STAND and not FOLD else w;out[n]=(w,c[0],ox)
     return out
