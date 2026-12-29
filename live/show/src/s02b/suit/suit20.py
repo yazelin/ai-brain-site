@@ -46,7 +46,7 @@ def margin(P):   # 兩側各多一欄，白毛伸出輪廓的部分也畫得到
     a,b=P[:,0]-P[:,1],P[:,-1]-P[:,-2];a/=np.hypot(*a.T)[:,None]+1e-6;b/=np.hypot(*b.T)[:,None]+1e-6;return np.concatenate([(P[:,0]+a*MG)[:,None],P,(P[:,-1]+b*MG)[:,None]],1)
 def uv(P,n): w,c,ox=sl[n];p=arm20.P(margin(P),ox)-c;return r5(np.stack([p[...,0]/w.shape[1],p[...,1]/w.shape[0]],-1).reshape(-1))
 rim={}
-for n,ref,ox,v in((('at',At,OD,VD),) if 'at' in sl else ())+(('a',At,OD,VD),('au',At,OD,VD),*((('bh',Bt,OU,VU),('bx',Bt,OU,VU)) if FOLD else (('bu',Bt,OU,VU),)),('bs',Bt,OU,VU),('bf',Bt,OU,VU),('bt',Bt,OU,VU),('bq',Bt,OU,VU))+((('be',Bt,OU,VU),) if 'be' in sl else ()):
+for n,ref,ox,v in((('at',At,OD,VD),) if 'at' in sl else ())+(('a',At,OD,VD),('au',At,OD,VD),*((('bh',Bt,OU,VU),('bx',Bt,OU,VU)) if FOLD else (('bu',Bt,OU,VU),)),('bs',Bt,OU,VU),('bf',Bt,OU,VU),('bt',Bt,OU,VU),('bq',Bt,OU,VU))+(tuple((k_,Bt,OU,VU) for k_ in('be','bg') if k_ in sl)):
     w,c,_=sl[n];save(n,w,[0,0,1,1])
     if n in('a','bf'):   # 袖口前緣：手畫好以後再疊一次，手腕才會在袖口裡面
         I={k:i for i,k in enumerate(rows20.KEYS)};cp,rm=ref[I['cp']],ref[I['rim']];e=lambda p,d:p+np.array(d)

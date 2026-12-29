@@ -1611,11 +1611,11 @@ function tubeSub(P, out = new Float32Array(TB.nr * TB.nc * 2)) {   // 格點細�
   for (let i = 0; i < TB.nr; i++) TB.wc.forEach(([q, w], j) => { for (let k = 0; k < 2; k++) { const b = i * w2 + k, p1 = T[b + q * 2], p2 = T[b + q * 2 + 2], p0 = q > 0 ? T[b + q * 2 - 2] : 2 * p1 - p2, p3 = q < C - 2 ? T[b + q * 2 + 4] : 2 * p2 - p1; out[i * n2 + j * 2 + k] = w[0] * p0 + w[1] * p1 + w[2] * p2 + w[3] * p3; } });
   return out;
 }
-function tubeDraw(name, s, uv, r0, r1, look, alpha = 1, cut = 0) {   // 畫第 r0～r1 條橫線之間；cut＝外側那邊少畫幾小格，負的＝另一側
+function tubeDraw(name, s, uv, r0, r1, look, alpha = 1, cut = 0) {   // 畫第 r0～r1 條橫線之間；cut＝外側那邊少畫幾小格
   if (alpha < 0.004 || !TEX[name] || SUT.skip?.includes(name.split('_')[1])) return; const q = (TB.nc - 1) * 6, t = look.tint || [1, 1, 1], a = look.add || [0, 0, 0];
   gl.blendFunc(look.atop ? gl.DST_ALPHA : gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindTexture(gl.TEXTURE_2D, TEX[name]);      // atop：只畫在已經有畫的地方（影子不會落到背景上）
   gl.bindBuffer(gl.ARRAY_BUFFER, TB.pos); gl.bufferData(gl.ARRAY_BUFFER, s.V, gl.STREAM_DRAW); gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, TB[uv]); gl.vertexAttribPointer(aU, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, TB.idx);
-  gl.uniform4f(uT, t[0], t[1], t[2], alpha * (look.alpha ?? 1)); gl.uniform3f(uA, a[0], a[1], a[2]); gl.uniform1f(uS, SUT.rough ? 0 : 1); if (cut) for (let j = Math.round(r0 * 4); j < r1 * 4; j++) gl.drawElements(gl.TRIANGLES, q - Math.abs(cut) * 6, gl.UNSIGNED_SHORT, (j * q + Math.max(0, cut) * 6) * 2); else gl.drawElements(gl.TRIANGLES, Math.round((r1 - r0) * 4) * q, gl.UNSIGNED_SHORT, Math.round(r0 * 4) * q * 2);
+  gl.uniform4f(uT, t[0], t[1], t[2], alpha * (look.alpha ?? 1)); gl.uniform3f(uA, a[0], a[1], a[2]); gl.uniform1f(uS, SUT.rough ? 0 : 1); if (cut) for (let j = Math.round(r0 * 4); j < r1 * 4; j++) gl.drawElements(gl.TRIANGLES, q - cut * 6, gl.UNSIGNED_SHORT, (j * q + cut * 6) * 2); else gl.drawElements(gl.TRIANGLES, Math.round((r1 - r0) * 4) * q, gl.UNSIGNED_SHORT, Math.round(r0 * 4) * q * 2);
   gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf);
 }
 function tubeAt(s, r, c) {                                         // 袖子上某一點現在在畫面哪裡
@@ -1705,14 +1705,13 @@ function armUpper(s, look) {                                       // 三張設�
   if (fd) { const e = b * smooth((s.f + 6) / 7); for (const [n, v] of [['bs', b], ['bx', e]]) { tubeDraw(sx(n), s, 'uvU', 0, T.e3, look, v); tubeDraw(sx(n), s, 'uvU', T.e3, T.b2p, look, v, 2); } s.V = V0; return; }      // bx＝往小手臂底下多延伸一段的布，只在小手臂壓著的角度用
   tubeDraw(sx('bs'), s, 'uvU', 0, T.b2p, look, b); if (k <= 0) { s.V = V0; return; } const V = s.V, d = s.i ? 2.6 : -2.6; s.V = V.map((v, i) => (i & 1 ? v : v + d)); tubeDraw(sx('bu'), s, 'uvU', T.e1, T.b2d, look, k); s.V = V; tubeDraw(sx('bu'), s, 'uvU', 0, T.b2d, look, k); s.V = V0;      // 手肘折縫：上臂的布往小手臂底下多墊兩三點
 }
-const b_ = (s) => fadeB(s.w);
 function armFore(s, look) {
   const Q = SUIT(), T = TB.row, a = fadeA(s.w), b = fadeB(s.w), r0 = Q.fold ? T.b2p - 0.25 : T.e3;   // fold：布淺、線清楚的衣服，手肘折縫那段輪廓只畫一次
   const back = Q.watch && watchTurn(s) >= 90; if (back) watchDraw(s, look);
   if (Q.fold) tubeDraw(sx('bh'), s, 'uvF', r0, T.lin, look, b * smooth((s.f + 6) / 7) * smooth((s.up - 0.85) / 0.12) * (1 - smooth((Math.abs(s.f - 8) - 6) / 10)));   // 小手臂壓在上臂上的影子，跟著小手臂走
   if (Q.armsh && s.k > 0.1) { const V = s.V, sg = s.i ? -1 : 1, al = Q.armsh[3] * smooth((s.k - 0.1) / 0.5); for (const q of [0.5, 1, 1.6]) { s.V = V.map((v, i) => v + (i & 1 ? 5.5 : 3.2 * sg) * q); tubeDown(s, T.b2p, T.cp, { ...look, atop: 1, tint: [0, 0, 0], add: Q.armsh.slice(0, 3) }, al); } s.V = V; }      // 白毛疊在白毛上：小手臂在身上留一圈淡淡的影子，才分得出前後
   tubeDown(s, Q.fold ? r0 : T.e3, T.lin, look, a); const op = TEX[sx('be')] ? smooth((s.f + 26) / 20) : 1, F = (n, al) => { tubeDraw(sx(n), s, 'uvF', r0, T.b2p, look, al * op); tubeDraw(sx(n), s, 'uvF', T.b2p, T.lin, look, al); };      // 手肘張開時（op＝0）毛圈以下那一小段的格子會翻面，改由打開那張（be）畫
-  if (s.w < 0.66) F('bq', b); F('bt', 1 - a); F('bf', settle(s.w)); if (Q.fold && op < 1 && TEX[sx('be')]) for (let k = 0; k < 4; k++) tubeDraw(sx('be'), s, 'uvE', T.b2p + k / 4, T.b2p + (k + 1) / 4, look, (1 - op) * b_(s) * (0.86 - k * 0.24), -4); armPix(s, look);      // 打開那張往小手臂再延伸一小段、逐段變淡：兩張圖下緣陰影厚薄不同，不會留一條斜線
+  if (s.w < 0.66) F('bq', b); F('bt', 1 - a); F('bf', settle(s.w)); if (op < 1) tubeDraw(sx('bg'), s, 'uvE', T.b2p, T.b2d, look, (1 - op) * b); armPix(s, look);      // bg＝打開那張往小手臂再延伸一小段，越遠越淡
   suitHand(s, look); const kc = TEX[sx('rc')] && s.k > FOLD[0] ? smooth((s.k - FOLD[0]) / (FOLD[1] - FOLD[0])) : 0;
   tubeDraw(sx('ra'), s, 'uvA', T.w2, T.lin, look, a * (kc > 0 ? 1 - smooth((s.k - FOLD[1]) / 0.1) : 1)); if (kc > 0) tubeDraw(sx('rc'), s, 'uvC', T.w2, T.lin, look, a * kc);      // rc：拍手那張自己的袖口前緣
   tubeDraw(sx('rb'), s, 'uvF', T.w2, T.lin, look, b); if (Q.watch && !back) watchDraw(s, look);
@@ -1928,7 +1927,7 @@ function rigArms(R, look) {                                        // 手與前�
 // 眉毛自己一層（12-28）：所有表情圖都沒有眉毛，由這裡照 A.brows 的形狀畫，任何表情都能配任何眉毛，換表情時眉形滑過去。
 // S.brow＝指定眉毛（表情名稱，或 '左|右' 兩邊不同，例如 'angry|worry'）；沒指定就用那張表情自己的眉毛。
 // 說話有力就抬、眨眼和笑會跟著動，歪頭時一高一低。平常的臉另外要 brow_hair（瀏海髮線蓋在眉毛上，只跟著頭動）
-const BROW_LOW = {angry: [0.0, 0.0], blank: [10.0, 10.0], confused: [0.0, 10.0], cry: [0.7, 0.0], dizzy: [6.4, 5.2], flat: [0.8, 0.5], focus: [1.5, 1.1], grudge: [0.0, 0.0], guilty: [6.8, 8.7], happycry: [1.3, 0.3], holdlaugh: [10.0, 2.2], huff: [0.0, 0.0], laugh: [10.0, 10.0], mischief: [0.2, 0.0], normal: [10.0, 10.0], pout: [0.0, 0.0], rage: [0.0, 0.0], relief: [10.0, 10.0], shock: [1.2, 2.5], shy: [7.5, 7.1], sleepy: [10.0, 10.0], smug: [0.0, 10.0], star: [10.0, 10.0], sulk: [0.0, 0.0], surprise: [10.0, 10.0], wink: [10.0, 10.0], worry: [3.0, 1.2], wry: [10.0, 0.1]};      // 每種眉形往下移多少（左、右）
+const BROW_LOW = {angry: [0.0, 0.0], blank: [10.0, 10.0], confused: [0.0, 10.0], cry: [0.7, 0.0], dizzy: [6.4, 5.2], flat: [0.8, 0.5], focus: [1.5, 1.1], grudge: [0.0, 0.0], guilty: [6.8, 8.7], happycry: [1.3, 0.3], holdlaugh: [8.8, 0.9], huff: [0.0, 0.0], laugh: [10.0, 10.0], mischief: [0.2, 0.0], normal: [10.0, 10.0], pout: [0.0, 0.0], rage: [0.0, 0.0], relief: [10.0, 10.0], shock: [1.2, 2.5], shy: [7.5, 7.1], sleepy: [10.0, 10.0], smug: [0.0, 10.0], star: [10.0, 10.0], sulk: [0.0, 0.0], surprise: [10.0, 10.0], wink: [10.0, 10.0], worry: [3.0, 1.2], wry: [8.2, 0.0]};      // 每種眉形往下移多少（左、右）
 const BROW = { l: 0, r: 0, t: -9, cur: null, last: '', c: null, tex: null, at: [928, 296, 200, 116], z: 4 };
 function brows(eye, look, face, onHead) {
   const B = A.brows; if (!B || !TEX.nobrow) return;                 // 圖沒載到就維持頭上原本畫的那對，不要出現黑塊

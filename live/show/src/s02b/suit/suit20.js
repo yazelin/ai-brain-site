@@ -32,11 +32,11 @@ function tubeSub(P, out = new Float32Array(TB.nr * TB.nc * 2)) {   // 格點細�
   for (let i = 0; i < TB.nr; i++) TB.wc.forEach(([q, w], j) => { for (let k = 0; k < 2; k++) { const b = i * w2 + k, p1 = T[b + q * 2], p2 = T[b + q * 2 + 2], p0 = q > 0 ? T[b + q * 2 - 2] : 2 * p1 - p2, p3 = q < C - 2 ? T[b + q * 2 + 4] : 2 * p2 - p1; out[i * n2 + j * 2 + k] = w[0] * p0 + w[1] * p1 + w[2] * p2 + w[3] * p3; } });
   return out;
 }
-function tubeDraw(name, s, uv, r0, r1, look, alpha = 1, cut = 0) {   // 畫第 r0～r1 條橫線之間；cut＝外側那邊少畫幾小格，負的＝另一側
+function tubeDraw(name, s, uv, r0, r1, look, alpha = 1, cut = 0) {   // 畫第 r0～r1 條橫線之間；cut＝外側那邊少畫幾小格
   if (alpha < 0.004 || !TEX[name] || SUT.skip?.includes(name.split('_')[1])) return; const q = (TB.nc - 1) * 6, t = look.tint || [1, 1, 1], a = look.add || [0, 0, 0];
   gl.blendFunc(look.atop ? gl.DST_ALPHA : gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindTexture(gl.TEXTURE_2D, TEX[name]);      // atop：只畫在已經有畫的地方（影子不會落到背景上）
   gl.bindBuffer(gl.ARRAY_BUFFER, TB.pos); gl.bufferData(gl.ARRAY_BUFFER, s.V, gl.STREAM_DRAW); gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, TB[uv]); gl.vertexAttribPointer(aU, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, TB.idx);
-  gl.uniform4f(uT, t[0], t[1], t[2], alpha * (look.alpha ?? 1)); gl.uniform3f(uA, a[0], a[1], a[2]); gl.uniform1f(uS, SUT.rough ? 0 : 1); if (cut) for (let j = Math.round(r0 * 4); j < r1 * 4; j++) gl.drawElements(gl.TRIANGLES, q - Math.abs(cut) * 6, gl.UNSIGNED_SHORT, (j * q + Math.max(0, cut) * 6) * 2); else gl.drawElements(gl.TRIANGLES, Math.round((r1 - r0) * 4) * q, gl.UNSIGNED_SHORT, Math.round(r0 * 4) * q * 2);
+  gl.uniform4f(uT, t[0], t[1], t[2], alpha * (look.alpha ?? 1)); gl.uniform3f(uA, a[0], a[1], a[2]); gl.uniform1f(uS, SUT.rough ? 0 : 1); if (cut) for (let j = Math.round(r0 * 4); j < r1 * 4; j++) gl.drawElements(gl.TRIANGLES, q - cut * 6, gl.UNSIGNED_SHORT, (j * q + cut * 6) * 2); else gl.drawElements(gl.TRIANGLES, Math.round((r1 - r0) * 4) * q, gl.UNSIGNED_SHORT, Math.round(r0 * 4) * q * 2);
   gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf);
 }
 function tubeAt(s, r, c) {                                         // 袖子上某一點現在在畫面哪裡
@@ -126,14 +126,13 @@ function armUpper(s, look) {                                       // 三張設�
   if (fd) { const e = b * smooth((s.f + 6) / 7); for (const [n, v] of [['bs', b], ['bx', e]]) { tubeDraw(sx(n), s, 'uvU', 0, T.e3, look, v); tubeDraw(sx(n), s, 'uvU', T.e3, T.b2p, look, v, 2); } s.V = V0; return; }      // bx＝往小手臂底下多延伸一段的布，只在小手臂壓著的角度用
   tubeDraw(sx('bs'), s, 'uvU', 0, T.b2p, look, b); if (k <= 0) { s.V = V0; return; } const V = s.V, d = s.i ? 2.6 : -2.6; s.V = V.map((v, i) => (i & 1 ? v : v + d)); tubeDraw(sx('bu'), s, 'uvU', T.e1, T.b2d, look, k); s.V = V; tubeDraw(sx('bu'), s, 'uvU', 0, T.b2d, look, k); s.V = V0;      // 手肘折縫：上臂的布往小手臂底下多墊兩三點
 }
-const b_ = (s) => fadeB(s.w);
 function armFore(s, look) {
   const Q = SUIT(), T = TB.row, a = fadeA(s.w), b = fadeB(s.w), r0 = Q.fold ? T.b2p - 0.25 : T.e3;   // fold：布淺、線清楚的衣服，手肘折縫那段輪廓只畫一次
   const back = Q.watch && watchTurn(s) >= 90; if (back) watchDraw(s, look);
   if (Q.fold) tubeDraw(sx('bh'), s, 'uvF', r0, T.lin, look, b * smooth((s.f + 6) / 7) * smooth((s.up - 0.85) / 0.12) * (1 - smooth((Math.abs(s.f - 8) - 6) / 10)));   // 小手臂壓在上臂上的影子，跟著小手臂走
   if (Q.armsh && s.k > 0.1) { const V = s.V, sg = s.i ? -1 : 1, al = Q.armsh[3] * smooth((s.k - 0.1) / 0.5); for (const q of [0.5, 1, 1.6]) { s.V = V.map((v, i) => v + (i & 1 ? 5.5 : 3.2 * sg) * q); tubeDown(s, T.b2p, T.cp, { ...look, atop: 1, tint: [0, 0, 0], add: Q.armsh.slice(0, 3) }, al); } s.V = V; }      // 白毛疊在白毛上：小手臂在身上留一圈淡淡的影子，才分得出前後
   tubeDown(s, Q.fold ? r0 : T.e3, T.lin, look, a); const op = TEX[sx('be')] ? smooth((s.f + 26) / 20) : 1, F = (n, al) => { tubeDraw(sx(n), s, 'uvF', r0, T.b2p, look, al * op); tubeDraw(sx(n), s, 'uvF', T.b2p, T.lin, look, al); };      // 手肘張開時（op＝0）毛圈以下那一小段的格子會翻面，改由打開那張（be）畫
-  if (s.w < 0.66) F('bq', b); F('bt', 1 - a); F('bf', settle(s.w)); if (Q.fold && op < 1 && TEX[sx('be')]) for (let k = 0; k < 4; k++) tubeDraw(sx('be'), s, 'uvE', T.b2p + k / 4, T.b2p + (k + 1) / 4, look, (1 - op) * b_(s) * (0.86 - k * 0.24), -4); armPix(s, look);      // 打開那張往小手臂再延伸一小段、逐段變淡：兩張圖下緣陰影厚薄不同，不會留一條斜線
+  if (s.w < 0.66) F('bq', b); F('bt', 1 - a); F('bf', settle(s.w)); if (op < 1) tubeDraw(sx('bg'), s, 'uvE', T.b2p, T.b2d, look, (1 - op) * b); armPix(s, look);      // bg＝打開那張往小手臂再延伸一小段，越遠越淡
   suitHand(s, look); const kc = TEX[sx('rc')] && s.k > FOLD[0] ? smooth((s.k - FOLD[0]) / (FOLD[1] - FOLD[0])) : 0;
   tubeDraw(sx('ra'), s, 'uvA', T.w2, T.lin, look, a * (kc > 0 ? 1 - smooth((s.k - FOLD[1]) / 0.1) : 1)); if (kc > 0) tubeDraw(sx('rc'), s, 'uvC', T.w2, T.lin, look, a * kc);      // rc：拍手那張自己的袖口前緣
   tubeDraw(sx('rb'), s, 'uvF', T.w2, T.lin, look, b); if (Q.watch && !back) watchDraw(s, look);

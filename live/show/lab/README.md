@@ -11,6 +11,8 @@ python3 mouths.py                                 # 接著跑：自帶漫畫嘴�
 (cd ../src/s02 && python3 expr_nobrow.py 名稱)      # 新表情先放 src/s02/expr/，這支在 .11 重生成「沒有眉毛」的 expr_nb/（12-28）。表情圖一律不畫眉毛，不用程式擦、補
 (cd ../src/s02 && python3 face_layers.py 名稱)       # 再重生成「臉上沒有頭髮」的 layers/（12-28）。圖層由下到上：臉 → 側髮 → 眼睛睫毛 → 瀏海 → 眉毛；頭髮只有 layers/hair 一份，合成在 face_hair.py
 python3 face_one.py 名稱                          # 再匯出一個表情（不給名稱＝全部），之後跑 mouths.py 名稱；新表情要在 brow_shapes.json 加同名眉形
+(cd ../src/s02 && python3 face_layers.py np_名稱_5 np_名稱_6 名稱_5)   # 眼睛畫得不好、只重畫眼睛和嘴（12-29 無言、苦笑、忍笑、愛睏）：先在 EYES 加一段描述，挑一張去掉編號存回 np_名稱、名稱（png、1024 的 webp、json）
+FACES=名稱 python3 hair_rig.py                    # 接著 face_one.py、mouths.py，最後跑 ../src/s02b/suit/patch20.py 重算眉毛高度。看三件事：縮小後瞳孔還看得到、汗滴離側髮遠一點、腮紅不要變重（說話補嘴時會切出一條邊）
 python3 face_one.py --brows                      # 重做平常臉：nobrow（乾淨的頭髮與額頭，墊在每張臉下面）、eyes_*、brow_hair，並把 brow_shapes.json 寫進 assets.json
                                                  # 眉毛是獨立一層：LAB.brow('worry') 換眉毛、LAB.brow('angry|worry', 2) 左右不同維持 2 秒；換表情會還原。姿勢圖的眉毛還是畫死的
 python3 recolor.py 檢查圖.jpg                     # 衣服調回定稿的冰藍白（12-26）；加了新姿勢圖要跑，原圖在 src/color_orig

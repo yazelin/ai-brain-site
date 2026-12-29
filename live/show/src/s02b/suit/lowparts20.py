@@ -1,6 +1,6 @@
-"""下半身拆層（全身畫面用）：設定圖 sheetW → 兩條腿、裙子、側邊吊帶、裙子落在腿上的影子、帽T下襬落在裙子上的影子。
-SUITN=plain python3 lowparts20.py（先跑平常，冬黑、冬白只多算一張影子）→ work/lab/assets/suit_{legs,skirt,tail,legsh,skirtsh}_<衣服>.webp、assets.json 的 suit.<衣服>.low
-.11 只負責把被擋住的地方畫完整（hole_s20_legs_*、hole_s20_skirt_*）；看得到的地方對位、對色到設定圖"""
+"""下半身拆層（全身畫面用）：設定圖（平常 sheetW、冬黑冬白 sheetL）→ 兩條腿、裙子、側邊吊帶、裙子落在腿上的影子、帽T下襬落在裙子上的影子。
+SUITN=plain python3 lowparts20.py（後面加檔名＝另存一張跟設定圖並排的檢查圖；low 照抄 plain 的衣服直接共用平常的圖，只算下襬影子，所以平常要先跑）→ work/lab/assets/suit_{legs,skirt,tail,legsh,skirtsh}_<衣服>.webp、assets.json 的 suit.<衣服>.low
+.11 只負責把被擋住的地方畫完整（hole_s20_* 平常、hole_s26_* 冬裝）；看得到的地方對位、對色到設定圖"""
 import json
 from suit20_art import *
 import low20,skin20
@@ -81,7 +81,7 @@ def fit(O,C):
 def save(A,nm,z,pad=3):
     ys,xs=np.nonzero(z[...,3]>2);x0,y0,x1,y1=max(0,xs.min()-pad),max(0,ys.min()-pad),min(1024,xs.max()+pad+1),min(1536,ys.max()+pad+1);z=z[y0:y1,x0:x1];a=z[...,3:];n=f'suit_{nm}_{SUITN}';cv2.imwrite(f'{OUT}/{n}.webp',bleed(np.dstack([np.clip(z[...,:3]*255/np.maximum(a,1),0,255),a.clip(0,255)])),[cv2.IMWRITE_WEBP_QUALITY,101])
     A['img'][n]=n+'.webp';A['at'][n]=[round(float(v),3) for v in(LX+x0/LZ,LY+y0/LZ,(x1-x0)/LZ,(y1-y0)/LZ)];print(nm.ljust(8),x1-x0,y1-y0,'%d KB'%(os.path.getsize(f'{OUT}/{n}.webp')//1024))
-def share(A):   # 冬裝：裙子、腿、鞋、吊帶跟平常同一份圖檔，只算下襬的影子
+def share(A):   # 沿用平常下半身的衣服：裙子、腿、鞋、吊帶同一份圖檔，只算下襬的影子
     for k in('legs','legsh','tail','skirt'): A['img'][f'suit_{k}_{SUITN}']=f'suit_{k}_plain.webp';A['at'][f'suit_{k}_{SUITN}']=A['at'][f'suit_{k}_plain']
     x,y,w,h=A['at']['suit_skirt_plain'];q=cv2.imread(OUT+'/suit_skirt_plain.webp',-1).astype(np.float32);z=np.zeros((1536,1024,4),np.float32);i,j=round((x-LX)*LZ),round((y-LY)*LZ);z[j:j+q.shape[0],i:i+q.shape[1]]=q;gy,gx=np.mgrid[0:1536,0:1024].astype(np.float32)
     save(A,'skirtsh',hemshade(z[...,:3],z[...,3]/255,C,LX+gx/LZ,LY+gy/LZ));A['suit'][SUITN]['low']=A['suit']['plain']['low'];json.dump(A,open(OUT+'/assets.json','w'),ensure_ascii=False,separators=(',',':'))

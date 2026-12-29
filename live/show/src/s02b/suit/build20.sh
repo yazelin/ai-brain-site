@@ -1,6 +1,6 @@
 #!/bin/bash
 # 從底圖重新匯出：bash build20.sh [plain] [black] [fox]（沒寫就三套，約一分半；work/ 不見了也能跑）。一套一套跑，任何一步失敗就停。
-# 平常的下半身要先做好，冬黑、冬白直接共用它的圖。做完在 work/lab（測試版）；python3 install20.py 再組成正式包
+# 平常排第一：沿用平常下半身的衣服（kit.py 的 low 照抄 plain）要用它的圖。做完在 work/lab（測試版）；python3 install20.py 再組成正式包
 set -e; cd "$(dirname "$0")"; mkdir -p work/look; L=work/look/build.log; : > $L
 [ -d work/lab ] || { cp -r ../../../lab work/lab; echo "work/ 是空的：用正式版的臉和頭髮當底重建"; }
 run(){ SUITN=$1 python3 "$2" >> $L 2>&1 || { echo "$1 $2 失敗"; tail -5 $L; exit 1; }; }
