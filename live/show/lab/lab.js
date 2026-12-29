@@ -1668,14 +1668,14 @@ function suitState() {                                             // 每格算�
     if (SUT.pose) { const p = SUT.pose[s.i]; s.u = 24 * clamp(p); s.f = -167 + 175 * p; s.k = s.b = s.h = s.tip = s.len = s.slide = s.on = 0; s.big = 1; }
     s.up = clamp(s.u / 24); s.w = clamp((s.f + 167) / 175); SU.side[s.i] = smooth(s.up);
   }
-  SU.lean = SU.arm.reduce((v, s) => v + (TOUCH[(s.m?.T || s.m?.lt)?.use]?.lean || 0) * smooth(s.on) * (s.i ? 1 : -1), 0);
+  { const to = SU.arm.reduce((v, s) => v + (TOUCH[(s.m?.T || s.m?.lt)?.use]?.lean || 0) * smooth(s.on) * (s.i ? 1 : -1), 0), x = (SU.lean || 0) - to, e = Math.exp(-14 * dt), c = (SU.lv || 0) + 14 * x; SU.lean = to + (x + c * dt) * e; SU.lv = ((SU.lv || 0) - 14 * c * dt) * e; }   // 頭慢慢靠過去：手已經舉著、直接換手勢時，頭不會一格就歪到位
   for (const s of SU.arm) {
     // 跟著身體走：平移取肩膀的，角度和大小取整個身體的，整隻手臂不會被身體的扭動拉歪；最上面幾條貼住帽子下緣
     const mx = (v) => (s.i ? 2 * Q.mx - v : v), X0 = mx(884), Y0 = 640, p0 = suitMove(X0, Y0), b0 = SUT.still ? [X0, Y0] : body(X0, Y0), bx = SUT.still ? [X0 + 100, Y0] : body(X0 + 100, Y0), by = SUT.still ? [X0, Y0 + 100] : body(X0, Y0 + 100), ex = [(bx[0] - b0[0]) / 100, (bx[1] - b0[1]) / 100], ey = [(by[0] - b0[0]) / 100, (by[1] - b0[1]) / 100];
     s.z = Math.hypot(ex[0], ex[1]); s.out = (x, y) => { const dx = mx(x) - X0, dy = y - Y0; return [p0[0] + dx * ex[0] + dy * ey[0], p0[1] + dx * ex[1] + dy * ey[1]]; };
     const code = s.q ? waveNow(s.q.m).hand : s.end === '*' ? '' : s.end || '', use = s.q ? (s.q.m.old && s.q.m.k < 0.42 ? s.q.m.old : s.q.m.T).use : SUT.use || (s.end ? s.use : 'wave'); s.use = use; if (INW[use]) s.ku = use; s.hand = s.w < 0.24 && s.k < INHAND ? 'rest' : s.k >= INHAND ? s.ku || 'pray' : code ? HCODE[code] : PALM[use] && s.q?.m.want && s.on < 0.55 ? 'rise1a' : HSHAPE[use] || use;   // 合掌的手是側面，小手臂轉過一半才換；換去別的手勢時，離開胸前以前還是合掌的手
     s.cb = ((CUFF[use] || 0) * smooth(s.on) * Math.PI) / 180;
-    const t = TOUCH[use], hot = t && s.q?.m.want && s.hand === use, f0 = s.f, l0 = s.len, b0_ = s.b; s.rk = hot ? Math.min(1, (s.rk || 0) + dt * 5) : 0;
+    const t = TOUCH[use], on_ = t && s.q?.m.want && s.hand === use, hot = on_ && s.on > 0, f0 = s.f, l0 = s.len, b0_ = s.b; s.rk = on_ ? Math.min(1, (s.rk || 0) + dt * 5) : 0;
     if (hot) { armRows(s, T, Q); armReach(s, T, Q, t, smooth(s.on) * smooth(s.rk)); s.cf = s.f - f0; s.cl = s.len - l0; s.cb_ = s.b - b0_; } else { const k = Math.exp(-dt * 12); s.cf = (s.cf || 0) * k; s.cl = (s.cl || 0) * k; s.cb_ = (s.cb_ || 0) * k; s.f += s.cf; s.len += s.cl; if (s.k) s.b += s.cb_; armRows(s, T, Q); }   // 離開臉的時候，補的角度慢慢退掉
     const P = s.P, F = s.F || (s.F = new Float32Array(R * C * 2)); for (let r = 0; r < R; r++) { const k = [0, 0.25, 0.6, 0.88][r] ?? 1; for (let o = r * C * 2; o < (r + 1) * C * 2; o += 2) { const q = s.out(P[o], P[o + 1]); if (k < 1) { const v = suitMove(mx(P[o]), P[o + 1]); q[0] = v[0] + (q[0] - v[0]) * k; q[1] = v[1] + (q[1] - v[1]) * k; } F[o] = q[0]; F[o + 1] = q[1]; } }
     s.V = tubeSub(F, s.V);

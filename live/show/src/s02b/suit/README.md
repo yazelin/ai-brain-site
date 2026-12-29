@@ -103,6 +103,7 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 | 16 個手勢停格，手和臉同框 | `bash check/all16.sh plain` |
 | 每隻手的手腕、手指粗細，膚色跟臉差多少 | `python3 check/handsize.py` |
 | 小手臂有沒有被拉長、合掌有沒有碰到 | `SUITN=black node check/len20.cjs` |
+| 手舉著直接換手勢，頭和手有沒有一格就跳過去（240 種換法，約 30 秒） | `SUITN=fox node check/snap20.cjs` |
 | 任何一段動作，可指定範圍、倍率、底色、提亮 | `sh20.cjs` |
 | 身體裡透出背景的小洞 | `hole20.cjs` |
 | 換手形那一瞬間，每格 1/100 秒放大看 | `slow20.cjs 輸出.jpg clap 850,640,1212,920 .9 6 "up:28-39;down:22-33"` |
@@ -126,7 +127,7 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 1. `gen_joint.py` 的 `HAND21` 加一句手勢說明。底稿固定是標準手 `joint/ref20m_hand.webp`，只畫她的右手（畫面左邊），左手由程式鏡射。
 2. 走 .11 產，先看手指數量和左右手。掌心朝觀眾時拇指在畫面右邊，手背朝觀眾時在左邊。
 3. 選定的寫進 `hands21.json`，跑 `SUITN=black python3 suit20.py`，三套衣服共用。
-4. `check/handsize.py` 不能有「跟揮手差太多」，`check/all16.sh` 三套都看過，`check/len20.cjs` 沒有標記。
+4. `check/handsize.py` 不能有「跟揮手差太多」，`check/all16.sh` 三套都看過，`check/len20.cjs` 沒有標記，`check/snap20.cjs` 合格。
 5. 指尖要碰到臉的，在 `suit20.js` 的 `TOUCH` 寫手圖上的點和臉上的點。太高碰不到就加 `lean` 讓頭靠過去，不拉長手臂。
 
 ## 新增兩手在胸口的動作（拍手、拜託，之後的結印也走這裡）
@@ -138,7 +139,7 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 3. **畫手肘**：`python3 ref_clap.py black fox plain` 做底稿，送 .11 只補手肘那段布，選好的填進 `clapart.py` 的 `PICK`。
 4. **貼回同一張網格**：`python3 clapart.py`。袖口用拍手那張自己的圓袖口，不要沿用垂手那張，會被切平。動作走到一半時從垂手那張慢慢換過去，不能直接換圖。
 5. **換手形要接得上**：切換那一格，兩種手的方向差 10 度內、長度差一成內。小手臂朝著鏡頭時畫面上會縮短，手也要一起縮短（`handAt` 的 `near`），兩手才不會打叉。
-6. 跑 `wrist20.cjs`、`slow20.cjs`、`len20.cjs`、`hole20.cjs`、`regpose.py`，三套都要過。
+6. 跑 `wrist20.cjs`、`slow20.cjs`、`len20.cjs`、`snap20.cjs`、`hole20.cjs`、`regpose.py`，三套都要過。
 
 結印如果兩手交叉，兩隻手畫成一張圖，不要拆開用程式疊。
 
