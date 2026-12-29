@@ -114,7 +114,7 @@ rep("  if (!window.LAB_LEAN) return true;\n","  if (!window.LAB_LEAN) return tru
 rep("a = ((S.head.a + G.a + 2.2 * Math.sin(S.t * 0.8)","a = ((S.head.a + G.a + (SU.lean || 0) + 2.2 * Math.sin(S.t * 0.8)")
 # ---- 臉轉正（12-28 亞澤：平常要站正，下巴偏了）：臉的圖從第一張起就歪頭 5.8 度，下巴偏右 15 點；頭髮、脖子是正的。臉緣、五官、眉毛、臉頰像素一起轉正，頭髮不動
 FACE=r"""const FACE = { on: false, x: 1034.5, y: 402, tx: 1031, a: 5.8, e: 0 }, DEG = Math.PI / 180;
-const FACE_TILT = { flat: -5.8, focus: -4.5, huff: -4.2, rage: -3.3, angry: -3.2, grudge: -3.2, worry: -2.3, sulk: -1.4 };                                       // 這幾張的眼睛原本畫得比較不歪，五官少轉幾度
+const FACE_TILT = { flat: -4.8, focus: -4.5, huff: -4.2, rage: -3.3, angry: -3.2, grudge: -3.2, worry: -2.3, sulk: -1.4 };                                       // 這幾張的眼睛原本畫得比較不歪，五官少轉幾度
 const faceSet = (x, y, w = 1, e = 0) => { const u = x - FACE.x, v = y - FACE.y, a = (FACE.a + e) * DEG, c = Math.cos(a), s = Math.sin(a); return [x + (FACE.tx + u * c - v * s - x) * w, y + (FACE.y + u * s + v * c - y) * w]; };
 const faceR = (x, y) => Math.hypot((x - 1030) / 116, (y - 384) / 130);                                  // 1＝臉緣
 // 臉型就是原來的圓臉、微微抬頭（12-29 亞澤）。照設定圖把下顎收尖、五官往下移過一版，頭髮蓋住的上半臉沒有跟著改，搖頭時像上下兩張臉接在一起。要改臉型就整張重畫，不要用程式只推看得到的那一段；改完跑 check/faceout20.cjs

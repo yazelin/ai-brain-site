@@ -34,13 +34,18 @@ SAME = ("The bare forehead, temples, skin colour and shading are the same as in 
 KEEP = ("The eyes, irises, highlights, eyelashes, eyelid creases, nose, mouth, blush, tears, sweat drops, the cyan pixel stickers on the cheek, face outline, neck and clothes stay at exactly the same position, size and angle with the same line style and colours as in image 1, on the flat green background. Cute polished anime style.")
 # np_*：同一張臉，連臉頰的青色像素塊也拿掉（12-28 亞澤：像素塊改由程式畫，可以變愛心）。一樣從原圖重生
 NOPIX = " One more part is on another layer: the small cyan pixel squares on the cheek, together with the tiny blue heart below the eye. In this picture that cheek is plain smooth skin with the same soft blush as the other cheek, and the lower eyelashes above it stay complete. The sides of the face meet the hair directly, as in image 1."
+# 直接在分好層的臉上換眼睛和嘴（12-29 亞澤：「無言」的瞇瞇眼怪怪的。原本那張是一條直線加一顆細長的眼珠，跟其他表情畫法不同）。image 2＝半閉眼那張，眼皮、睫毛照它畫
+EYES = {'flat': "a speechless, deadpan stare: both upper eyelids are lowered to one calm, almost straight line that covers the upper half of the irises, the lower eyelids stay relaxed and flat, the irises are centred and look straight at the viewer, and the mouth is one short straight horizontal line."}
+EYE = ("Edit reference image 1, the face layer of a 2D puppet rig: her face lies open with no hair in front of it and without eyebrows. Change only the eyelids and the mouth, to {} Draw the eyes in the same style as the half-closed eyes in reference image 2: the thick dark upper lash line with its winged outer lash tips, the pink eyelid crease above it, the white of the eye on both sides of the iris, and the thin lower lash line with its few tiny lashes. The irises keep the full width, the blue gradient, the dark pupil and the white highlights they have in image 1; their lower half shows under the lids. Both eyes are open by the same amount and make a matching pair, following the same slight tilt of the head as in image 1. ")
 def src(k): return src(k[3:]) if k.startswith('np_') else 'layers/head_src.png' if k.startswith('head_') else 'expr_nb/base.png' if k in ('hair', 'bangs', 'side', 'open') else f'{k}.png' if k in ('half', 'blink', 'happy') else f'expr_nb/{k}.png'
 def gen(name):
     k = re.sub(r'_\d$', '', name); refs = [src(k)]; prompt = STRAND + SHEETS[k] if k in SHEETS else ONLY.get(k) or SKIN + KEEP
     if k in SHEETS: refs = ['layers/head_hair.png', f'layers/{k}_guide.png']
     if k in ('head_bald', 'head_bare'): refs.append('layers/open.png')
     if k not in ONLY and k not in SHEETS and k != 'open': refs.append('layers/open.png'); prompt = SKIN + SAME + KEEP
-    if k.startswith('np_'):
+    if k.replace('np_', '') in EYES:
+        n = 'np_' if k.startswith('np_') else ''; refs = [f'layers/{n}open.png', f'layers/{n}half.png']; prompt = EYE.format(EYES[k.replace('np_', '')]) + KEEP.replace('The eyes, irises, highlights, eyelashes, eyelid creases, nose, mouth, blush', 'The nose, blush').replace('' if not n else 'the cyan pixel stickers on the cheek, ', '')
+    elif k.startswith('np_'):
         prompt = SKIN + (SAME if k != 'np_open' else '') + KEEP.replace('the cyan pixel stickers on the cheek, ', '') + NOPIX; refs = [src(k)] + (['layers/np_open.png'] if k != 'np_open' else [])
         assert 'cyan pixel stickers' not in prompt
     tag = Q._queue()

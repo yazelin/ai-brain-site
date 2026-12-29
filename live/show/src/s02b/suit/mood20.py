@@ -6,7 +6,8 @@
 patch20.py 組裝時會套用；python3 mood20.py <lab.js 的路徑> 直接改那一份"""
 import re,sys
 P=[
-("'grudge', 'relief', 'blank']);   // 第二排是 12-27 第二批","'grudge', 'relief', 'blank', 'sad']);   // 第二排是 12-27 第二批，sad 是 12-29"),
+("'grudge', 'relief', 'blank']);   // 第二排是 12-27 第二批","'grudge', 'relief', 'blank', 'sad', 'flat']);   // 第二排是 12-27 第二批，sad、flat 是 12-29"),
+("new Set(['huff', 'sulk', 'holdlaugh',","new Set(['flat', 'huff', 'sulk', 'holdlaugh',"),
 ("const SMALL_MOUTH = ","const ART_OF = { sad: 'worry' }, artOf = (e) => ART_OF[e] || e;   // 借別張的眼睛和眉毛，只換嘴\nconst REST_MOUTH = { sad: ['mouth_happycry', 1025, 455, 32, 9] };   // 不說話時的嘴：微笑那條線上下翻過來，嘴角微微往下（左、上、寬、高）\nconst DOWN_TALK = new Set(['cry', 'sad']);                       // 難過時說話：張開的嘴角往下，不用平常那組往上的\nconst SMALL_MOUTH = "),
 ("blank: ['sleep', -8] };","blank: ['sleep', -8], sad: ['dim', -18] };"),
 ("relief: 'sigh', blank: 'tilt' };","relief: 'sigh', blank: 'tilt', sad: 'sigh' };"),

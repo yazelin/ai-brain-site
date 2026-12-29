@@ -51,7 +51,9 @@ def fit(O,C):
         for k in range(4):
             v=e[:,k];g=~np.isnan(v);v=np.interp(i,i[g],v[g]);a=[np.convolve(np.pad(v,n,'edge'),np.hanning(2*n+1)/np.hanning(2*n+1).sum(),'valid') for n in w];t=np.clip((ys-1396)/40,0,1);o.append(a[0]*(1-t)+a[1]*t)
         return np.stack(o,1)
-    a,b=clean(et,(18,34)),clean(es,(18,34));gy,gx=np.mgrid[0:1536,0:1024].astype(np.float32);cy=LY+gy/LZ;cx=LX+gx/LZ;at=lambda e,k:np.interp(cy,ys,e[:,k]);sy=bk(cy);mid=(at(a,1)+at(a,2))/2;sx=np.zeros_like(cx)
+    a,b=clean(et,(18,34)),clean(es,(18,34));
+    if 'axis' in T: a=a+(T['axis']-(a[:,0]+a[:,3])/2)[:,None]      # 兩條腿的中間對到身體中線
+    gy,gx=np.mgrid[0:1536,0:1024].astype(np.float32);cy=LY+gy/LZ;cx=LX+gx/LZ;at=lambda e,k:np.interp(cy,ys,e[:,k]);sy=bk(cy);mid=(at(a,1)+at(a,2))/2;sx=np.zeros_like(cx)
     for i in(0,1): l,r,p,q=at(a,2*i),at(a,2*i+1),at(b,2*i),at(b,2*i+1);v=p+(cx-l)*(q-p)/(r-l);sx=np.where((cx<mid) if i==0 else (cx>=mid),v,sx)
     rm=lambda z,x,y:cv2.remap(z.astype(np.float32),((x-LX)*LZ).astype(np.float32),((y-LY)*LZ).astype(np.float32),cv2.INTER_CUBIC,borderMode=cv2.BORDER_CONSTANT).clip(0,255)
     u=(cx-CX)/166;dy=(T['skirt'][0]+T['skirt'][1]*u*u)*np.clip((cy-925)/100,0,1);dx=T['skirt'][2];o=dict(O);o['skirt']=rm(O['skirt'],cx-dx,cy-dy)
