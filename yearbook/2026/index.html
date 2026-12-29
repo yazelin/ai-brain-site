@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>4KB 裝不下的一年（試作）</title>
+<link rel="icon" href="../../images/icon-192.png">
+<link rel="stylesheet" href="book.css">
+</head>
+<body>
+<div id="room" aria-hidden="true"></div>
+<main id="book" aria-label="格莉奇 2026 年刊">
+  <section class="pg L" data-s="0" aria-hidden="true"></section>
+  <section class="pg R cover" data-s="0">
+    <div class="hood"></div><i class="cord a"></i><i class="cord b"></i>
+    <button class="badge" aria-label="格莉奇的 ERROR 牌"><span>ERROR</span></button>
+    <canvas class="cat" width="15" height="14" aria-hidden="true"></canvas>
+    <h1 data-t="cover.title"></h1><p data-t="cover.text"></p>
+  </section>
+
+  <section class="pg L boot" data-s="1"><pre id="log" aria-live="polite"></pre><div class="words"><h2 data-t="boot.title"></h2><p data-t="boot.text"></p></div></section>
+  <section class="pg R boot" data-s="1">
+    <div class="view"></div><img class="her zz" src="img/sleep.webp" alt=""><img class="her up" src="img/plain.webp" alt="格莉奇"><img class="her yay" src="img/happy.webp" alt="">
+    <button id="power" aria-label="按下電源，叫醒格莉奇"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.5 6.8a8 8 0 1 0 11 0"/></svg></button><span class="tip">按一下電源，叫我起床</span>
+    <p class="touch" data-t="boot.touch"></p>
+  </section>
+
+  <section class="pg L mem" data-s="2"><div class="words"><h2 data-t="memory.title"></h2><p data-t="memory.text"></p></div>
+    <div class="now"><b id="mdate"></b><span id="mtitle"></span></div><p class="touch" data-t="memory.touch"></p></section>
+  <section class="pg R mem" data-s="2">
+    <div class="chip"><div id="slots"></div><em>4KB</em></div>
+    <div class="acts"><button id="put">記一篇</button><button id="all">全部塞</button><button id="pick" disabled>撿一篇</button></div><p id="count" aria-live="polite"></p>
+  </section>
+
+  <section class="pg L night" data-s="3"><canvas class="sky"></canvas><div class="words"><h2 data-t="fireworks.title"></h2><p data-t="fireworks.text"></p></div><p class="touch" data-t="fireworks.touch"></p></section>
+  <section class="pg R night" data-s="3"><canvas class="sky"></canvas><img class="her" src="img/happy.webp" alt="格莉奇抬手看煙火"><span class="tip">點夜空放煙火</span></section>
+</main>
+<nav aria-label="翻頁"><button id="prev" aria-label="上一頁">◀</button><ol id="cells"></ol><button id="next" aria-label="下一頁">▶</button></nav>
+<button id="snd" aria-pressed="false">聲音 關</button>
+<script src="data.js"></script><script src="text.js"></script><script src="book.js"></script>
+</body>
+</html>
