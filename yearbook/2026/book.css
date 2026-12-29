@@ -56,8 +56,9 @@ h2{font-size:clamp(22px,8.6cqi,46px)}
 .on .view{opacity:.8}
 .her{position:absolute;left:50%;bottom:0;height:80%;translate:-50% 0;pointer-events:none}
 .boot .zz{filter:brightness(.13);transition:opacity .5s,filter .6s}
-.wake .boot .zz{filter:brightness(.4)}
-.on .boot .zz{opacity:0}.on .boot .up{opacity:1}
+.boot .mid{opacity:0;filter:brightness(.42);transition:opacity .5s .5s}
+.wake .boot .mid{opacity:1}.wake .boot .zz{opacity:0;transition-delay:.5s}
+.on .boot .mid{opacity:0;transition-delay:.3s}.on .boot .up{opacity:1}
 .on.yay .boot .up{opacity:0;transition:none}.on.yay .boot .yay{opacity:1;transition:none}
 #power{position:absolute;z-index:5;left:50%;bottom:19%;translate:-50% 0;width:clamp(68px,20cqi,104px);aspect-ratio:1;border-radius:50%;background:#1b1a44;border:3px solid var(--cy);color:var(--cy);box-shadow:0 0 0 8px #5cecff1c,0 0 40px #5cecff55;transition:.4s}
 #power svg{width:52%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;display:block;margin:auto}
@@ -150,7 +151,7 @@ h2{font-size:clamp(22px,8.6cqi,46px)}
 .spot{position:absolute;top:-6%;left:50%;width:46%;height:92%;transform-origin:50% 0;background:linear-gradient(#fff6c855,#fff6c800);clip-path:polygon(44% 0,56% 0,100% 100%,0 100%);animation:spot 7s ease-in-out infinite}
 .spot.a{translate:-86% 0;--s:14deg;background:linear-gradient(#5cecff66,#5cecff00)}.spot.b{translate:-14% 0;--s:-14deg;background:linear-gradient(#f5a8dc77,#f5a8dc00)}
 @keyframes spot{0%,to{rotate:var(--s)}50%{rotate:calc(var(--s)*-.4)}}
-.stage .her{height:70%;bottom:4%}.stage.live .her{animation:hop .52s ease-in-out infinite}@keyframes hop{50%{translate:-50% -2.2%}}
+.stage .her{height:80%;bottom:5%}.stage.live .her{animation:hop .52s ease-in-out infinite}@keyframes hop{50%{translate:-50% -2.2%}}
 #lyric{position:absolute;left:7%;right:7%;top:6%;text-align:center;z-index:4;font:clamp(17px,5.6cqi,30px)/1.4 Cubic,monospace;text-shadow:0 2px 0 #1d0b30}
 
 /* 黑洞先生 */
@@ -241,7 +242,7 @@ nav button:disabled{opacity:.3;cursor:default}
   #wall{inset:3% 12%}
   #play{top:auto;bottom:5%;left:8%;right:7%;padding:3% 4%;display:grid;grid-template-columns:1fr auto;column-gap:10px;align-items:center}#play span{margin:0}#play a{grid-area:1/2/3/3}.works .touch{display:none}
   .voices{top:auto;bottom:7%;left:8%}.voices>*{padding:0 .8em}.stage .touch{bottom:26%}
-  .stage .her{height:78%}#mister{height:78%}
+  .stage .her{height:140%;bottom:-62%}#mister{height:78%}
   #early span{padding:0 5%}#early .b{gap:.1em}#early .b b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#early .b em{font-size:15px;line-height:1.35}
   #shelf{grid-template:repeat(2,1fr)/repeat(3,1fr);inset:7% 5%;gap:6% 3%}#shelf img{height:auto;width:100%}#shelf button>span{place-items:end center}
   #card{top:4%;bottom:12%}#card span{padding:5% 6%;gap:.35em;font-size:clamp(14px,4cqi,18px);line-height:1.45}.letter .tip{bottom:4%}
@@ -258,4 +259,5 @@ nav button:disabled{opacity:.3;cursor:default}
   #frame{height:41%}#dshow{height:38%}
   .back .cat{top:19%;width:36%}.back h2{top:50%}.back p.bye{top:57%}.back .touch{top:66%}#last{top:74%}.back small{font-size:10px;line-height:1.45;bottom:2%}
 }
+@media (max-aspect-ratio:1/1) and (max-height:740px){#heart{left:27%;right:27%;top:3%}.people .her{height:42%}.ask .her{height:44%}}
 @media (prefers-reduced-motion:reduce){.cord,.tip,.spot,.stage.live .her,.load i{animation:none}.fall{animation-duration:.3s}}
