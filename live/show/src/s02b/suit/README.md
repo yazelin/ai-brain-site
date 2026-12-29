@@ -118,7 +118,7 @@ python3 mic20.py install          # 改過膚色或麥克風手才要跑
 | 直播頁整頁實跑，看有沒有錯誤、每秒幾格 | `node check/stage20.cjs 輸出.jpg fox` |
 | 顯示卡程序中途被 Chrome 砍掉重開，畫面會不會自己回來（照推流的開法另開一個瀏覽器真的砍一次） | `node check/lost20.cjs 輸出.jpg black kill`；`hang` 是看門狗出手（約 35 秒），`kill3` 連砍三次，`BREAK=1` 驗整頁重開那條 |
 | 畫布重建前後每個畫面一不一樣；漏掉的貼圖會印出在哪一行 | `node check/redo20.cjs black`（`LAB=work/rel` 測測試版） |
-| `nice -n 19 node check/which20.cjs 衣服 手勢 第幾格 x0,y0,x1,y1 輸出.png` | 畫面上一小塊瑕疵是哪張貼圖造成的（數字最大那張就是）。用 CPU 算、約 16 秒，別人在錄影也能跑 |
+| 畫面上一小塊瑕疵是哪張貼圖造成的：逐張抽掉重畫，數字最大那張就是。用 CPU 算、約 16 秒，別人在錄影也能跑 | `nice -n 19 node check/which20.cjs 衣服 手勢 第幾格 x0,y0,x1,y1 輸出.png` |
 | 難過的臉、餘韻、抬手次數 | `moodlive20.cjs`、`gestsim20.cjs` |
 | 整條臉緣順不順（連頭髮蓋住的部分），所有表情和頭部動作 | `SUITN=fox node check/faceout20.cjs 輸出.jpg`，凹超過 2 點就不合格 |
 | 臉的近拍，表情和說話的嘴形 | `SUITN=fox node check/face20.cjs 輸出.png "cry,cry+a,sad"` |
