@@ -1,0 +1,9 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_51fd3347cb0e3ae29eb24f20",
+ "prompt": "Reference image 1 is a rough draft of one layer of a 2D puppet: a short, softly flared winter skirt of snow-white plush fleece on a green background. Its lower half was cut out of a small drawing and is a little soft, its upper half was only stretched upward by computer. Paint the same skirt anew as one clean finished drawing. Every part keeps exactly the place and size of image 1 on the canvas: both side edges, the wide soft folds, the two narrow black bands that run around it, the thick fleece trim below them with its gently waved lower edge, the plain white waistband at the top. The skirt stays as small in the picture as in image 1, with wide green margins at the left, at the right and below. Reference image 2 shows the same skirt worn by the character; it decides how fleece, folds, bands, trim and outline are drawn. The short plush fleece with soft lavender shading in the folds runs evenly from the waistband down to the bands. Only the skirt is drawn: no hoodie, no legs, no hands. Same line art, same soft anime cel shading, same colours as image 2, crisp clean edges. Flat solid pure green #00FF00 background, no green on the skirt, no green tint in the fur tufts, no shadow on the background, no text. ",
+ "refs": [
+  "refL_skirt_black.png",
+  "refL_black.png"
+ ]
+}

@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_2bf6c38ca1394748663524af",
+ "prompt": "Edit reference image 1, a design drawing of the lower half of a standing anime character, into one layer of a 2D puppet: the two legs alone. The hoodie, both sleeves, both hands, the bag and the tartan skirt are on other layers and are gone. In their place she wears plain, opaque, white sports shorts, drawn flat and simple: they reach from the waist, near the upper edge of the picture, down to a line a little above the place where the lower edge of the skirt was, so that the skirt will cover them completely. Everything below that line stays exactly as in image 1: at the left of the picture the opaque white tights and the loose lavender ribbed knitted sock that ends below the knee; at the right of the picture the strip of skin above the sock, the white over-knee sock with its cuff of white plush fur and the two lavender stripes; the two chunky white platform boots with white fur at the top, ice blue laces and ice blue soles. The sock is plain white below the stripes: the small pink pixel heart of image 1 is left out there. From the shorts down there is clear background between the two legs. Image 1 is an enlargement and a little soft; the layer is drawn crisp and clean. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading, same colours, crisp clean edges. Flat solid pure green #00FF00 background instead of the grey, no green on the clothes, no green tint in the fur tufts, no shadow on the background, no text. ",
+ "refs": [
+  "refL_fox.png"
+ ]
+}

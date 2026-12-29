@@ -1,0 +1,8 @@
+{
+ "service": ".11 codex-image",
+ "job": "img_6d6822596a7db5dcfd5dbb74",
+ "prompt": "Edit reference image 1, a design drawing of the lower half of a standing anime character, into one layer of a 2D puppet: the pleated tartan skirt in ice blue, pale lavender and white with thin violet and thin pink lines alone, complete. The hoodie, the sleeves, the hands, the bag, the legs and the shoes are on other layers and are gone. The visible part of the skirt stays exactly as in image 1: every pleat with its tartan pattern, the lower edge, both side edges. Its upper part, which the hoodie covered in image 1, is now visible: the same folds run on upward, getting a little narrower, for about 90 pixels to a plain lavender waistband. Below the lower edge of the skirt there is only background. Image 1 is an enlargement and a little soft; the layer is drawn crisp and clean. Everything else stays exactly in the same place, size and drawing as in image 1. Same line art, same soft anime cel shading, same colours, crisp clean edges. Flat solid pure green #00FF00 background instead of the grey, no green on the clothes, no green tint in the fur tufts, no shadow on the background, no text. ",
+ "refs": [
+  "refL_fox.png"
+ ]
+}

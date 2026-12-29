@@ -1611,11 +1611,11 @@ function tubeSub(P, out = new Float32Array(TB.nr * TB.nc * 2)) {   // 格點細�
   for (let i = 0; i < TB.nr; i++) TB.wc.forEach(([q, w], j) => { for (let k = 0; k < 2; k++) { const b = i * w2 + k, p1 = T[b + q * 2], p2 = T[b + q * 2 + 2], p0 = q > 0 ? T[b + q * 2 - 2] : 2 * p1 - p2, p3 = q < C - 2 ? T[b + q * 2 + 4] : 2 * p2 - p1; out[i * n2 + j * 2 + k] = w[0] * p0 + w[1] * p1 + w[2] * p2 + w[3] * p3; } });
   return out;
 }
-function tubeDraw(name, s, uv, r0, r1, look, alpha = 1, cut = 0) {   // 畫第 r0～r1 條橫線之間；cut＝外側那邊少畫幾小格
+function tubeDraw(name, s, uv, r0, r1, look, alpha = 1, cut = 0) {   // 畫第 r0～r1 條橫線之間；cut＝外側那邊少畫幾小格，負的＝另一側
   if (alpha < 0.004 || !TEX[name] || SUT.skip?.includes(name.split('_')[1])) return; const q = (TB.nc - 1) * 6, t = look.tint || [1, 1, 1], a = look.add || [0, 0, 0];
   gl.blendFunc(look.atop ? gl.DST_ALPHA : gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindTexture(gl.TEXTURE_2D, TEX[name]);      // atop：只畫在已經有畫的地方（影子不會落到背景上）
   gl.bindBuffer(gl.ARRAY_BUFFER, TB.pos); gl.bufferData(gl.ARRAY_BUFFER, s.V, gl.STREAM_DRAW); gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, TB[uv]); gl.vertexAttribPointer(aU, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, TB.idx);
-  gl.uniform4f(uT, t[0], t[1], t[2], alpha * (look.alpha ?? 1)); gl.uniform3f(uA, a[0], a[1], a[2]); gl.uniform1f(uS, SUT.rough ? 0 : 1); if (cut) for (let j = Math.round(r0 * 4); j < r1 * 4; j++) gl.drawElements(gl.TRIANGLES, q - cut * 6, gl.UNSIGNED_SHORT, (j * q + cut * 6) * 2); else gl.drawElements(gl.TRIANGLES, Math.round((r1 - r0) * 4) * q, gl.UNSIGNED_SHORT, Math.round(r0 * 4) * q * 2);
+  gl.uniform4f(uT, t[0], t[1], t[2], alpha * (look.alpha ?? 1)); gl.uniform3f(uA, a[0], a[1], a[2]); gl.uniform1f(uS, SUT.rough ? 0 : 1); if (cut) for (let j = Math.round(r0 * 4); j < r1 * 4; j++) gl.drawElements(gl.TRIANGLES, q - Math.abs(cut) * 6, gl.UNSIGNED_SHORT, (j * q + Math.max(0, cut) * 6) * 2); else gl.drawElements(gl.TRIANGLES, Math.round((r1 - r0) * 4) * q, gl.UNSIGNED_SHORT, Math.round(r0 * 4) * q * 2);
   gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf);
 }
 function tubeAt(s, r, c) {                                         // 袖子上某一點現在在畫面哪裡
@@ -1699,18 +1699,20 @@ function armUpper(s, look) {                                       // 三張設�
   if (!fd && SUIT().stand && s.k > 0.5) { const V = s.V, d = s.i ? -3.2 : 3.2; s.V = V.map((v, i) => v + (i & 1 ? 3.2 : d)); tubeDown(s, T.b1p, T.e2, look, smooth((s.k - 0.5) / 0.15)); s.V = V; }      // 拍手時手肘會一張一合：底下先墊一層往折縫裡移三點的上臂，小手臂轉開時不會露出縫
   tubeDown(s, 0, T.b2d, look, 1 - full); if (o <= 0) return; const ua = smooth((s.w - 0.5) / 0.15); const c0 = T.g1 ?? T.b1d; tubeDraw(sx('au'), s, 'uvA', 0, c0, look, ua * (1 - full)); tubeDraw(sx('au'), s, 'uvA', c0, T.b2p, look, ua);
   const V0 = s.V; if (b > 0) s.V = armShut(s);
-  if (be) { const e = o * (SUIT().tuft ? 1 : 1 - smooth((s.f + 2) / 6) * smooth((s.up - 0.45) / 0.25)); tubeDraw(sx('be'), s, 'uvE', T.e3, T.b2p, look, o); tubeDraw(sx('be'), s, 'uvE', T.sh2, T.e3, look, o); tubeDraw(sx('be'), s, 'uvE', 0, T.sh2, look, e); }      // 折縫尾端外側的格子會翻面：先畫那一段，讓上面幾段蓋住
+  if (be) { const gone = SUIT().tuft ? 0 : fd ? smooth((s.f + 6) / 7) : smooth((s.f + 2) / 6), e = o * (1 - gone * smooth((s.up - 0.45) / 0.25)), eb = fd ? o * (1 - gone) : o;      // fold 的衣服（平常）小手臂折起來以後手肘那段要整張淡掉，不然外緣會多一條線
+     tubeDraw(sx('be'), s, 'uvE', T.e3, T.b2p, look, eb); tubeDraw(sx('be'), s, 'uvE', T.b1p, T.e3, look, eb); tubeDraw(sx('be'), s, 'uvE', T.sh2, T.b1p, look, o); tubeDraw(sx('be'), s, 'uvE', 0, T.sh2, look, e); }      // 折縫尾端外側的格子會翻面：先畫那一段，讓上面幾段蓋住
   if (b <= 0) return;
   if (fd) { const e = b * smooth((s.f + 6) / 7); for (const [n, v] of [['bs', b], ['bx', e]]) { tubeDraw(sx(n), s, 'uvU', 0, T.e3, look, v); tubeDraw(sx(n), s, 'uvU', T.e3, T.b2p, look, v, 2); } s.V = V0; return; }      // bx＝往小手臂底下多延伸一段的布，只在小手臂壓著的角度用
   tubeDraw(sx('bs'), s, 'uvU', 0, T.b2p, look, b); if (k <= 0) { s.V = V0; return; } const V = s.V, d = s.i ? 2.6 : -2.6; s.V = V.map((v, i) => (i & 1 ? v : v + d)); tubeDraw(sx('bu'), s, 'uvU', T.e1, T.b2d, look, k); s.V = V; tubeDraw(sx('bu'), s, 'uvU', 0, T.b2d, look, k); s.V = V0;      // 手肘折縫：上臂的布往小手臂底下多墊兩三點
 }
+const b_ = (s) => fadeB(s.w);
 function armFore(s, look) {
   const Q = SUIT(), T = TB.row, a = fadeA(s.w), b = fadeB(s.w), r0 = Q.fold ? T.b2p - 0.25 : T.e3;   // fold：布淺、線清楚的衣服，手肘折縫那段輪廓只畫一次
   const back = Q.watch && watchTurn(s) >= 90; if (back) watchDraw(s, look);
   if (Q.fold) tubeDraw(sx('bh'), s, 'uvF', r0, T.lin, look, b * smooth((s.f + 6) / 7) * smooth((s.up - 0.85) / 0.12) * (1 - smooth((Math.abs(s.f - 8) - 6) / 10)));   // 小手臂壓在上臂上的影子，跟著小手臂走
   if (Q.armsh && s.k > 0.1) { const V = s.V, sg = s.i ? -1 : 1, al = Q.armsh[3] * smooth((s.k - 0.1) / 0.5); for (const q of [0.5, 1, 1.6]) { s.V = V.map((v, i) => v + (i & 1 ? 5.5 : 3.2 * sg) * q); tubeDown(s, T.b2p, T.cp, { ...look, atop: 1, tint: [0, 0, 0], add: Q.armsh.slice(0, 3) }, al); } s.V = V; }      // 白毛疊在白毛上：小手臂在身上留一圈淡淡的影子，才分得出前後
   tubeDown(s, Q.fold ? r0 : T.e3, T.lin, look, a); const op = TEX[sx('be')] ? smooth((s.f + 26) / 20) : 1, F = (n, al) => { tubeDraw(sx(n), s, 'uvF', r0, T.b2p, look, al * op); tubeDraw(sx(n), s, 'uvF', T.b2p, T.lin, look, al); };      // 手肘張開時（op＝0）毛圈以下那一小段的格子會翻面，改由打開那張（be）畫
-  if (s.w < 0.66) F('bq', b); F('bt', 1 - a); F('bf', settle(s.w)); armPix(s, look);
+  if (s.w < 0.66) F('bq', b); F('bt', 1 - a); F('bf', settle(s.w)); if (Q.fold && op < 1 && TEX[sx('be')]) for (let k = 0; k < 4; k++) tubeDraw(sx('be'), s, 'uvE', T.b2p + k / 4, T.b2p + (k + 1) / 4, look, (1 - op) * b_(s) * (0.86 - k * 0.24), -4); armPix(s, look);      // 打開那張往小手臂再延伸一小段、逐段變淡：兩張圖下緣陰影厚薄不同，不會留一條斜線
   suitHand(s, look); const kc = TEX[sx('rc')] && s.k > FOLD[0] ? smooth((s.k - FOLD[0]) / (FOLD[1] - FOLD[0])) : 0;
   tubeDraw(sx('ra'), s, 'uvA', T.w2, T.lin, look, a * (kc > 0 ? 1 - smooth((s.k - FOLD[1]) / 0.1) : 1)); if (kc > 0) tubeDraw(sx('rc'), s, 'uvC', T.w2, T.lin, look, a * kc);      // rc：拍手那張自己的袖口前緣
   tubeDraw(sx('rb'), s, 'uvF', T.w2, T.lin, look, b); if (Q.watch && !back) watchDraw(s, look);
@@ -1863,21 +1865,22 @@ function skirtLocal(x, y) {
 const skirtMove = (x, y) => (SUT.still ? [x, y] : seatMap(...skirtLocal(x, y)));
 function tailMove(x, y) { if (SUT.still) return [x, y]; const L = SUIT().low, [cx, cy] = L.pin, o = skirtLocal(cx, cy), b = LOW.tail, c = Math.cos(b), n = Math.sin(b), dx = x - cx, dy = y - cy; return seatMap(o[0] + dx * c - dy * n, o[1] + dx * n + dy * c); }
 // 襪子上的像素愛心：會跳，開心、害羞時跳得快一點。大腿上的小方塊輪流換位置亮
-const HEARTPX = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'], FASTBEAT = new Set(['shy', 'star', 'happy', 'laugh', 'happycry', 'surprise', 'shock', 'wink']);
-let HEARTT; const heartTex = () => { if (!HEARTT) { const z = 12, c = document.createElement('canvas'); c.width = 9 * z; c.height = 8 * z; const g = c.getContext('2d'); g.fillStyle = '#fff'; HEARTPX.forEach((r, j) => [...r].forEach((v, i) => { if (v === 'X') g.fillRect((i + 1) * z, (j + 1) * z, z, z); })); HEARTT = texture(c); } return HEARTT; };
+const HEARTPX = [['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'], ['.XX.XX.', 'X..X..X', 'X.....X', '.X...X.', '..X.X..', '...X...']], FASTBEAT = new Set(['shy', 'star', 'happy', 'laugh', 'happycry', 'surprise', 'shock', 'wink']);
+const HEARTT = []; const heartTex = (o) => { if (!HEARTT[o]) { const z = 12, c = document.createElement('canvas'); c.width = 9 * z; c.height = 8 * z; const g = c.getContext('2d'); g.fillStyle = '#fff'; HEARTPX[o].forEach((r, j) => [...r].forEach((v, i) => { if (v === 'X') g.fillRect((i + 1) * z, (j + 1) * z, z, z); })); HEARTT[o] = texture(c); } return HEARTT[o]; };
 function lowPix(look) {
-  const L = SUIT().low, H = L.heart, T = look.tint || [1, 1, 1], pal = [[0.62, 0.9, 1], [0.82, 0.74, 1], [1, 0.72, 0.96]], still = SUT.still;
-  if (L.pix) pixDraw(L.pix.map(([x, y, s, c], k) => { const h = still ? 0 : hopOf(k, 4) * 5, p = legMove(x + h, y), q = legMove(x + h + 10, y); return [p[0], p[1], Math.atan2(q[1] - p[1], q[0] - p[0]), s, pal[c], 1, 40 + k]; }), look, 0, 0.42);
+  const L = SUIT().low, H = L.heart, T = look.tint || [1, 1, 1], pal = L.pal || [[0.62, 0.9, 1], [0.82, 0.74, 1], [1, 0.72, 0.96]], still = SUT.still;
+  const run = (k) => (still || !L.pal ? 1 : 1 - 0.62 * Math.exp(-((((S.t * 0.36 + k * 0.077) % 1 - 0.5) / 0.07) ** 2)));      // 冬黑：像素由下往上一塊一塊閃過去
+  if (L.pix) pixDraw(L.pix.map(([x, y, s, c], k) => { const h = still ? 0 : hopOf(k, 4) * 5, p = legMove(x + h, y), q = legMove(x + h + 10, y); return [p[0], p[1], Math.atan2(q[1] - p[1], q[0] - p[0]), s * run(k), pal[c], 1, 40 + k]; }), look, 0, 0.42);
   if (!H) return; const fast = FASTBEAT.has(S.expr), f = fast ? 1.9 : 1.15, u = (S.t * f) % 1, beat = still ? 0 : Math.exp(-(((u - 0.12) / 0.07) ** 2)) + 0.6 * Math.exp(-(((u - 0.36) / 0.08) ** 2)), z = 1 + (fast ? 0.16 : 0.1) * beat, w = (H.w * 9) / 7, h = (w * 8) / 9;
-  const at = (k) => ({ move: (x, y) => legMove(H.x + (x - H.x) * k, H.y + (y - H.y) * k), n: 2 }); draw(haloTex(), [H.x - 34, H.y - 34, 68, 68], { ...at(z), additive: true, alpha: (0.3 + 0.35 * beat) * (look.alpha ?? 1), tint: [0.95, 0.4, 1].map((v, i) => v * T[i]) });
-  draw(heartTex(), [H.x - w / 2, H.y - h / 2, w, h], { ...at(z), ...look, tint: [0.96 + 0.04 * beat, 0.66 + 0.12 * beat, 1].map((v, i) => v * T[i]) });
+  const at = (k) => ({ move: (x, y) => legMove(H.x + (x - H.x) * k, H.y + (y - H.y) * k), n: 2 }); draw(haloTex(), [H.x - 34, H.y - 34, 68, 68], { ...at(z), additive: !H.hollow, alpha: (H.hollow ? 0.12 + 0.22 * beat : 0.3 + 0.35 * beat) * (look.alpha ?? 1), tint: (H.hollow ? [1, 0.62, 0.9] : [0.95, 0.4, 1]).map((v, i) => v * T[i]) });      // 白襪子上疊亮看不見，改成淡粉紅的暈
+  draw(heartTex(H.hollow ? 1 : 0), [H.x - w / 2, H.y - h / 2, w, h], { ...at(z), ...look, tint: (H.c || [0.96 + 0.04 * beat, 0.66 + 0.12 * beat, 1]).map((v, i) => v * T[i]) });
   pixDraw(H.dots.map(([x, y, s], k) => { const v = still ? 0 : (S.t * 0.22 + k * 0.27) % 1, up = still ? 0 : 9 * smooth((v - 0.55) / 0.45), p = legMove(x, y - up), a = still ? 1 : 1 - smooth((v - 0.8) / 0.2) + smooth((0.12 - v) / 0.12) * 0; return [p[0], p[1], 0, s * (0.55 + 0.45 * a) * smooth(still ? 1 : v / 0.1 + 0.01), [0.86, 0.68, 1], a > 0.05, 50 + k]; }), look, 0, 0.35);
 }
 function suitLow(look) {
   lowStep(); const L = SUIT().low, o = (n) => A.at[sx(n)], hem = (x) => { return suitLocal(x, SUIT().hem - 8)[1] - skirtLocal(x, SUIT().hem - 8)[1]; };
   draw(TEX[sx('legs')], o('legs'), { move: legMove, n: 24, m: 60, fine: !SUT.rough, ...look }); lowPix(look);
   draw(TEX[sx('legsh')], o('legsh'), { move: (x, y) => { const p = legMove(x, y), q = skirtLocal(x, L.skirt_y)[1] - hipLocal(x, L.skirt_y)[1]; return [p[0], p[1] + q * SEAT.z]; }, n: 24, m: 8, ...look });
-  draw(TEX[sx('tail')], o('tail'), { move: tailMove, n: 4, m: 16, fine: !SUT.rough, ...look });
+  if (TEX[sx('tail')]) draw(TEX[sx('tail')], o('tail'), { move: tailMove, n: 4, m: 16, fine: !SUT.rough, ...look });
   draw(TEX[sx('skirt')], o('skirt'), { move: skirtMove, n: 40, m: 20, fine: !SUT.rough, ...look });
   draw(TEX[sx('skirtsh')], o('skirtsh'), { move: (x, y) => { const p = skirtMove(x, y); return [p[0], p[1] + hem(x) * SEAT.z]; }, n: 30, m: 6, ...look });      // 帽T下襬落在裙子上的影子：跟著下襬上下
 }
