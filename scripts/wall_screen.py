@@ -1,6 +1,7 @@
 """把螢幕畫回桌布：scripts/wall-src/ 的三張原圖（無螢幕）＋ screen.webp（螢幕裡的畫面）→ images/wallpaper*.webp。
 螢幕的位置、大小、斜度跟直播頁的投影螢幕（聊天版面）一樣：live/show/lab/lab.js 的 SCREEN0.chat（x430 y278 w660 yaw18）。
 換螢幕畫面：換掉 wall-src/screen.webp 再跑 python3 scripts/wall_screen.py。
+海報左邊的格莉奇是現用立繪 images/pet-plain.webp 貼上去的：換臉、換身體之後先跑 python3 scripts/wall_screen.py glitch 換掉海報裡的她，再照上面跑一次。
 座標換算：lab 房間圖（1280×720）＝桌布縮成 1280 寬再從上面切掉 30 像素，所以 桌布座標＝(x*1.2, (y+30)*1.2)（以 1536 寬計）。"""
 import math
 from pathlib import Path
@@ -67,7 +68,20 @@ def build(name):
     warped = big.transform(wall.size, Image.PERSPECTIVE, coeffs, Image.BICUBIC)
     return Image.alpha_composite(wall, warped).convert('RGB')
 
+def glitch():
+    """海報左邊那個人換成現用立繪：原本的範圍（x32～228、y57～560）塗回底色，同高、同中線貼上新的，底下的彩色線不動"""
+    s = Image.open(SRC / 'screen.webp').convert('RGB')
+    p = Image.open(ROOT / 'images' / 'pet-plain.webp').convert('RGBA')
+    p = p.crop(p.getchannel('A').point(lambda v: 255 if v > 6 else 0).getbbox())
+    h = 503; p = p.convert('RGBa').resize((round(p.width * h / p.height), h), Image.LANCZOS).convert('RGBA')
+    s.paste(s.getpixel((20, 20)), (0, 0, 250, 561))
+    s.paste(p, (130 - p.width // 2, 561 - h), p)
+    s.save(SRC / 'screen.webp', lossless=True)
+
 if __name__ == '__main__':
+    import sys
+    if sys.argv[1:] == ['glitch']:
+        glitch(); print('ok 海報裡的她'); sys.exit()
     for n in LOOK:
         build(n).save(ROOT / 'images' / f'{n}.webp', quality=88, method=6)
         print('ok', n)

@@ -10,8 +10,8 @@
 import PERSONA from "../persona.json";
 
 // 畫她自己時送的兩張參考圖，順序與圖說跟日記插畫（scripts/generate_post.py）一致：
-// image 1＝畫風錨（貼圖 01），image 2＝三視圖。三視圖用最長邊 1024 的縮小版，
-// 原圖 1910×1536，base64 進 Worker 白花 CPU 與頻寬，大圖也比較容易讓生圖漂。
+// image 1＝畫風錨（大頭照，跟直播同一張臉），image 2＝三視圖。三視圖用最長邊 1024 的縮小版，
+// 原圖 1398×1125，base64 進 Worker 白花 CPU 與頻寬，大圖也比較容易讓生圖漂。
 // 以前送的是 images/glitch-ref.webp，那張在 2026-08-27 被換成機器人頭圖示，畫出來就不像她。
 const SITE = "https://yazelin.github.io/ai-brain-site/";
 // ref=none 時要從 imageRules 拿掉的那句（只在畫她自己時才成立）

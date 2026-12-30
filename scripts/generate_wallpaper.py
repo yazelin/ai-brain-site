@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REF_IMAGE = ROOT / "images" / "sticker-01.webp"
+REF_IMAGE = ROOT / "images" / "avatar.webp"      # 現在直播的臉（貼圖 01 是舊臉，不再當參考）
 WALLPAPER_DIR = ROOT / "images" / "wallpapers"
 WALLPAPER_INDEX = ROOT / "wallpapers.json"
 

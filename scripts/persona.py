@@ -14,7 +14,7 @@ import pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 _P = json.loads((ROOT / "persona.json").read_text(encoding="utf-8"))
 
-# 畫風錨點：用貼圖成品當 image 1，鎖賽博粉綠／霓虹紫配色與像素 glitch 質感。
+# 畫風錨點：image 1 是大頭照，跟直播同一張臉（2026-12-30 起；以前用貼圖 01，那是舊臉），鎖畫風、冰藍與淡紫粉配色。
 # 兩張圖的圖說放在 persona.json，Worker 的 /img（聊天、格莉奇手機畫自畫像）讀同一份。
 REF_IMAGE = _P["styleAnchor"]
 REF_DESC = _P["styleAnchorDesc"]
