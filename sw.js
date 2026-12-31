@@ -5,8 +5,8 @@
    聊天歷史與使用者資料在 IndexedDB；跨域 AI / Giscus 請求不快取。 */
 
 /* cache:start — scripts/update_sw_hashes.py 產生，勿手改 */
-const SHELL_CACHE = 'glos-shell-1a5c1cc51788';
-const ASSET_CACHE = 'glos-assets-55be3378fdef';
+const SHELL_CACHE = 'glos-shell-b91eccc2ebb8';
+const ASSET_CACHE = 'glos-assets-59caa843d0f8';
 /* cache:end */
 const KEEP = [SHELL_CACHE, ASSET_CACHE];
 const MATCH = { ignoreSearch: true, ignoreVary: true };
@@ -167,7 +167,9 @@ self.addEventListener('fetch', (event) => {
         if (cacheable(response) && !url.search) await store(SHELL_CACHE, request, response.clone());
         return response;
       } catch (_) {
-        return await shell.match(request, MATCH) || await shell.match('./index.html', MATCH) || Response.error();
+        const kept = await shell.match(request, MATCH);
+        // 嵌在頁面裡的（live/pet.html）抓不到就老實失敗，拿首頁頂替會變成首頁裡又跑一個首頁
+        return kept || (request.destination !== 'iframe' && await shell.match('./index.html', MATCH)) || Response.error();
       }
     })());
     return;

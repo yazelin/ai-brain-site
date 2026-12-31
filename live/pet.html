@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-TW">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="robots" content="noindex">
+<title>格莉奇</title>
+<script>window.isPetPage = true;   // 離線時嵌進來的可能是別的頁面，父頁靠這個分辨</script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:transparent}
+  canvas{position:absolute;display:block;left:0;top:0;transform-origin:0 0;visibility:hidden}
+  canvas.ready{visibility:visible}
+</style>
+<canvas id="pet-canvas"></canvas>
+<script type="module">
+/* 只放會動的格莉奇，背景透明，給首頁和更衣室嵌進去。lab.js 一個頁面只能跑一份，衣服和畫布大小載入時就決定，
+   所以換衣服、換半身全身都是換一張這個頁面。
+   網址：outfit＝衣服代號（空的是平常）、view＝half／full、edge=1＝貼著畫面右緣（只舉左手）。
+   好了發 pet-ready，父頁直接拿 window.petHandle、window.LAB；載不進來發 pet-failed。 */
+import { mountLabPet } from './lab-pet.js';
+import { FRAME } from '../js/glitch-closet.js';
+const q = new URLSearchParams(location.search), canvas = document.getElementById('pet-canvas');
+const f = FRAME[q.get('edge') === '1' ? 'home' : 'closet'][q.get('view') === 'full' ? 'full' : 'half'];
+const tell = (name) => { window.petState = name; window.dispatchEvent(new Event(name)); };
+function fit() {                                   // 把畫布裡 f 這一塊放滿頁面，貼齊底邊
+  const k = Math.min(innerWidth / f.w, innerHeight / f.h);
+  const left = q.get('edge') === '1' ? innerWidth - f.w * k : (innerWidth - f.w * k) / 2;
+  canvas.style.transform = `translate(${left - f.x * k}px,${innerHeight - (f.y + f.h) * k}px) scale(${k})`;
+}
+addEventListener('resize', fit); fit();
+addEventListener('lab-broken', () => tell('pet-failed'));
+window.LAB_LEAN = true;                            // 只載身上這一套
+mountLabPet(canvas, { pet: true, width: f.cw, height: f.ch }).then((handle) => {
+  if (q.get('edge') === '1') window.LAB.S.edge = true;
+  window.petHandle = handle; canvas.classList.add('ready'); tell('pet-ready');
+}).catch((e) => { console.warn('會動的格莉奇載入失敗', e); tell('pet-failed'); });
+</script>
+</html>

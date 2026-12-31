@@ -1,0 +1,9 @@
+{
+  "items": [
+    { "id": "plain", "name": "平常", "note": "ERROR 連帽衫", "outfit": "", "full": true, "thumb": "images/closet-plain.webp" },
+    { "id": "black", "name": "冬黑", "note": "黑底白刷毛", "outfit": "black", "full": true, "thumb": "images/closet-black.webp" },
+    { "id": "fox", "name": "冬白", "note": "白色長毛", "outfit": "fox", "full": true, "thumb": "images/closet-fox.webp" },
+    { "id": "knight", "name": "聖騎士", "note": "", "soon": true, "full": true,
+      "from": { "work": "最後的聖戰", "workUrl": "https://larch.ink/play/market/teawithoutsugar/zuihoudeshengzhan", "author": "茶葉飲料", "authorUrl": "https://larch.ink/@teawithoutsugar" } }
+  ]
+}
