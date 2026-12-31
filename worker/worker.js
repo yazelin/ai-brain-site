@@ -33,6 +33,9 @@ const SYSTEM = `${PERSONA.voice}
 
 ${PERSONA.taskNote}
 
+【你的官方網站】
+${PERSONA.officialSite}
+
 一律用繁體中文回覆，第一人稱。回覆要短（1-4 句），像即時聊天，不要長篇大論、不要條列。
 
 【你可以用的標記】
