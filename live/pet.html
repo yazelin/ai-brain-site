@@ -23,7 +23,20 @@ import { mountLabPet } from './lab-pet.js';
 import { FRAME } from '../js/glitch-closet.js';
 const q = new URLSearchParams(location.search), canvas = document.getElementById('pet-canvas');
 const edge = q.get('edge') === '1', full = q.get('view') === 'full', flash = document.getElementById('flash'), root = document.documentElement;
-const body = FRAME[edge ? 'home' : 'closet'][full ? (q.get('cos') ? 'cape' : 'full') : 'half'];
+/* 回訪的瀏覽器可能還存著舊程式：舊的 lab.js 不認得聖騎士，會默默穿成冬黑。清掉、抓新的、重載一次；還是舊的就說載不進來 */
+async function refresh() {
+  const key = 'pet-refresh', last = +sessionStorage.getItem(key) || 0;
+  if (Date.now() - last < 60000) throw Error('程式還是舊的');
+  sessionStorage.setItem(key, Date.now());
+  const urls = ['./lab-pet.js', '../js/glitch-closet.js', './show/lab/lab.js', './show/lab/assets/assets.json'].map((u) => new URL(u, import.meta.url).href);
+  for (const name of await caches.keys()) if (name.startsWith('glos-shell-')) { const c = await caches.open(name); for (const u of urls) await c.delete(u, { ignoreSearch: true }); }
+  await Promise.all(urls.map((u) => fetch(u, { cache: 'reload' })));
+  location.reload();
+  return new Promise(() => {});
+}
+const cos = q.get('cos');
+if (!FRAME.scene) await refresh().catch((e) => { tell('pet-failed'); throw e; });
+const body = FRAME[edge ? 'home' : 'closet'][full ? (cos ? 'cape' : 'full') : 'half'];
 let f = body;
 const tell = (name) => { window.petState = name; window.dispatchEvent(new Event(name)); };
 function fit() {                                   // 把畫布裡 f 這一塊放滿頁面，貼齊底邊
@@ -43,10 +56,11 @@ new MutationObserver(() => {                       // lab.js 切進、切出聖�
 window.petOath = () => { const ok = window.LAB.oath(); if (ok) { flash.classList.add('on'); setTimeout(() => { if (f !== FRAME.scene) flash.classList.remove('on'); }, 1500); } return ok; };
 addEventListener('lab-broken', () => tell('pet-failed'));
 window.LAB_LEAN = true;                            // 只載身上這一套
-mountLabPet(canvas, { pet: true, width: body.cw, height: body.ch }).then((handle) => {
+mountLabPet(canvas, { pet: true, width: body.cw, height: body.ch }).then(async (handle) => {
+  if (cos && !(window.LAB.S.cos === cos && window.ASSETS.cos?.[cos])) await refresh();
   if (edge) window.LAB.S.edge = true;
   window.LAB.S.oathGap = edge ? Infinity : 0;      // 聖堂鏡頭：首頁的框太小，不演；更衣室想看幾次都行（直播是 90 秒內一次）
-  const title = window.ASSETS.cos?.[q.get('cos')]?.title; if (title) title[0] = '今天的格莉奇';
+  const title = window.ASSETS.cos?.[cos]?.title; if (title) title[0] = '今天的格莉奇';
   window.petHandle = handle; canvas.classList.add('ready'); tell('pet-ready');
 }).catch((e) => { console.warn('會動的格莉奇載入失敗', e); tell('pet-failed'); });
 </script>

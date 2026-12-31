@@ -1500,7 +1500,8 @@ if(!window.__glosSwUnavailable){
     window.__glosCacheProgress=event.data;window.dispatchEvent(new CustomEvent('glos-cache-progress',{detail:event.data}));
   });
   requestAssetWarm();
-  navigator.serviceWorker.register('sw.js').then(requestAssetWarm).catch(swUnavailable);
+  navigator.serviceWorker.register('sw.js').then(reg=>{reg.update().catch(()=>{});return requestAssetWarm();})   /* 不等瀏覽器排程，一開站就查新版 */
+    .catch(swUnavailable);
   navigator.serviceWorker.addEventListener('controllerchange',requestAssetWarm);
 }
 

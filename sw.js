@@ -1,12 +1,12 @@
 /* 格莉奇OS service worker：shell / asset 兩層快取。
    stage 1（install）：只安裝可開機的 app shell，小而快。
    stage 2（activate / message）：背景暖載入角色圖片到長效 asset cache。
-   HTML 採 network-first、動態 JSON 採 stale-while-revalidate、資產採 cache-first。
+   HTML 與不在 shell 清單裡的程式（.js／.json）採 network-first、動態 JSON 採 stale-while-revalidate、資產採 cache-first。
    聊天歷史與使用者資料在 IndexedDB；跨域 AI / Giscus 請求不快取。 */
 
 /* cache:start — scripts/update_sw_hashes.py 產生，勿手改 */
-const SHELL_CACHE = 'glos-shell-9190a9ebb40e';
-const ASSET_CACHE = 'glos-assets-59caa843d0f8';
+const SHELL_CACHE = 'glos-shell-d72375428ed8';
+const ASSET_CACHE = 'glos-assets-14bfee7ced87';
 /* cache:end */
 const KEEP = [SHELL_CACHE, ASSET_CACHE];
 const MATCH = { ignoreSearch: true, ignoreVary: true };
@@ -42,6 +42,9 @@ const WARM_ASSETS = [
 
 const isAsset = (url) => /\/(?:images|audio)\//.test(url.pathname);
 const isLiveData = (url) => /\/(?:posts|wallpapers)\.json$/.test(url.pathname);
+// 她的程式（live/、更衣室）不在 shell 清單，改了也不會換快取名稱；cache-first 會讓回訪的人一直用舊的，新舊混在一起就壞
+const SHELL_URLS = new Set(SHELL_FILES.map((path) => new URL(path, self.location).pathname));
+const isLooseCode = (url) => /\.(?:m?js|json)$/.test(url.pathname) && !SHELL_URLS.has(url.pathname);
 const cacheable = (response) => !!response && response.ok && response.status !== 206;
 const LOAD_TOTAL = PRIORITY_ASSETS.length + SHELL_FILES.length + WARM_ASSETS.length;
 
@@ -193,6 +196,19 @@ self.addEventListener('fetch', (event) => {
         return cached;
       }
       return await refresh || Response.error();
+    })());
+    return;
+  }
+
+  if (isLooseCode(url)) {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(new Request(request, { cache: 'no-cache' }));
+        if (cacheable(response)) await store(SHELL_CACHE, url.origin + url.pathname, response.clone());
+        return response;
+      } catch (_) {
+        return await (await caches.open(SHELL_CACHE)).match(request, MATCH) || Response.error();
+      }
     })());
     return;
   }

@@ -328,6 +328,7 @@ npx wrangler deploy
 - `js/glitch-closet.js` 管選擇、網址和嵌入；`js/glitch-closet-app.js` 畫更衣室。更衣室開著時，首頁的她先收起來。
 - 聖騎士的「騎士宣誓」是 `lab.js` 裡 16:9 的聖堂鏡頭：`pet.html` 的 `petOath()` 開演，切進切出時發 `pet-scene`，更衣室把畫面放大到整個視窗。首頁不演。直播 90 秒內只演一次，更衣室用 `LAB.S.oathGap = 0` 放開。
 - 首頁拿到的 `petRig` 是 iframe 裡的物件，給它的檔案網址要用完整網址，相對路徑會從 `live/` 算起。
+- 她的程式（`live/`、更衣室）不在 `sw.js` 的 shell 清單，走 network-first；改成 cache-first 會讓回訪的人新舊程式混用（12-31 聖騎士穿成冬黑）。`pet.html` 發現自己拿到舊的會清快取重載一次。
 - 測試：`node --test tests/test_closet.mjs`。
 
 ## 直播頁
