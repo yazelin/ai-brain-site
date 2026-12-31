@@ -1958,13 +1958,13 @@ function suitBody(look) {
   for (const s of [L, R]) { const k = s.i ? 'R' : 'L', dn = 1 - smooth(Math.max(s.w, s.k) / 0.5), up = smooth((s.up - 0.1) / 0.75); for (const [n, a] of [['sd' + k, dn], ['su' + k, up]]) if (a > 0.004 && TEX[sx(n)] && !SUT.skip?.includes(n)) draw(TEX[sx(n)], A.at[sx(n)], { move: suitMove, n: 14, m: 30, fine: !SUT.rough, ...look, alpha: a * (look.alpha ?? 1) }); }   // 袖子壓在身體旁的影子、舉手時腋下的折痕
   if (!Q.fold) chestPix();      // 冬黑胸口的像素塊在影子上面，才不會被蓋淡
   if (!SUT.still) draw(haloTex(), [(Q.neck?.[0] ?? 1033) - 18, (Q.neck?.[1] ?? 521.5) - 11.5, 36, 23], { move: suitMove, n: 2, additive: true, alpha: 0.35 + 0.3 * Math.sin(S.t * 2.4), tint: [0.4, 0.95, 1] });
-  LURE.on = false; if (Q.cords) suitCords(look);                      // 帽繩在背帶底下（照立繪），舉起來的手也蓋得住
+  const pom = Q.cords && WEAR[S.outfit || '']?.cord.fur; LURE.on = false; if (Q.cords && !pom) suitCords(look);                      // 帽繩在背帶底下（照立繪），舉起來的手也蓋得住
   armUpper(L, look); if (!inFront(L)) armFore(L, look);
   const near = SUT.nocells ? null : cellsOf(sx('bag'), 60, 64);
   if (!SUT.skip?.includes('bagsh')) for (const q of [0.45, 0.75, 1.05]) draw(TEX[sx('bag')], A.at[sx('bag')], { move: (x, y) => { const p = strapMove(x, y), k = smooth((x - 975) / 40) * smooth((y - 745) / 40); return [p[0] - (3 - 1.5 * k) * q, p[1] + (3 + 7 * k) * q]; }, n: 60, m: 64, cells: near, tint: [0, 0, 0], add: (Q.cast || [0, 0, 0]).slice(0, 3), alpha: (Q.cast?.[3] ?? 0.17) * (look.alpha ?? 1) });   // 背帶、包包落在衣服上的影子
   draw(TEX[sx('bag')], A.at[sx('bag')], { move: strapMove, fine: !SUT.rough, ...look, n: 90, m: 96, cells: SUT.nocells ? null : cellsOf(sx('bag'), 90, 96) }); suitCat(look);
   if (!SUT.still) Q.strap.seg.slice(1).forEach(([x, y], i) => { const v = Math.max(0, Math.cos((S.t * 1.6 - (2 - i) / 3) * 6.283)) ** 3 * 0.42 + (S.talk ? 0.14 : 0), p = turnAt(strapNow().seg[i + 1], x, y); if (v > 0.02) draw(haloTex(), [p[0] - 30, p[1] - 30, 60, 60], { n: 1, additive: true, alpha: v, tint: [[1, 0.42, 0.85], [0.5, 0.72, 1], [0.35, 0.9, 1]][i] }); });
-  armUpper(R, look); zigUpper(R, look); if (!inFront(R)) armFore(R, look);
+  armUpper(R, look); zigUpper(R, look); if (pom) suitCords(look); if (!inFront(R)) armFore(R, look);      // 冬裝的帽繩有毛球，垂在背帶和上臂前面（12-26 的樣子）；畫在上臂底下的話，搖頭時毛球會被袖子切平
 }
 // ----- 帽繩（設定圖上有的衣服才畫，kit.py 的 cords）：繩子自己會擺，跟著帽子走；畫在兩倍大的小畫布上，近景才不會糊
 const CORD = { x: 850, y: 530, w: 360, h: 270, z: 2 };
