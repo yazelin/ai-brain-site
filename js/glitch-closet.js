@@ -4,13 +4,15 @@ import { petOutfit } from '../live/lab-pet.js';
 
 const KEY = 'glos-closet';
 /* cw、ch＝畫布大小，x、y、w、h＝要露出來的那一塊。她站在 x 1031；高度超過 1300 才會載下半身。
-   home：貼著畫面右緣，半身的右手本來就切在 1280；左邊留給往外打開的手。 */
+   home：貼著畫面右緣，半身的右手本來就切在 1280；左邊留給往外打開的手。
+   cape：聖騎士的披風拖到地上，全身要拉遠。scene：騎士宣誓的聖堂鏡頭，lab.js 固定畫在左上角 1280×720。 */
 export const FRAME = {
-  home: { half: { cw: 1280, ch: 720, x: 544, y: 150, w: 736, h: 570 }, full: { cw: 1500, ch: 1900, x: 560, y: 120, w: 800, h: 1690 } },
-  closet: { half: { cw: 1500, ch: 900, x: 591, y: 110, w: 880, h: 790 }, full: { cw: 1500, ch: 1900, x: 591, y: 110, w: 880, h: 1700 } },
+  home: { half: { cw: 1280, ch: 720, x: 544, y: 150, w: 736, h: 570 }, full: { cw: 1500, ch: 1900, x: 560, y: 120, w: 800, h: 1690 }, cape: { cw: 1760, ch: 2120, x: 321, y: 120, w: 1420, h: 1980 } },
+  closet: { half: { cw: 1500, ch: 900, x: 591, y: 110, w: 880, h: 790 }, full: { cw: 1500, ch: 1900, x: 591, y: 110, w: 880, h: 1700 }, cape: { cw: 1760, ch: 2120, x: 321, y: 110, w: 1420, h: 1990 } },
+  scene: { x: 0, y: 0, w: 1280, h: 720 },
 };
 
-const ready = (items, id) => items.find((i) => i.id === id && !i.soon);
+const ready = (items, id) => items.find((i) => i.id === id);
 
 export function parseChoice(raw, items) {
   let v = null;
@@ -21,11 +23,11 @@ export function parseChoice(raw, items) {
 export function resolve(choice, items, now = new Date()) {
   const item = ready(items, choice.wear);
   const outfit = item ? item.outfit : petOutfit(now);
-  const full = items.some((i) => !i.soon && i.outfit === outfit && i.full);   // 聖誕裝沒畫下半身
-  return { outfit, view: choice.view === 'full' && full ? 'full' : 'half' };
+  const full = (item ?? items.find((i) => i.outfit === outfit && !i.cos))?.full;   // 聖誕裝沒畫下半身
+  return { outfit, cos: item?.cos ?? '', view: choice.view === 'full' && full ? 'full' : 'half' };
 }
 
-export const petUrl = ({ outfit, view }, { edge = false } = {}) => `live/pet.html?outfit=${outfit}&view=${view}${edge ? '&edge=1' : ''}`;
+export const petUrl = ({ outfit, cos, view }, { edge = false } = {}) => `live/pet.html?outfit=${outfit}${cos ? `&cos=${cos}` : ''}&view=${view}${edge ? '&edge=1' : ''}`;
 
 let list;
 export const loadItems = () => (list ??= fetch('live/closet.json').then((r) => { if (!r.ok) throw Error(`HTTP ${r.status}`); return r.json(); }).then((d) => d.items)
@@ -59,7 +61,7 @@ export function mountPet(host, url, { onLost, timeout = 45000 } = {}) {
       let hers = false;
       try { hers = !!win.isPetPage; } catch { /* 斷線時瀏覽器放的錯誤頁讀不到 */ }
       if (!hers) return lose('拿到的不是格莉奇那張頁面');
-      const done = () => { if (gone) return; clearTimeout(timer); win.addEventListener('pet-failed', () => { if (!gone) { remove(); onLost?.(); } }); ok({ handle: win.petHandle, lab: win.LAB }); };
+      const done = () => { if (gone) return; clearTimeout(timer); win.addEventListener('pet-failed', () => { if (!gone) { remove(); onLost?.(); } }); ok({ handle: win.petHandle, lab: win.LAB, win }); };
       if (win.petState === 'pet-ready') return done();
       if (win.petState === 'pet-failed') return lose('載入失敗');
       win.addEventListener('pet-ready', done, { once: true });

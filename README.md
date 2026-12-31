@@ -323,9 +323,10 @@ npx wrangler deploy
 
 桌面的「幫格莉奇換裝」App。玩家選的衣服和半身／全身存在自己的瀏覽器（localStorage `glos-closet`），首頁右下角的她跟著換；沒選過就照日期輪流（`live/lab-pet.js` 的 `petOutfit`）。
 
-- `live/closet.json`：衣服清單。新增一套就加一筆：`outfit` 是 `lab.js` 的衣服代號，`full` 是有沒有下半身，`thumb` 是縮圖；還不能穿的加 `soon`。別人作品的角色要填 `from`（作品、作者與連結）。衣服正本在私人 repo `glitch-wardrobe`。
+- `live/closet.json`：衣服清單。新增一套就加一筆：`outfit` 是 `lab.js` 的衣服代號，`full` 是有沒有下半身，`thumb` 是縮圖；穿在別套骨架上的扮裝加 `cos`（聖騎士是 `outfit: black`＋`cos: knight`）。別人作品的角色要填 `from`（作品、作者與連結）。衣服正本在私人 repo `glitch-wardrobe`。
 - `live/pet.html`：只放會動的她，背景透明，首頁和更衣室用 iframe 嵌入。`lab.js` 一個頁面只能跑一份，換衣服、換顯示方式都是換一張這個頁面。
 - `js/glitch-closet.js` 管選擇、網址和嵌入；`js/glitch-closet-app.js` 畫更衣室。更衣室開著時，首頁的她先收起來。
+- 聖騎士的「騎士宣誓」是 `lab.js` 裡 16:9 的聖堂鏡頭：`pet.html` 的 `petOath()` 開演，切進切出時發 `pet-scene`，更衣室把畫面放大到整個視窗。首頁不演。直播 90 秒內只演一次，更衣室用 `LAB.S.oathGap = 0` 放開。
 - 首頁拿到的 `petRig` 是 iframe 裡的物件，給它的檔案網址要用完整網址，相對路徑會從 `live/` 算起。
 - 測試：`node --test tests/test_closet.mjs`。
 

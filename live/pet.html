@@ -9,28 +9,44 @@
   html,body{margin:0;height:100%;overflow:hidden;background:transparent}
   canvas{position:absolute;display:block;left:0;top:0;transform-origin:0 0;visibility:hidden}
   canvas.ready{visibility:visible}
+  #flash{position:fixed;inset:0;background:#fff8ea;opacity:0;pointer-events:none;transition:opacity .45s}
+  #flash.on{opacity:.96;transition-duration:.2s}
 </style>
-<canvas id="pet-canvas"></canvas>
+<canvas id="pet-canvas"></canvas><div id="flash"></div>
 <script type="module">
 /* 只放會動的格莉奇，背景透明，給首頁和更衣室嵌進去。lab.js 一個頁面只能跑一份，衣服和畫布大小載入時就決定，
    所以換衣服、換半身全身都是換一張這個頁面。
-   網址：outfit＝衣服代號（空的是平常）、view＝half／full、edge=1＝貼著畫面右緣（只舉左手）。
-   好了發 pet-ready，父頁直接拿 window.petHandle、window.LAB；載不進來發 pet-failed。 */
+   網址：outfit＝衣服代號（空的是平常）、cos＝穿在那套骨架上的扮裝（聖騎士是 outfit=black&cos=knight）、view＝half／full、edge=1＝貼著畫面右緣（只舉左手）。
+   好了發 pet-ready，父頁直接拿 window.petHandle、window.LAB；載不進來發 pet-failed。
+   window.petOath()：騎士宣誓，約 8 秒的 16:9 聖堂鏡頭；開始和結束各發一次 pet-scene（detail 是 true／false），父頁把框放大、收回。 */
 import { mountLabPet } from './lab-pet.js';
 import { FRAME } from '../js/glitch-closet.js';
 const q = new URLSearchParams(location.search), canvas = document.getElementById('pet-canvas');
-const f = FRAME[q.get('edge') === '1' ? 'home' : 'closet'][q.get('view') === 'full' ? 'full' : 'half'];
+const edge = q.get('edge') === '1', full = q.get('view') === 'full', flash = document.getElementById('flash'), root = document.documentElement;
+const body = FRAME[edge ? 'home' : 'closet'][full ? (q.get('cos') ? 'cape' : 'full') : 'half'];
+let f = body;
 const tell = (name) => { window.petState = name; window.dispatchEvent(new Event(name)); };
 function fit() {                                   // 把畫布裡 f 這一塊放滿頁面，貼齊底邊
   const k = Math.min(innerWidth / f.w, innerHeight / f.h);
-  const left = q.get('edge') === '1' ? innerWidth - f.w * k : (innerWidth - f.w * k) / 2;
-  canvas.style.transform = `translate(${left - f.x * k}px,${innerHeight - (f.y + f.h) * k}px) scale(${k})`;
+  const scene = f === FRAME.scene, left = edge ? innerWidth - f.w * k : (innerWidth - f.w * k) / 2;
+  const top = scene ? (innerHeight - f.h * k) / 2 : innerHeight - f.h * k;      // 聖堂鏡頭放正中間，超出 16:9 的地方剪掉
+  canvas.style.transform = `translate(${left - f.x * k}px,${top - f.y * k}px) scale(${k})`;
+  canvas.style.clipPath = scene ? `inset(0 ${body.cw - f.w}px ${body.ch - f.h}px 0)` : '';
 }
 addEventListener('resize', fit); fit();
+new MutationObserver(() => {                       // lab.js 切進、切出聖堂時改 <html data-debut>；換取景的那一下用白光蓋住
+  const on = root.hasAttribute('data-debut'); if (on === (f === FRAME.scene)) return;
+  f = on ? FRAME.scene : body; flash.style.transition = 'none'; flash.classList.add('on'); fit();
+  window.dispatchEvent(new CustomEvent('pet-scene', { detail: on }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { flash.style.transition = ''; flash.classList.remove('on'); }));
+}).observe(root, { attributes: true, attributeFilter: ['data-debut'] });
+window.petOath = () => { const ok = window.LAB.oath(); if (ok) { flash.classList.add('on'); setTimeout(() => { if (f !== FRAME.scene) flash.classList.remove('on'); }, 1500); } return ok; };
 addEventListener('lab-broken', () => tell('pet-failed'));
 window.LAB_LEAN = true;                            // 只載身上這一套
-mountLabPet(canvas, { pet: true, width: f.cw, height: f.ch }).then((handle) => {
-  if (q.get('edge') === '1') window.LAB.S.edge = true;
+mountLabPet(canvas, { pet: true, width: body.cw, height: body.ch }).then((handle) => {
+  if (edge) window.LAB.S.edge = true;
+  window.LAB.S.oathGap = edge ? Infinity : 0;      // 聖堂鏡頭：首頁的框太小，不演；更衣室想看幾次都行（直播是 90 秒內一次）
+  const title = window.ASSETS.cos?.[q.get('cos')]?.title; if (title) title[0] = '今天的格莉奇';
   window.petHandle = handle; canvas.classList.add('ready'); tell('pet-ready');
 }).catch((e) => { console.warn('會動的格莉奇載入失敗', e); tell('pet-failed'); });
 </script>

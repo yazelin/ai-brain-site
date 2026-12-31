@@ -330,6 +330,9 @@
   #pet.labpet.full{aspect-ratio:800/1690;height:min(74vh,820px);max-height:none;bottom:8px}
   #pet.labpet.full>iframe{width:100%}
   #pet.labpet.full .bubble{left:-34%;top:12%}
+  #pet.labpet.cape{z-index:89}      /* 披風寬，排在工具列後面，才不會蓋住圖示 */
+  #pet.labpet.full.cape{aspect-ratio:1420/1980}
+  #pet.labpet.full.cape .bubble{left:-8%}
   #pet.away{visibility:hidden}#pet.away>*{visibility:hidden!important}
   #pet.glitching>iframe{animation:petglitch .16s steps(2) infinite}
   @keyframes petglitch{0%,100%{transform:translate(0,0);filter:none}
@@ -694,7 +697,7 @@
 
   /* 幫格莉奇換裝（js/glitch-closet-app.js） */
   #w-closet{width:min(860px,calc(100vw - 48px));height:min(700px,calc(100vh - 110px))}
-  #w-closet>.cl-body{padding:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;overflow:hidden;container-type:size}
+  #w-closet>.cl-body{padding:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;overflow:hidden;container-type:size;position:relative}
   .cl-stage{position:relative;overflow:hidden;min-height:0;background:radial-gradient(ellipse 46% 9% at 50% 95%,rgba(143,216,238,.3),transparent),radial-gradient(ellipse 75% 65% at 50% 38%,#2c4656,#141c23 75%)}
   .cl-stage .pet-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
   .cl-stage .pet-frame.coming{visibility:hidden}
@@ -709,13 +712,12 @@
   .cl-card img{width:46px;height:46px;object-fit:cover;border-radius:8px;background:#22323d}
   .cl-card b,.cl-card small{display:block}.cl-card b{font-size:.9rem}.cl-card small{color:#a9bac3;font-size:.78rem;line-height:1.5}
   .cl-card:hover{border-color:var(--cy)}
-  .cl-card.soon{cursor:default;border-style:dashed;background:transparent}.cl-card.soon:hover{border-color:var(--hair2)}
-  .cl-card i{font-style:normal;font-weight:400;font-size:.72rem;color:#d8c4ff;border:1px solid rgba(183,139,255,.45);border-radius:999px;padding:1px 7px;margin-left:8px}
-  .cl-card a{color:var(--mint)}
+  .cl-credit p{margin:5px 0 0 11px;font-size:.78rem;color:#a9bac3}.cl-credit a{color:var(--mint)}
+  .scene>.cl-stage{position:absolute;inset:0;z-index:3;height:auto;background:#0b0710}
   .cl-side [aria-pressed=true]{border-color:var(--mint);box-shadow:inset 0 0 0 1px var(--mint)}
   .cl-tap:focus-visible,.cl-card:focus-visible,.cl-side .btn:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
   .cl-views{display:grid;grid-template-columns:1fr 1fr;gap:7px}.cl-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-  .cl-side .btn{margin:0;padding:9px 4px}.cl-side .btn:disabled{opacity:.45;cursor:default}
+  .cl-side .btn{margin:0;padding:9px 4px}.cl-side .btn:disabled{opacity:.45;cursor:default}.cl-side .btn[hidden]{display:none}
   .cl-hint{margin:12px 0 0;font-size:.78rem;line-height:1.6;color:#a9bac3}
   @container (max-width:600px){.cl-stage{height:52cqh}.cl-side{height:48cqh;border-left:0;border-top:1px solid var(--hair)}.cl-wear{grid-template-columns:1fr 1fr}}
   @media(max-width:660px){#w-closet>.cl-body{grid-template-columns:minmax(0,1fr);padding:0!important}}
@@ -1856,7 +1858,7 @@ function dropHomePet(){
   document.querySelector('.say[data-say=glitch][aria-pressed=true]')?.click();   // 自我介紹播到一半：停掉，按鈕復原
   petRig?.stopSpeaking();
   homePet?.remove(); homePet=petRig=window.petRig=null;
-  pet.classList.remove('labpet','full','glitching'); pet.classList.add('bob'); petImg.hidden=false;
+  pet.classList.remove('labpet','full','cape','glitching'); pet.classList.add('bob'); petImg.hidden=false;
 }
 async function mountHomePet(){
   if(mobileOS.matches)return;   /* 手機版不放桌寵 */
@@ -1871,7 +1873,7 @@ async function mountHomePet(){
     window.petRig=petRig=handle;      /* 主控台可以直接 petRig.emote('happy') 試，除錯用 */
     handle.onemote=id=>pet.classList.toggle('glitching',id==='error');
     petImg.hidden=true;
-    pet.classList.remove('bob'); pet.classList.add('labpet'); pet.classList.toggle('full',look.view==='full');
+    pet.classList.remove('bob'); pet.classList.add('labpet'); pet.classList.toggle('full',look.view==='full'); pet.classList.toggle('cape',!!look.cos);
   }catch(e){if(turn===homeTurn){dropHomePet();console.warn('會動的格莉奇載入失敗，維持靜態圖',e);}}
 }
 mountHomePet();
