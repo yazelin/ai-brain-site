@@ -5,8 +5,8 @@
    聊天歷史與使用者資料在 IndexedDB；跨域 AI / Giscus 請求不快取。 */
 
 /* cache:start — scripts/update_sw_hashes.py 產生，勿手改 */
-const SHELL_CACHE = 'glos-shell-61180e891b24';
-const ASSET_CACHE = 'glos-assets-9e0c7619b9db';
+const SHELL_CACHE = 'glos-shell-1a5c1cc51788';
+const ASSET_CACHE = 'glos-assets-55be3378fdef';
 /* cache:end */
 const KEEP = [SHELL_CACHE, ASSET_CACHE];
 const MATCH = { ignoreSearch: true, ignoreVary: true };
@@ -15,9 +15,7 @@ const SHELL_FILES = [
 /* shell:start */
   './', './index.html', './manifest.webmanifest', './posts.json', './wallpapers.json',
   './persona.json', './js/tags.js', './js/glitch-call.js', './js/glitch-at-work.js', './js/glitch-at-work-data.js', './js/glitch-status-card.js',
-  './images/icon-192.png', './images/icon-512.png', './images/glitch-logo.svg',
-  './glitch2d/pet.js', './glitch2d/rig.json', './glitch2d/engine/motion.js',
-  './glitch2d/engine/geometry.js', './glitch2d/engine/renderer.js', './glitch2d/engine/audio.js'
+  './images/icon-192.png', './images/icon-512.png', './images/glitch-logo.svg'
 /* shell:end */
 ];
 const PRIORITY_ASSETS = [
@@ -38,12 +36,7 @@ const WARM_ASSETS = [
   './images/hole-01.webp', './images/hole-02.webp', './images/hole-03.webp',
   './images/hole-04.webp', './images/hole-05.webp', './images/hole-06.webp',
   './images/hole-07.webp', './images/hole-08.webp', './images/hole-09.webp',
-  './audio/intro-glitch.mp3', './audio/intro-blackhole.mp3',
-  './images/glitch2d/face-features.webp', './images/glitch2d/torso.webp',
-  './images/glitch2d/face-base.webp', './images/glitch2d/hair-v2.webp',
-  './images/glitch2d/sleeve-left-v9.webp', './images/glitch2d/sleeve-right-v6.webp',
-  './images/glitch2d/skirt-v2.webp', './images/glitch2d/legs-v6.webp',
-  './images/glitch2d/sleeve-left-v8.webp', './images/glitch2d/hand-open-v6.webp'
+  './audio/intro-glitch.mp3', './audio/intro-blackhole.mp3'
 /* warm:end */
 ];
 

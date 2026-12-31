@@ -320,35 +320,12 @@
      那是 SVG 才有的)。所以容器與圖都不吃事件,只有蓋在她身上的這塊吃。 */
   #pet,#pet>img,#pet>canvas,#pet .bubble{pointer-events:none}
   #pet>img{transition:opacity .16s ease}
-  /* 舊版桌寵是一張裁到主體邊界的圖：圖多高她就多高，桌面版用原始尺寸 598x1536
-     溢出容器，做出「超大半身、腳在畫面外」的效果。骨架的 canvas 不一樣，她四周
-     還有空白（上 1.38%、下 2.67%、左 4.39%、右 8.79%，量自 full 取景），所以要
-     先把 canvas 撐大再往外推，她本人才會落回舊版的大小與位置。
-     #pet 的寬度也固定成舊圖的寬度，命中區與泡泡那些百分比才不會跟著跑。
-     要改大小就改 --pet-figure（她的身高），不要改容器。 */
-  #pet.rigged{width:598px;--pet-figure:1536px}
   /* 直播用的新角色（live/lab-pet.js 只畫她、背景透明）：1280×720 的畫布裡她在 x700–1280、y150–720，容器就裁成這塊。
-     揮手時手會伸到 x640，所以左邊多露 100；她貼著右緣，右手張開會出畫面，lab-pet.js 讓她只用左手 */
+     手往外打開介紹時指尖會伸到 x558，所以左邊露到 x544；她貼著右緣，右手張開會出畫面，lab-pet.js 讓她只用左手 */
   #pet.labpet{aspect-ratio:580/570;bottom:0;right:0;filter:drop-shadow(0 -4px 18px rgba(0,0,0,.35))}   /* 畫布下緣就是她被切掉的地方，貼齊畫面底邊 */
   #pet.labpet>img{display:none}
-  #pet.labpet>canvas{position:absolute;display:block;width:220.7%;height:auto;left:-120.7%;top:-26.3%;clip-path:inset(20.8% 0 0 46.9%)}   /* 用 clip-path 裁，不用 overflow:hidden，不然對話氣泡（在她左上方）會被切掉 */
+  #pet.labpet>canvas{position:absolute;display:block;width:220.7%;height:auto;left:-120.7%;top:-26.3%;clip-path:inset(20.8% 0 0 42.5%)}   /* 用 clip-path 裁，不用 overflow:hidden，不然對話氣泡（在她左上方）會被切掉 */
   #pet.labpet .bubble{left:-6%}
-  #pet.rigged>canvas{position:absolute;display:block;
-    --pet-canvas-h:calc(var(--pet-figure) / 0.9595);   /* 她佔 canvas 高度的 95.95% */
-    height:var(--pet-canvas-h);aspect-ratio:1472/2470;
-    /* 規矩：glitch-2d 的 rig 改了 views.full，這三個數字就要一起重算。它們是照
-       取景算出來的——長寬比就是取景本身，top 是她上方留白佔畫布高的比例，right
-       是右方留白佔畫布寬的比例乘上長寬比。目前對應 [-390,0,1472,2470]。
-
-       不改的後果是長寬比對不上，fitView 會留白，她就縮水，而且看起來只是「變小
-       了一點」不像壞掉。這件事已經發生三次，前兩次都是本人用眼睛發現的。
-
-       怎麼重算：在 glitch-2d 跑一次無姿勢的 full 取景渲染，量她的外接框，
-       top = 上方留白 / 畫布高，right 係數 = 右方留白 / 畫布寬。
-       改完跑 glitch-2d 的 node tools/check-live.mjs 驗，它會直接告訴你她畫出來
-       幾像素、CSS 要求幾像素。 */
-    top:calc(var(--pet-canvas-h) * -0.01336);
-    right:calc(var(--pet-canvas-h) * 0.595951 * -0.025815)}
   #pet>canvas[hidden]{display:none}
   #pet.glitching>canvas{animation:petglitch .16s steps(2) infinite}
   @keyframes petglitch{0%,100%{transform:translate(0,0);filter:none}
@@ -660,8 +637,6 @@
        跟桌面版同一個原理(那邊圖是原始 1484px,切在胸口),只是切得低一點。
        要調大小就改這個數字,不要改容器。 */
     #pet>img,#pet2>img{height:min(62vh,520px);width:auto}
-    /* 骨架版照同一個數字走，寬度對齊舊圖在這個高度下的 202px。 */
-    #pet.rigged{width:202px;--pet-figure:min(62vh,520px)}
     #pet .bubble{left:auto;right:58%;top:4%;max-width:165px;font-size:.72rem;padding:7px 10px}
     #pet .bubble::after{left:100%;right:auto}
     #pet2{left:-7%;bottom:calc(76px + env(safe-area-inset-bottom));height:min(34vh,285px);min-height:0;max-height:none;
@@ -1831,30 +1806,22 @@ setInterval(()=>bubbleSay(petLines[Math.floor(Math.random()*petLines.length)]),1
 // 先 preload 成功才換圖，圖缺或載不到時 onload 不會發生，桌寵維持現狀。
 const petImg=pet.querySelector('img');
 let petTimer=0;
-/* 活體桌寵：glitch-2d 的原生 2D 骨架。掛得起來就用它，掛不起來（WebGL 與
-   Canvas 2D 都失敗、素材沒下載完、離線第一次進站）就沿用下面那套換圖的做法，
+/* 會動的她：跟直播同一套（live/lab-pet.js，只畫她、背景透明）。載不進來（瀏覽器不支援、
+   素材沒下載完、離線第一次進站）就沿用下面那套換圖的做法，六張靜態圖是同一張臉。
    兩條路的對外介面都是 petEmote(id,hold)。 */
 let petRig=null;
-/* 先試直播用的新角色（只畫角色、背景透明）；失敗就退回舊骨架，再失敗維持靜態圖。 */
-function useRig(handle,labpet){
+function useRig(handle){
   const canvas=handle.canvas;
   window.petRig=handle;      /* 主控台可以直接 petRig.emote('happy') 試，除錯用 */
   petRig=handle;
   handle.onemote=id=>pet.classList.toggle('glitching',id==='error');
   canvas.hidden=false; petImg.hidden=true;
-  pet.classList.remove('bob'); pet.classList.add(labpet?'labpet':'rigged');
-}
-function useOldRig(){
-  import('./glitch2d/pet.js').then(async ({mountPet})=>{
-    const handle=await mountPet(document.getElementById('pet-canvas'),
-      {view:'full',onError:e=>console.warn('桌寵骨架載入失敗，維持靜態圖',e)});
-    if(handle)useRig(handle,false);
-  }).catch(e=>console.warn('桌寵骨架載入失敗，維持靜態圖',e));
+  pet.classList.remove('bob'); pet.classList.add('labpet');
 }
 if(matchMedia('(max-width:600px)').matches){ /* 手機版不放桌寵 */ }
 else import('./live/lab-pet.js').then(({mountLabPet})=>mountLabPet(document.getElementById('pet-canvas'),{pet:true,byDate:true}))
-  .then(handle=>useRig(handle,true))
-  .catch(e=>{console.warn('新角色載入失敗，退回舊骨架',e);useOldRig();});
+  .then(useRig)
+  .catch(e=>console.warn('會動的格莉奇載入失敗，維持靜態圖',e));
 
 function petEmote(id,hold){
   clearTimeout(petTimer);
